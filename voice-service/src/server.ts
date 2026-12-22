@@ -5,7 +5,8 @@ import {
   type ServerResponse,
 } from 'node:http';
 import type { VoiceServiceConfig } from './config.js';
-import { bearerToken, verifyAccessToken } from './access.js';
+import { bearerToken, issueAccessToken, verifyAccessToken } from './access.js';
+import { guestSubject, guestsEnabled } from './guest-access.js';
 import { DailyCharBudget } from './budget.js';
 import { applyCors } from './cors.js';
 import { jsonError, validateText } from './limits.js';
@@ -120,6 +121,54 @@ async function handleRequest(
         voiceId: LEONARDO_VOICE_ID,
         deliverySpeed: LEONARDO_DELIVERY_SPEED,
         generationVerified: leonardoGenerationVerified(config),
+        guestAccess: {
+          enabled: guestsEnabled(config),
+          dailyCharLimit: config.leonardoGuestDailyCharBudget,
+        },
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/v1/leonardo/guest-token') {
+      res.setHeader('Cache-Control', 'no-store');
+      if (!leonardoGenerationVerified(config) || !guestsEnabled(config)) {
+        sendJson(
+          res,
+          503,
+          jsonError('guests_disabled', 'El acceso invitado no está disponible.'),
+        );
+        return;
+      }
+      if (req.headers['x-pausa-voice-consent'] !== 'session') {
+        sendJson(
+          res,
+          403,
+          jsonError('consent_required', 'Necesitamos permiso para preparar esta voz.'),
+        );
+        return;
+      }
+      const subject = guestSubject(req, config);
+      if (!subject) {
+        sendJson(
+          res,
+          403,
+          jsonError('guest_connection_required', 'No pudimos verificar tu conexión.'),
+        );
+        return;
+      }
+      const rate = leonardoRateLimiter.check(`guest-token:${subject}`);
+      if (!rate.ok) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+        sendJson(res, 429, jsonError('rate_limited', 'Probá más tarde.'));
+        return;
+      }
+      sendJson(res, 200, {
+        token: issueAccessToken(subject, config.leonardoAccessSecret!),
+        remainingChars: leonardoBudget.availableChars({
+          subject,
+          maxChars: config.leonardoGuestDailyCharBudget,
+        }),
+        dailyCharLimit: config.leonardoGuestDailyCharBudget,
       });
       return;
     }
@@ -140,7 +189,8 @@ async function handleRequest(
         bearerToken(req.headers.authorization),
         config.leonardoAccessSecret,
       );
-      if (!subject) {
+      const isGuest = subject?.startsWith('guest_') ?? false;
+      if (!subject || (isGuest && subject !== guestSubject(req, config))) {
         res.setHeader('WWW-Authenticate', 'Bearer');
         sendJson(
           res,
@@ -207,15 +257,22 @@ async function handleRequest(
         sendJson(res, 400, validated.body);
         return;
       }
-      const budget = leonardoBudget.reserve(validated.text.length);
+      const budget = leonardoBudget.reserve(
+        validated.text.length,
+        isGuest
+          ? { subject, maxChars: config.leonardoGuestDailyCharBudget }
+          : undefined,
+      );
       if (!budget.ok) {
         res.setHeader('Retry-After', String(budget.retryAfterSeconds));
         sendJson(
           res,
           429,
           jsonError(
-            'budget_exhausted',
-            'La voz de Leonardo alcanzó su límite de hoy. Probá con otra voz o volvé mañana.',
+            budget.code ?? 'budget_exhausted',
+            budget.code === 'guest_limit_reached'
+              ? 'Llegaste al límite de voz para invitados de hoy. Elegí otra voz o volvé mañana.'
+              : 'La voz de Leonardo alcanzó su límite de hoy. Probá con otra voz o volvé mañana.',
           ),
         );
         return;

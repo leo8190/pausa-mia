@@ -10,6 +10,11 @@ export interface VoiceServiceConfig {
   leonardoDailyCharBudget: number;
   /** Optional persistent counter path (e.g. on a volume) so restarts do not reset it. */
   leonardoBudgetFile?: string;
+  /** Explicit opt-in; guests share the existing global paid budget. */
+  leonardoGuestsEnabled: boolean;
+  leonardoGuestDailyCharBudget: number;
+  /** Only the deployed Fly HTTP proxy supplies a trusted Fly-Client-IP. */
+  leonardoTrustFlyProxy: boolean;
   allowedOrigins: string[];
   requireOrigin: boolean;
   backend: 'mock' | 'piper';
@@ -72,6 +77,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): VoiceServiceCo
     leonardoAccessSecret: env.LEONARDO_ACCESS_SECRET,
     leonardoDailyCharBudget: parseNonNegativeInt(env.LEONARDO_DAILY_CHAR_BUDGET),
     leonardoBudgetFile: env.LEONARDO_BUDGET_FILE?.trim() || undefined,
+    leonardoGuestsEnabled: parseBoolean(env.LEONARDO_GUESTS_ENABLED, false),
+    leonardoGuestDailyCharBudget: Math.min(
+      parseNonNegativeInt(env.LEONARDO_GUEST_DAILY_CHAR_BUDGET),
+      1200,
+    ),
+    leonardoTrustFlyProxy: env.FLY_APP_NAME === 'pausa-mia-voz-ar',
     port: Number.parseInt(env.PORT ?? '8787', 10) || 8787,
     allowedOrigins: parseOrigins(env.ARG_ALLOWED_ORIGINS),
     requireOrigin: parseBoolean(env.ARG_REQUIRE_ORIGIN, false),

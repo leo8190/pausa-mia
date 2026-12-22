@@ -13,7 +13,9 @@ export function applyCors(
     // herramientas de infraestructura.
     const isTtsRequest =
       req.method === 'POST' &&
-      ['/v1/tts', '/v1/leonardo/tts'].includes((req.url ?? '').split('?', 1)[0]);
+      ['/v1/tts', '/v1/leonardo/tts', '/v1/leonardo/guest-token'].includes(
+        (req.url ?? '').split('?', 1)[0],
+      );
     return !config.requireOrigin || !isTtsRequest;
   }
   if (config.allowedOrigins.includes(origin)) {

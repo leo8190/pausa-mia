@@ -3,9 +3,15 @@ import { dirname } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type BudgetCheck = { ok: true } | { ok: false; retryAfterSeconds: number };
+export type BudgetCheck =
+  { ok: true } | { ok: false; retryAfterSeconds: number; code?: 'guest_limit_reached' };
 
-type BudgetState = { day: string; usedChars: number };
+type BudgetState = {
+  day: string;
+  usedChars: number;
+  guestChars?: Record<string, number>;
+};
+export type GuestBudget = { subject: string; maxChars: number };
 
 function utcDay(nowMs: number): string {
   return new Date(nowMs).toISOString().slice(0, 10);
@@ -36,24 +42,58 @@ export class DailyCharBudget {
         typeof fields.day !== 'string' ||
         typeof fields.usedChars !== 'number' ||
         !Number.isInteger(fields.usedChars) ||
-        fields.usedChars < 0
+        fields.usedChars < 0 ||
+        (fields.guestChars !== undefined &&
+          (!fields.guestChars ||
+            typeof fields.guestChars !== 'object' ||
+            Array.isArray(fields.guestChars) ||
+            Object.entries(fields.guestChars).some(
+              ([subject, chars]) =>
+                !/^guest_[A-Za-z0-9_-]{43}$/.test(subject) ||
+                !Number.isInteger(chars) ||
+                chars < 0,
+            ) ||
+            Object.values(fields.guestChars).reduce((sum, chars) => sum + chars, 0) >
+              fields.usedChars))
       ) {
         this.failedClosed = true;
         return;
       }
-      this.state = { day: fields.day, usedChars: fields.usedChars };
+      this.state = {
+        day: fields.day,
+        usedChars: fields.usedChars,
+        ...(fields.guestChars ? { guestChars: fields.guestChars } : {}),
+      };
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.failedClosed = true;
     }
   }
 
-  reserve(chars: number): BudgetCheck {
+  availableChars(guest?: GuestBudget): number {
+    if (this.failedClosed || this.maxCharsPerDay <= 0) return 0;
+    const today = utcDay(this.nowMs());
+    const state = this.state.day === today ? this.state : { day: today, usedChars: 0 };
+    const globalRemaining = Math.max(0, this.maxCharsPerDay - state.usedChars);
+    return guest
+      ? Math.min(
+          globalRemaining,
+          Math.max(0, guest.maxChars - (state.guestChars?.[guest.subject] ?? 0)),
+        )
+      : globalRemaining;
+  }
+
+  reserve(chars: number, guest?: GuestBudget): BudgetCheck {
     const now = this.nowMs();
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil((Math.floor(now / DAY_MS) * DAY_MS + DAY_MS - now) / 1000),
     );
-    if (this.failedClosed || this.maxCharsPerDay <= 0) {
+    if (
+      this.failedClosed ||
+      this.maxCharsPerDay <= 0 ||
+      !Number.isInteger(chars) ||
+      chars <= 0
+    ) {
       return { ok: false, retryAfterSeconds };
     }
     const today = utcDay(now);
@@ -61,7 +101,30 @@ export class DailyCharBudget {
     if (used + chars > this.maxCharsPerDay) {
       return { ok: false, retryAfterSeconds };
     }
-    const next = { day: today, usedChars: used + chars };
+    const guestChars = this.state.day === today ? this.state.guestChars : undefined;
+    const guestUsed = guest ? (guestChars?.[guest.subject] ?? 0) : 0;
+    if (
+      guest &&
+      (!/^guest_[A-Za-z0-9_-]{43}$/.test(guest.subject) ||
+        guest.maxChars <= 0 ||
+        guestUsed + chars > guest.maxChars)
+    ) {
+      return { ok: false, retryAfterSeconds, code: 'guest_limit_reached' };
+    }
+    // One atomic write reserves both ceilings. Keep the legacy global total.
+    // Only daily HMAC identifiers and counts are stored; never IPs or scripts.
+    const next: BudgetState = {
+      day: today,
+      usedChars: used + chars,
+      ...(guestChars || guest
+        ? {
+            guestChars: {
+              ...guestChars,
+              ...(guest ? { [guest.subject]: guestUsed + chars } : {}),
+            },
+          }
+        : {}),
+    };
     if (this.filePath) {
       try {
         mkdirSync(dirname(this.filePath), { recursive: true });

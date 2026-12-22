@@ -151,6 +151,24 @@ El adaptador separado conserva `/v1/tts` de Piper y agrega:
   adicionales o más de 800 caracteres. Devuelve WAV/MP3 según los bytes reales,
   con las cabeceras `X-Pausa-Voice-Provider`, `X-Pausa-Voice-Id` y
   `X-Pausa-Voice-Speed` expuestas al cliente.
+- `POST /v1/leonardo/guest-token`: permiso para usar esta voz sin cuenta. No
+  recibe guion ni cookies. Exige origen permitido y la cabecera
+  `X-Pausa-Voice-Consent: session`. Devuelve un token de hasta 15 minutos y el
+  saldo que queda en el día.
+
+**Límites de gasto.** Tope global de **3.000 caracteres por día UTC**
+(`LEONARDO_DAILY_CHAR_BUDGET`) y, dentro de ese tope, **1.200 por conexión y día**
+para invitados (`LEONARDO_GUEST_DAILY_CHAR_BUDGET`). Renovar el token o recargar la
+página no renueva el saldo, y las fallas o cancelaciones no lo devuelven porque el
+proveedor puede cobrarlas.
+
+El token de invitado se ata a un identificador HMAC de conexión y día. En Fly se usa
+sólo `Fly-Client-IP`; fuera de Fly se ignoran los encabezados reenviados
+([Fly Request headers](https://docs.fly.io/networking/request-headers)). El archivo de
+`LEONARDO_BUDGET_FILE` guarda contadores e identificadores diarios, nunca la IP en
+claro, el guion ni el audio; si está corrupto, no se genera voz. El acceso de invitados
+queda apagado si falta `LEONARDO_GUESTS_ENABLED=true`, ese archivo o el secreto de
+acceso.
 
 Permanece **deshabilitado** por defecto. Sólo se habilita cuando coinciden
 `LEONARDO_TTS_ENABLED=true`, `LEONARDO_GENERATION_VERIFIED=true` y una

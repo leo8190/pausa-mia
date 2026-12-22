@@ -312,6 +312,7 @@ describe('Leonardo HTTP boundary', () => {
           voiceId: LEONARDO_VOICE_ID,
           deliverySpeed: 0.85,
           generationVerified: false,
+          guestAccess: { enabled: false, dailyCharLimit: 0 },
         });
         const disabled = await fetch(`${base}/v1/leonardo/tts`, {
           method: 'POST',
