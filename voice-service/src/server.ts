@@ -10,6 +10,7 @@ import { guestSubject, guestsEnabled } from './guest-access.js';
 import { DailyCharBudget } from './budget.js';
 import { applyCors } from './cors.js';
 import { jsonError, validateText } from './limits.js';
+import { readRecordedPhrase } from './phrases.js';
 import { synthesizeWav, TtsError } from './piper.js';
 import { InMemoryTtsRateLimiter, resolveClientId } from './rate-limit.js';
 import {
@@ -22,6 +23,11 @@ import {
 } from './heygen.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
+/**
+ * Una frase grabada sólo lee un archivo, y una meditación larga pide decenas
+ * seguidas. El límite estricto queda para lo que se genera o se paga.
+ */
+const MAX_REQUESTS_PER_MINUTE = 300;
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body);
@@ -30,6 +36,15 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
     'Content-Length': Buffer.byteLength(payload),
   });
   res.end(payload);
+}
+
+function rejectBusy(res: ServerResponse, retryAfterSeconds: number): void {
+  res.setHeader('Retry-After', String(retryAfterSeconds));
+  sendJson(
+    res,
+    429,
+    jsonError('rate_limited', 'Demasiadas solicitudes. Intentá nuevamente en breve.'),
+  );
 }
 
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
@@ -64,6 +79,7 @@ export function createVoiceServer(
   const leonardoRateLimiter = new InMemoryTtsRateLimiter(
     Math.min(config.ttsRateLimitPerMinute, 30),
   );
+  const requestLimiter = new InMemoryTtsRateLimiter(MAX_REQUESTS_PER_MINUTE);
   const leonardoBudget = new DailyCharBudget(
     config.leonardoDailyCharBudget,
     config.leonardoBudgetFile,
@@ -73,6 +89,7 @@ export function createVoiceServer(
       req,
       res,
       config,
+      requestLimiter,
       ttsRateLimiter,
       leonardoRateLimiter,
       leonardoBudget,
@@ -85,6 +102,7 @@ async function handleRequest(
   req: IncomingMessage,
   res: ServerResponse,
   config: VoiceServiceConfig,
+  requestLimiter: InMemoryTtsRateLimiter,
   ttsRateLimiter: InMemoryTtsRateLimiter,
   leonardoRateLimiter: InMemoryTtsRateLimiter,
   leonardoBudget: DailyCharBudget,
@@ -199,23 +217,9 @@ async function handleRequest(
         );
         return;
       }
-      const subjectLimit = leonardoRateLimiter.check(`subject:${subject}`);
-      const clientLimit = subjectLimit.ok
-        ? leonardoRateLimiter.check(`client:${req.socket.remoteAddress ?? 'unknown'}`)
-        : subjectLimit;
-      const globalLimit = clientLimit.ok
-        ? leonardoRateLimiter.check('global')
-        : clientLimit;
-      if (!globalLimit.ok) {
-        res.setHeader('Retry-After', String(globalLimit.retryAfterSeconds));
-        sendJson(
-          res,
-          429,
-          jsonError(
-            'rate_limited',
-            'Demasiadas solicitudes. Intentá nuevamente en breve.',
-          ),
-        );
+      const requests = requestLimiter.check(`leonardo:${subject}`);
+      if (!requests.ok) {
+        rejectBusy(res, requests.retryAfterSeconds);
         return;
       }
       if (
@@ -255,6 +259,36 @@ async function handleRequest(
       const validated = validateText(fields.text, Math.min(config.maxTextChars, 800));
       if (!validated.ok) {
         sendJson(res, 400, validated.body);
+        return;
+      }
+      const recorded = await readRecordedPhrase(
+        config.phrasesDir,
+        'leonardo',
+        validated.text,
+      );
+      if (recorded) {
+        res.writeHead(200, {
+          'Content-Type': 'audio/mpeg',
+          'Content-Length': recorded.length,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Pausa-Voice-Provider': 'heygen',
+          'X-Pausa-Voice-Id': LEONARDO_VOICE_ID,
+          'X-Pausa-Voice-Speed': String(LEONARDO_DELIVERY_SPEED),
+          'X-Pausa-Voice-Source': 'recorded',
+        });
+        res.end(recorded);
+        return;
+      }
+      const subjectLimit = leonardoRateLimiter.check(`subject:${subject}`);
+      const clientLimit = subjectLimit.ok
+        ? leonardoRateLimiter.check(`client:${req.socket.remoteAddress ?? 'unknown'}`)
+        : subjectLimit;
+      const globalLimit = clientLimit.ok
+        ? leonardoRateLimiter.check('global')
+        : clientLimit;
+      if (!globalLimit.ok) {
+        rejectBusy(res, globalLimit.retryAfterSeconds);
         return;
       }
       const budget = leonardoBudget.reserve(
@@ -309,17 +343,9 @@ async function handleRequest(
 
     if (req.method === 'POST' && url.pathname === '/v1/tts') {
       const clientId = resolveClientId(req);
-      const rateLimit = ttsRateLimiter.check(clientId);
-      if (!rateLimit.ok) {
-        res.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));
-        sendJson(
-          res,
-          429,
-          jsonError(
-            'rate_limited',
-            'Demasiadas solicitudes. Intentá nuevamente en breve.',
-          ),
-        );
+      const requests = requestLimiter.check(`tts:${clientId}`);
+      if (!requests.ok) {
+        rejectBusy(res, requests.retryAfterSeconds);
         return;
       }
 
@@ -334,11 +360,24 @@ async function handleRequest(
         return;
       }
 
-      const wav = await synthesizeWav(validated.text, config);
+      const recorded = await readRecordedPhrase(
+        config.phrasesDir,
+        'es-AR',
+        validated.text,
+      );
+      if (!recorded) {
+        const rateLimit = ttsRateLimiter.check(clientId);
+        if (!rateLimit.ok) {
+          rejectBusy(res, rateLimit.retryAfterSeconds);
+          return;
+        }
+      }
+      const wav = recorded ?? (await synthesizeWav(validated.text, config));
       res.writeHead(200, {
         'Content-Type': 'audio/wav',
         'Content-Length': wav.length,
         'Cache-Control': 'no-store',
+        'X-Pausa-Voice-Source': recorded ? 'recorded' : 'live',
       });
       res.end(wav);
       return;

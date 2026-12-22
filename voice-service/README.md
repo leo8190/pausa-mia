@@ -30,7 +30,10 @@ Ver `.env.example`.
 - `PIPER_BIN`, `PIPER_MODEL_PATH`, `PIPER_CONFIG_PATH` — sólo con `piper`.
 - `ARG_MAX_TEXT_CHARS` — límite por request (default 800; alineado al frontend).
 - `ARG_TTS_RATE_LIMIT_PER_MINUTE` — límite por cliente para `POST /v1/tts`
-  (ventana de 1 minuto, default 30). Exceso → `429` + `Retry-After`.
+  (ventana de 1 minuto, default 30). Exceso → `429` + `Retry-After`. Las frases
+  grabadas no lo consumen.
+- `VOICE_PHRASES_DIR` — carpeta con las frases fijas ya grabadas. Vacía, todo se
+  genera al momento.
 
 Build de imagen (no es runtime): `HF_REVISION` (default `main`) pinnea el
 commit de [`rhasspy/piper-voices`](https://huggingface.co/rhasspy/piper-voices).
@@ -121,12 +124,36 @@ máquina y egress facturan. No modificar secretos ni redesplegar desde aquí.
 egress, cold starts). Este repo **no despliega**. Copiá el ejemplo y desplegá
 sólo con autorización explícita y tras revisar la factura estimada de Fly.
 
+## Frases grabadas
+
+El guion local se arma con unas 175 frases fijas. Generarlas en cada sesión
+agotaba la CPU compartida: tras unas 9 frases, cada una pasaba de 2,5 a más de 20 s
+y la meditación se cortaba. Por eso el servicio busca primero la grabación en
+`VOICE_PHRASES_DIR/<voz>/<huella>.<wav|mp3>` (`es-AR` o `leonardo`) y sólo genera lo
+que falta: la frase con el nombre de la persona, un texto nuevo o un guion con IA.
+La respuesta lo indica en `X-Pausa-Voice-Source: recorded | live`. Sin la carpeta
+funciona como antes, más lento.
+
+Para volver a grabar después de cambiar textos o ajustes de voz:
+
+1. `npx vite-node voice-service/scripts/list-phrases.ts lista.json` (desde la raíz).
+2. `python scripts/record_phrases.py lista.json tomas 4`, con `piper-tts==1.6.0` y el
+   modelo del servicio. Deja varias tomas por frase.
+3. Elegir una toma por frase, comparando su transcripción con el texto.
+4. `npm run build && node scripts/finish-phrases.mjs elegidas es-AR` iguala el volumen.
+5. Copiar la carpeta al volumen, en `/data/phrases/es-AR`.
+
+La voz de Leonardo usa las mismas frases, pero grabarlas gasta saldo de HeyGen:
+requiere su autorización. Con la grabación, `/v1/leonardo/tts` no llama al proveedor ni
+descuenta el presupuesto diario; sigue pidiendo permiso y acceso.
+
 ## Límites y salud
 
 - Texto máx. `ARG_MAX_TEXT_CHARS` (default 800) y cuerpo HTTP ≤ 16 KiB.
 - CORS: sólo orígenes en `ARG_ALLOWED_ORIGINS`. Con `ARG_REQUIRE_ORIGIN=true`,
   requests sin `Origin` también se rechazan con 403.
-- Rate limit en memoria para `POST /v1/tts` por cliente (`fly-client-ip`,
+- Tope general de 300 pedidos/min por cliente, grabados o no.
+- Rate limit en memoria para lo que genera `POST /v1/tts`, por cliente (`fly-client-ip`,
   `x-forwarded-for`, fallback `remoteAddress`) con `ARG_TTS_RATE_LIMIT_PER_MINUTE`
   (default 30/min). No aplica a `GET /health` ni a `OPTIONS`.
 - `GET /health` — `{ ok, backend, maxTextChars }` sin síntesis.
@@ -136,7 +163,8 @@ sólo con autorización explícita y tras revisar la factura estimada de Fly.
 ## Privacidad
 
 El servicio sólo debe recibir el texto del guion. No persistir cuerpos por
-defecto. CORS restringe orígenes. El frontend no envía diario, perfil ni fuentes.
+defecto. Las frases grabadas son textos fijos de la app, cargados a mano: ninguna
+sesión agrega archivos. CORS restringe orígenes. El frontend no envía diario, perfil ni fuentes.
 
 ## Voz de Leonardo (HeyGen)
 
@@ -199,7 +227,7 @@ global de 30 solicitudes/minuto (o el límite configurado si es menor), sin
 confiar en encabezados de IP enviados por el cliente. No reemplaza controles de
 acceso, presupuesto o límites compartidos si hay varias instancias. Los errores
 del proveedor se devuelven resumidos, sin su cuerpo ni el guion. No se almacena
-audio ni texto en el servidor y las respuestas indican `no-store`.
+audio ni texto de las sesiones y las respuestas indican `no-store`.
 
 Fuentes primarias: [Speech de HeyGen](https://developers.heygen.com/docs/voices/speech).
 Los tests de este adaptador usan HTTP simulado; no acreditan autenticación,

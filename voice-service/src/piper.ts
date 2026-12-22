@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type { VoiceServiceConfig } from './config.js';
+import { levelPcm16 } from './level.js';
 import { buildSilentWav, wrapPcm16MonoToWav } from './wav.js';
 
 // Keep the remote voice aligned with the browser's serene Piper cadence.
@@ -129,5 +130,5 @@ export async function synthesizeWav(
   if (pcm.length < 2) {
     throw new TtsError('Piper no produjo audio.', 'empty_audio');
   }
-  return wrapPcm16MonoToWav(pcm, sampleRate);
+  return wrapPcm16MonoToWav(levelPcm16(pcm, sampleRate), sampleRate);
 }
