@@ -1,5 +1,7 @@
 # Servicio de voz de Pausa Mía: Piper es-AR + voz aprobada de Leonardo (HeyGen).
 # Secretos sólo vía `fly secrets import` desde op: HEYGEN_API_KEY, LEONARDO_ACCESS_SECRET.
+# No desplegar esta carpeta desde main: el servicio publicado ya atiende invitados
+# (/v1/leonardo/guest-token) y ese código todavía no está acá. Se perdería ese acceso.
 app = "pausa-mia-voz-ar"
 primary_region = "gru"
 
@@ -9,7 +11,8 @@ primary_region = "gru"
 [env]
   PORT = "8787"
   ARG_TTS_BACKEND = "piper"
-  ARG_ALLOWED_ORIGINS = "https://leo8190.github.io,https://pausa-mia.pages.dev"
+  # Sitio, espejo, app Android y app iPhone. Sin su origen, esa app se queda sin las voces por internet.
+  ARG_ALLOWED_ORIGINS = "https://leo8190.github.io,https://pausa-mia.pages.dev,https://localhost,capacitor://localhost"
   ARG_REQUIRE_ORIGIN = "true"
   ARG_MAX_TEXT_CHARS = "800"
   ARG_TTS_RATE_LIMIT_PER_MINUTE = "30"
