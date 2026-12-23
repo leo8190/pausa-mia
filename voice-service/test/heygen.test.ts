@@ -101,10 +101,9 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
     assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
       model: 'heygen-voice-1',
       voice_id: LEONARDO_VOICE_ID,
-      text: SAMPLE_TEXT,
+      text: `[calm] ${SAMPLE_TEXT}`,
       language: 'es',
       speed: 0.85,
-      expressiveness_boost: 0,
       output_format: { encoding: 'mp3', sample_rate_hertz: 44100, bitrate_bps: 192000 },
     });
     assert.equal(
@@ -154,7 +153,7 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
       { fetch: fetcher },
     );
     const sent = JSON.parse(String(calls[0].init?.body)).text;
-    assert.equal(sent, 'Gracias,  laughs  Zoe  break .');
+    assert.equal(sent, '[calm] Gracias,  laughs  Zoe  break .');
   });
 
   it('logs only the status and code when HeyGen rejects a request', async () => {

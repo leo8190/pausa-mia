@@ -5,6 +5,8 @@ import { TtsError } from './piper.js';
 export const LEONARDO_VOICE_ID = 'db2a543de8bd431899957059671861b4';
 export const LEONARDO_DELIVERY_SPEED = 0.85;
 export const LEONARDO_SPEECH_MODEL = 'heygen-voice-1';
+/** Tono de las frases ya grabadas: lo que se genera en el momento tiene que sonar igual. */
+export const LEONARDO_TONE = 'calm';
 export const HEYGEN_SPEECH_URL = 'https://api.heygen.com/v3/models/audio/tts';
 export const MAX_LEONARDO_AUDIO_BYTES = 4 * 1024 * 1024;
 const MAX_PROVIDER_JSON_BYTES = 16 * 1024;
@@ -172,11 +174,10 @@ export async function synthesizeLeonardoAudio(
         model: LEONARDO_SPEECH_MODEL,
         voice_id: LEONARDO_VOICE_ID,
         // HeyGen lee [así] y <así> como indicaciones de actuación, no como texto.
-        text: text.replace(/[[\]<>]/g, ' ').trim(),
+        text: `[${LEONARDO_TONE}] ${text.replace(/[[\]<>]/g, ' ').trim()}`,
         // El acento sale del clon: el modelo rechaza variantes como es-AR.
         language: 'es',
         speed: LEONARDO_DELIVERY_SPEED,
-        expressiveness_boost: 0,
         output_format: {
           encoding: 'mp3',
           sample_rate_hertz: 44_100,

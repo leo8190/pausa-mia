@@ -63,10 +63,21 @@ describe('Leonardo voice in the actual session UI', () => {
     expect(button).toBeDisabled();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(player.play).not.toHaveBeenCalled();
-    expect(screen.getByText(/hasta 1.200 caracteres por día/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/\(14 caracteres\).*hasta 1.200 caracteres por día/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(button);
     expect(player.play).toHaveBeenCalledWith(sessionApi.session.script!.segments, true);
+  });
+  it('says there is no daily limit when every phrase is already recorded', () => {
+    const sessionApi = api();
+    sessionApi.session.script!.segments = [
+      { text: 'Podés darte este momento, sin apuro.', pauseAfterMs: 1000 },
+    ];
+    render(<LeonardoPlayback sessionApi={sessionApi} />);
+    expect(screen.getByText(/ya están grabadas/)).toBeInTheDocument();
+    expect(screen.queryByText(/caracteres por día/)).not.toBeInTheDocument();
   });
   it('explains guest access where the voice is selected', () => {
     vi.stubEnv('VITE_LEONARDO_TTS_ENDPOINT', 'https://voice.example.test');

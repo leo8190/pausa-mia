@@ -196,7 +196,7 @@ export async function synthesizeLeonardoVoice(
       if (charsToGenerate > remaining)
         throw new LeonardoVoiceError(
           'limit_reached',
-          'El guion supera el saldo disponible para invitados de hoy. Probá una pausa de 3 minutos, elegí otra voz o volvé mañana.',
+          'Se alcanzó el límite de hoy para invitados. Probá sin tu nombre en el guion, elegí otra voz o volvé mañana.',
         );
     }
     checkAbort(controller.signal);

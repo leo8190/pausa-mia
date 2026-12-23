@@ -212,7 +212,8 @@ en comandos, logs o mensajes. La autorización y el acceso a 1Password son un
 requisito previo; este código no los instala ni los acredita.
 
 La API oficial `POST https://api.heygen.com/v3/models/audio/tts` recibe la voz fija,
-`model: heygen-voice-1`, `language: es`, `speed: 0.85` y `expressiveness_boost: 0`.
+`model: heygen-voice-1`, `language: es`, `speed: 0.85` y la indicación `[calm]` antes
+del texto, el mismo tono de las frases grabadas en `VOICE_PHRASES_DIR/leonardo`.
 No enviar una variante regional: el modelo responde 400 a `es-AR` y el acento sale
 del clon. Se realiza una única petición; si HeyGen la rechaza, el registro guarda
 sólo el estado y el código. La descarga posterior admite sólo HTTPS de
