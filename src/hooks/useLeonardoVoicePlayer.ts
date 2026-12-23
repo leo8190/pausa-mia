@@ -13,7 +13,7 @@ import {
 } from '../lib/leonardoVoice';
 import { registerSpeechCancel } from '../lib/speechController';
 import { createAudioObservation } from '../lib/productFunnel';
-import { charsToGenerate } from '../lib/recordedPhrases';
+import { charsToGenerate, nextBatchSize } from '../lib/recordedPhrases';
 
 type Status =
   | 'idle'
@@ -282,19 +282,23 @@ export function useLeonardoVoicePlayer() {
             throw new Error();
           if (cache.current.length < items.length) {
             let bytes = cache.current.reduce((total, blob) => total + blob.size, 0);
-            for (let i = cache.current.length; i < items.length; i++) {
-              const part = items[i];
-              const result = await synthesizeLeonardoVoice(part.text, {
-                consent,
-                signal: abort.current!.signal,
-                charsToGenerate: charsToGenerate(items.slice(i).map((p) => p.text)),
-              });
+            while (cache.current.length < items.length) {
+              const pending = items.slice(cache.current.length).map((p) => p.text);
+              const results = await Promise.all(
+                pending.slice(0, nextBatchSize(pending)).map((text) =>
+                  synthesizeLeonardoVoice(text, {
+                    consent,
+                    signal: abort.current!.signal,
+                    charsToGenerate: charsToGenerate(pending),
+                  }),
+                ),
+              );
               if (request.current !== id) return;
-              bytes += result.audio.size;
+              bytes += results.reduce((total, { audio }) => total + audio.size, 0);
               if (bytes > 24 * 1024 * 1024) throw new Error();
               // Keep only validated responses. An explicit retry can request the
               // missing parts without generating the successful ones again.
-              cache.current.push(result.audio);
+              cache.current.push(...results.map(({ audio }) => audio));
               setState((p) => ({ ...p, completed: cache.current.length }));
             }
           }
