@@ -14,6 +14,8 @@ primary_region = "gru"
   ARG_REQUIRE_ORIGIN = "true"
   ARG_MAX_TEXT_CHARS = "800"
   ARG_TTS_RATE_LIMIT_PER_MINUTE = "30"
+  # Frases fijas ya grabadas (volumen). Si falta alguna, se genera al momento.
+  VOICE_PHRASES_DIR = "/data/phrases"
   LEONARDO_TTS_ENABLED = "true"
   LEONARDO_GENERATION_VERIFIED = "true"
   LEONARDO_DAILY_CHAR_BUDGET = "3000"

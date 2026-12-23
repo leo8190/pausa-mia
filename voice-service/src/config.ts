@@ -23,6 +23,8 @@ export interface VoiceServiceConfig {
   configPath: string;
   maxTextChars: number;
   ttsRateLimitPerMinute: number;
+  /** Carpeta con las frases fijas ya grabadas; vacía, todo se genera al momento. */
+  phrasesDir?: string;
   /**
    * Multiplicador Piper length_scale (>1 = más lento). Alineado con
    * SERENE_CADENCE_SCALE del cliente (1.6) para guiadas calmadas.
@@ -96,6 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): VoiceServiceCo
       Number.isFinite(ttsRateLimitPerMinute) && ttsRateLimitPerMinute > 0
         ? ttsRateLimitPerMinute
         : 30,
+    phrasesDir: env.VOICE_PHRASES_DIR?.trim() || undefined,
     lengthScale,
   };
 }
