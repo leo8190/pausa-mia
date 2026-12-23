@@ -174,7 +174,9 @@ async function handleRequest(
         );
         return;
       }
-      const rate = leonardoRateLimiter.check(`guest-token:${subject}`);
+      // La app pide un permiso por frase y un guion de 10 minutos tiene más de 30. El
+      // permiso no genera nada: el gasto lo limitan el presupuesto y las frases nuevas.
+      const rate = requestLimiter.check(`guest-token:${subject}`);
       if (!rate.ok) {
         res.setHeader('Retry-After', String(rate.retryAfterSeconds));
         sendJson(res, 429, jsonError('rate_limited', 'Probá más tarde.'));

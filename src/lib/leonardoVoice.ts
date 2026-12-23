@@ -83,7 +83,7 @@ export type LeonardoAudio = {
  */
 export async function synthesizeLeonardoVoice(
   text: string,
-  options: { consent: boolean; signal?: AbortSignal; remainingTextChars?: number },
+  options: { consent: boolean; signal?: AbortSignal; charsToGenerate?: number },
 ): Promise<LeonardoAudio> {
   if (!options.consent)
     throw new LeonardoVoiceError(
@@ -96,11 +96,12 @@ export async function synthesizeLeonardoVoice(
       'invalid_text',
       'El texto no se puede preparar para esta voz.',
     );
-  const remainingTextChars = options.remainingTextChars ?? normalized.length;
+  // Lo que falta generar de toda la meditación, para avisar el límite antes de empezar.
+  const charsToGenerate = options.charsToGenerate ?? normalized.length;
   if (
-    !Number.isInteger(remainingTextChars) ||
-    remainingTextChars < normalized.length ||
-    remainingTextChars > 12_000
+    !Number.isInteger(charsToGenerate) ||
+    charsToGenerate < 0 ||
+    charsToGenerate > 12_000
   )
     throw new LeonardoVoiceError(
       'invalid_text',
@@ -192,10 +193,10 @@ export async function synthesizeLeonardoVoice(
           'provider_unverified',
           'No pudimos confirmar el límite de invitados.',
         );
-      if (remainingTextChars > remaining)
+      if (charsToGenerate > remaining)
         throw new LeonardoVoiceError(
           'limit_reached',
-          'El guion supera el saldo disponible para invitados de hoy. Probá una pausa de 3 minutos, elegí otra voz o volvé mañana.',
+          'Se alcanzó el límite de hoy para invitados. Probá sin tu nombre ni temas a evitar, elegí otra voz o volvé mañana.',
         );
     }
     checkAbort(controller.signal);

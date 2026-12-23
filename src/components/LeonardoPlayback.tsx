@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
+import { charsToGenerate } from '../lib/recordedPhrases';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
@@ -16,6 +17,7 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
   const playing = state.status === 'playing',
     paused = state.status === 'paused',
     preparing = state.status === 'preparing';
+  const pendingChars = charsToGenerate(script.segments.map((part) => part.text));
   return (
     <StepLayout
       title="Tu pausa con la voz de Leonardo"
@@ -47,9 +49,10 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
       }
     >
       <p className="field-hint">
-        Podés escuchar sin cuenta. Invitados: hasta 1.200 caracteres por día;
-        recomendamos una pausa de 3 minutos. El límite se comparte entre quienes usan la
-        misma conexión. También hay un límite diario para toda la app.
+        Podés escuchar sin cuenta.{' '}
+        {pendingChars > 0
+          ? `Una parte de tu guion (${pendingChars.toLocaleString('es-AR')} caracteres) se crea en el momento. Invitados: hasta 1.200 caracteres por día, compartidos entre quienes usan la misma conexión. También hay un límite diario para toda la app.`
+          : 'Todas las frases de esta pausa ya están grabadas: no tienen límite diario.'}
       </p>
       <label className="consent-option">
         <input
