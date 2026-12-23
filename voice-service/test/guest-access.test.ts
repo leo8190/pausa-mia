@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import {
   LEONARDO_DELIVERY_SPEED,
   LEONARDO_VOICE_ID,
 } from '../src/heygen.ts';
+import { phraseKey } from '../src/phrases.ts';
 import { createVoiceServer } from '../src/server.ts';
 import { buildSilentWav } from '../src/wav.ts';
 
@@ -229,6 +230,54 @@ describe('guest voice access and persistent shared budget', () => {
         'guest_limit_reached',
       );
       assert.equal(paidCalls, 2);
+    } finally {
+      server.close();
+      await once(server, 'close');
+    }
+  });
+
+  it('lets a guest prepare a 10-minute recorded session, one token per phrase, without spending', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pausa-guest-phrases-'));
+    const text = 'Dejá que la respiración siga como venía.';
+    mkdirSync(join(dir, 'leonardo'));
+    writeFileSync(
+      join(dir, 'leonardo', `${phraseKey(text)}.mp3`),
+      Buffer.concat([Buffer.from('ID3'), Buffer.alloc(2048, 7)]),
+    );
+    const server = createVoiceServer(config(filePath(), { VOICE_PHRASES_DIR: dir }), {
+      heygenFetch: async () => {
+        throw new Error('no provider call expected');
+      },
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      for (let i = 0; i < 80; i++) {
+        const access = await fetch(`${base}/v1/leonardo/guest-token`, {
+          method: 'POST',
+          headers,
+        });
+        assert.equal(access.status, 200);
+        const { token, remainingChars } = await access.json();
+        assert.equal(remainingChars, 1200);
+        const spoken = await fetch(`${base}/v1/leonardo/tts`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            text,
+            voiceId: LEONARDO_VOICE_ID,
+            deliverySpeed: LEONARDO_DELIVERY_SPEED,
+          }),
+        });
+        assert.equal(spoken.status, 200);
+        assert.equal(spoken.headers.get('X-Pausa-Voice-Source'), 'recorded');
+        await spoken.arrayBuffer();
+      }
     } finally {
       server.close();
       await once(server, 'close');
