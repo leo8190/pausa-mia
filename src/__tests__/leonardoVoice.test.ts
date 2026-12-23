@@ -303,7 +303,7 @@ describe('Leonardo voice consent and provider contract', () => {
     await expect(
       synthesizeLeonardoVoice('Respirá con calma.', {
         consent: true,
-        remainingTextChars: 1020,
+        charsToGenerate: 1020,
       }),
     ).resolves.toMatchObject({ provider: 'heygen' });
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -335,7 +335,7 @@ describe('Leonardo voice consent and provider contract', () => {
     await expect(
       synthesizeLeonardoVoice('Un detalle personal.', {
         consent: true,
-        remainingTextChars: 1020,
+        charsToGenerate: 1020,
       }),
     ).rejects.toMatchObject({ code: 'limit_reached' });
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -358,7 +358,7 @@ describe('Leonardo voice consent and provider contract', () => {
     await expect(
       synthesizeLeonardoVoice('Un detalle personal.', {
         consent: true,
-        remainingTextChars: 1020,
+        charsToGenerate: 1020,
       }),
     ).rejects.toMatchObject({ code: 'limit_reached' });
     expect(fetchMock).toHaveBeenCalledTimes(3);

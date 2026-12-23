@@ -83,7 +83,7 @@ describe('approved Leonardo voice playback', () => {
       parts[1].text,
       parts[1].text,
     ]);
-    expect(mocks.synthesize.mock.calls[2][1].remainingTextChars).toBe(
+    expect(mocks.synthesize.mock.calls[2][1].charsToGenerate).toBe(
       parts[1].text.length,
     );
     expect(mocks.playAudio.mock.calls[0][0].segments).toHaveLength(2);
@@ -269,8 +269,24 @@ describe('approved Leonardo voice playback', () => {
     ];
     act(() => hook.result.current.play(parts, true));
     await waitFor(() => expect(mocks.playAudio).toHaveBeenCalledTimes(1));
-    expect(
-      mocks.synthesize.mock.calls.map((call) => call[1].remainingTextChars),
-    ).toEqual([parts[0].text.length + parts[1].text.length, parts[1].text.length]);
+    expect(mocks.synthesize.mock.calls.map((call) => call[1].charsToGenerate)).toEqual([
+      parts[0].text.length + parts[1].text.length,
+      parts[1].text.length,
+    ]);
+  });
+  it('does not count phrases that are already recorded', async () => {
+    const hook = await ready();
+    const parts = [
+      { text: 'Podés darte este momento, sin apuro.', pauseAfterMs: 1000 },
+      { text: 'Gracias por este rato, Zoe.', pauseAfterMs: 1000 },
+      { text: 'Distraerte no es un error. Es parte de la práctica.', pauseAfterMs: 0 },
+    ];
+    act(() => hook.result.current.play(parts, true));
+    await waitFor(() => expect(mocks.playAudio).toHaveBeenCalledTimes(1));
+    expect(mocks.synthesize.mock.calls.map((call) => call[1].charsToGenerate)).toEqual([
+      parts[1].text.length,
+      parts[1].text.length,
+      0,
+    ]);
   });
 });

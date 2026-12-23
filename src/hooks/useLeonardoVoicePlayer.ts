@@ -13,6 +13,7 @@ import {
 } from '../lib/leonardoVoice';
 import { registerSpeechCancel } from '../lib/speechController';
 import { createAudioObservation } from '../lib/productFunnel';
+import { charsToGenerate } from '../lib/recordedPhrases';
 
 type Status =
   | 'idle'
@@ -281,15 +282,12 @@ export function useLeonardoVoicePlayer() {
             throw new Error();
           if (cache.current.length < items.length) {
             let bytes = cache.current.reduce((total, blob) => total + blob.size, 0);
-            let remainingTextChars = items
-              .slice(cache.current.length)
-              .reduce((sum, part) => sum + part.text.trim().length, 0);
             for (let i = cache.current.length; i < items.length; i++) {
               const part = items[i];
               const result = await synthesizeLeonardoVoice(part.text, {
                 consent,
                 signal: abort.current!.signal,
-                remainingTextChars,
+                charsToGenerate: charsToGenerate(items.slice(i).map((p) => p.text)),
               });
               if (request.current !== id) return;
               bytes += result.audio.size;
@@ -297,7 +295,6 @@ export function useLeonardoVoicePlayer() {
               // Keep only validated responses. An explicit retry can request the
               // missing parts without generating the successful ones again.
               cache.current.push(result.audio);
-              remainingTextChars -= part.text.trim().length;
               setState((p) => ({ ...p, completed: cache.current.length }));
             }
           }
