@@ -327,8 +327,8 @@ export function CheckInStep({ sessionApi }: { sessionApi: SessionApi }) {
         </div>
         <p className="field-hint">
           Te guiaremos despacio, con pausas para acompañarte. Podés usar la voz de
-          Leonardo sin cuenta: sólo la frase con tu nombre tiene un límite diario,
-          compartido por conexión.
+          Leonardo sin cuenta. Lo que se crea en el momento, como la frase con tu nombre,
+          tiene un límite diario compartido por conexión.
           {!getLeonardoTtsEndpoint() &&
             ' La voz de Leonardo todavía necesita conectar su servicio.'}
         </p>
