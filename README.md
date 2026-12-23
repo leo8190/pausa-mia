@@ -397,8 +397,10 @@ En la pantalla de bienvenida (`AccountPanel`), cuando hay sesión autenticada:
   `/api/account*`, `/api/connectors*`, `/api/visit`, `/api/visitors/count`,
   `/api/funnel/*`, `/api/health` y `/api/generate-script`.
   Si queda vacía usa sólo localhost/127.0.0.1 (puertos 5173/4173). Con cookies
-  (`credentials`), `*` se rechaza por seguridad. En Fly el origen publicado es
-  `https://leo8190.github.io` (la app vive en `/pausa-mia`).
+  (`credentials`), `*` se rechaza por seguridad. En Fly se permiten el sitio
+  `https://leo8190.github.io` (la app vive en `/pausa-mia`), su espejo
+  `https://pausa-mia.pages.dev`, la app Android (`https://localhost`) y la app
+  iPhone (`capacitor://localhost`).
 - `SESSION_PEPPER` — **obligatorio y fuerte en producción/deploy** (mínimo 32
   caracteres con diversidad). En desarrollo/test, si falta o es débil, el servidor
   genera uno efímero con warning y nunca imprime su valor. También se usa para
