@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import { issueAccessToken } from '../src/access.ts';
 import { loadConfig } from '../src/config.ts';
+import { speechRms } from '../src/level.ts';
 import { createVoiceServer } from '../src/server.ts';
 import { buildSilentWav } from '../src/wav.ts';
 import {
@@ -104,7 +105,7 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
       text: `[calm] ${SAMPLE_TEXT}`,
       language: 'es',
       speed: 0.85,
-      output_format: { encoding: 'mp3', sample_rate_hertz: 44100, bitrate_bps: 192000 },
+      output_format: { encoding: 'pcm', sample_rate_hertz: 24000 },
     });
     assert.equal(
       new Headers(calls[0].init?.headers).get('X-Api-Key'),
@@ -263,6 +264,30 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
     });
     assert.equal(result.contentType, 'audio/mpeg');
     assert.equal(result.bytes.equals(bytes), true);
+  });
+
+  it('finishes raw PCM as an even, clear 24 kHz WAV of the same length', async () => {
+    const audio_url = CDN_URL.replace(/\.mp3$/, '.pcm');
+    const pcm = Buffer.alloc(24_000 * 2);
+    // Empieza en -1: sus dos primeros bytes (ff ff) se confunden con un MP3.
+    for (let i = 0; i < 24_000; i++)
+      pcm.writeInt16LE(i ? Math.round(2000 * Math.sin(i * 0.26)) : -1, i * 2);
+    const { fetcher } = fakeProvider({ data: { audio_url } }, new Response(pcm));
+    const result = await synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
+      fetch: fetcher,
+    });
+    assert.equal(result.contentType, 'audio/wav');
+    assert.equal(result.bytes.length, 44 + pcm.length);
+    assert.equal(result.bytes.readUInt32LE(24), 24_000);
+    assert.ok(speechRms(result.bytes.subarray(44), 24_000) > speechRms(pcm, 24_000));
+    for (const broken of [pcm.subarray(0, 4001), pcm.subarray(0, 400)])
+      await assert.rejects(
+        synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
+          fetch: fakeProvider({ data: { audio_url } }, new Response(broken)).fetcher,
+        }),
+        (error: unknown) =>
+          error instanceof HeygenError && error.code === 'provider_invalid_audio',
+      );
   });
 
   it('rejects invalid audio and oversized streamed or declared downloads', async () => {

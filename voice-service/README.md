@@ -214,6 +214,8 @@ requisito previo; este código no los instala ni los acredita.
 La API oficial `POST https://api.heygen.com/v3/models/audio/tts` recibe la voz fija,
 `model: heygen-voice-1`, `language: es`, `speed: 0.85` y la indicación `[calm]` antes
 del texto, el mismo tono de las frases grabadas en `VOICE_PHRASES_DIR/leonardo`.
+El PCM recibido pasa por `src/tone.ts`, que le devuelve cuerpo y claridad (el clon
+copia el sonido opaco de la cámara web), y por `src/level.ts`; sale como WAV.
 No enviar una variante regional: el modelo responde 400 a `es-AR` y el acento sale
 del clon. Se realiza una única petición; si HeyGen la rechaza, el registro guarda
 sólo el estado y el código. La descarga posterior admite sólo HTTPS de
@@ -221,7 +223,7 @@ sólo el estado y el código. La descarga posterior admite sólo HTTPS de
 ni credenciales y con prueba de identidad en el ID devuelto o un segmento exacto
 del camino. El total tiene límite de 45 segundos y 4 MiB. La
 extensión o etiqueta del proveedor no sustituye la inspección de bytes. No se
-cambia otra vez velocidad ni tono.
+cambia otra vez velocidad ni afinación.
 
 Antes de exponer un despliegue público, configurar HTTPS, orígenes explícitos y
 `ARG_REQUIRE_ORIGIN=true`, además de autenticación/controles de acceso del

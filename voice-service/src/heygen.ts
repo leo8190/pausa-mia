@@ -1,6 +1,8 @@
 import { MIN_ACCESS_SECRET_LENGTH } from './access.js';
 import type { VoiceServiceConfig } from './config.js';
 import { TtsError } from './piper.js';
+import { clearLeonardoTone } from './tone.js';
+import { wrapPcm16MonoToWav } from './wav.js';
 
 export const LEONARDO_VOICE_ID = 'db2a543de8bd431899957059671861b4';
 export const LEONARDO_DELIVERY_SPEED = 0.85;
@@ -11,6 +13,7 @@ export const HEYGEN_SPEECH_URL = 'https://api.heygen.com/v3/models/audio/tts';
 export const MAX_LEONARDO_AUDIO_BYTES = 4 * 1024 * 1024;
 const MAX_PROVIDER_JSON_BYTES = 16 * 1024;
 const REQUEST_TIMEOUT_MS = 45_000;
+const SAMPLE_RATE = 24_000;
 const AUDIO_HOSTS = new Set([
   'heygen-resources-prod.s3.amazonaws.com',
   'resource2.heygen.ai',
@@ -124,6 +127,16 @@ function validateAudio(bytes: Buffer): LeonardoAudio['contentType'] {
   throw new HeygenError('provider_invalid_audio');
 }
 
+function finishPcm(pcm: Buffer): LeonardoAudio {
+  // Menos de una décima de segundo no es una frase.
+  if (pcm.length % 2 !== 0 || pcm.length < SAMPLE_RATE / 5)
+    throw new HeygenError('provider_invalid_audio');
+  return {
+    bytes: wrapPcm16MonoToWav(clearLeonardoTone(pcm, SAMPLE_RATE), SAMPLE_RATE),
+    contentType: 'audio/wav',
+  };
+}
+
 /** Deja constancia de por qué HeyGen rechazó un pedido: sólo estado y código, nunca
  * el texto, el mensaje ni la clave. Sin esto, un cambio suyo pasa inadvertido.
  */
@@ -178,11 +191,7 @@ export async function synthesizeLeonardoAudio(
         // El acento sale del clon: el modelo rechaza variantes como es-AR.
         language: 'es',
         speed: LEONARDO_DELIVERY_SPEED,
-        output_format: {
-          encoding: 'mp3',
-          sample_rate_hertz: 44_100,
-          bitrate_bps: 192_000,
-        },
+        output_format: { encoding: 'pcm', sample_rate_hertz: SAMPLE_RATE },
       }),
     });
     if (!response.ok) {
@@ -218,9 +227,12 @@ export async function synthesizeLeonardoAudio(
       throw new HeygenError('provider_audio_download_failed');
     }
     const bytes = await limitedBytes(audio, MAX_LEONARDO_AUDIO_BYTES);
-    const contentType = validateAudio(bytes);
+    // El PCM no trae encabezado: lo identifica la extensión del archivo de HeyGen.
+    const spoken = url.pathname.endsWith('.pcm')
+      ? finishPcm(bytes)
+      : { bytes, contentType: validateAudio(bytes) };
     if (controller.signal.aborted) throw new HeygenError('generation_cancelled', 408);
-    return { bytes, contentType };
+    return spoken;
   } catch (error) {
     if (controller.signal.aborted) throw new HeygenError('generation_cancelled', 408);
     if (error instanceof HeygenError) throw error;
