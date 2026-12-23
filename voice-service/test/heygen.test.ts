@@ -18,7 +18,7 @@ import {
 } from '../src/heygen.ts';
 
 const SAMPLE_TEXT = 'Respirá suave. No necesitás cambiar nada ahora.';
-const CDN_URL = `https://resource2.heygen.ai/text_to_speech/job/${LEONARDO_VOICE_ID}/sample.wav`;
+const CDN_URL = `https://heygen-resources-prod.s3.amazonaws.com/text_to_speech/job/${LEONARDO_VOICE_ID}/sample.mp3`;
 const TEST_CONFIG = {
   LEONARDO_TTS_ENABLED: 'true',
   LEONARDO_GENERATION_VERIFIED: 'true',
@@ -89,7 +89,7 @@ describe('Leonardo configuration', () => {
 });
 
 describe('HeyGen adapter (offline fake HTTP only)', () => {
-  it('requests the approved clone with Orca at0.85 es-AR and never sends its API key to the CDN', async () => {
+  it('requests the approved clone at 0.85 in Spanish and never sends its API key to the CDN', async () => {
     const { calls, fetcher } = fakeProvider();
     const result = await synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
       fetch: fetcher,
@@ -99,13 +99,13 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
     assert.equal(calls.length, 2);
     assert.equal(calls[0].url, HEYGEN_SPEECH_URL);
     assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {
-      text: SAMPLE_TEXT,
+      model: 'heygen-voice-1',
       voice_id: LEONARDO_VOICE_ID,
-      engine: 'orca',
-      speed: 0.85,
+      text: SAMPLE_TEXT,
       language: 'es',
-      locale: 'es-AR',
-      input_type: 'text',
+      speed: 0.85,
+      expressiveness_boost: 0,
+      output_format: { encoding: 'mp3', sample_rate_hertz: 44100, bitrate_bps: 192000 },
     });
     assert.equal(
       new Headers(calls[0].init?.headers).get('X-Api-Key'),
@@ -119,21 +119,23 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
     }
   });
 
-  it('rejects a substituted speech engine before downloading audio, without a retry', async () => {
-    for (const engine of ['starfish', 'elevenlabs', null]) {
+  it('rejects a substituted speech model before downloading audio, without a retry', async () => {
+    for (const model of ['heygen-voice-1-turbo', 'starfish', null]) {
       const { calls, fetcher } = fakeProvider({
-        data: { audio_url: CDN_URL, voice_id: LEONARDO_VOICE_ID, engine },
+        data: { audio_url: CDN_URL, voice_id: LEONARDO_VOICE_ID, model },
       });
       await assert.rejects(
         synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
           fetch: fetcher,
         }),
         (error: unknown) =>
-          error instanceof HeygenError && error.code === 'provider_engine_mismatch',
+          error instanceof HeygenError && error.code === 'provider_model_mismatch',
       );
       assert.equal(calls.length, 1);
     }
-    const { fetcher } = fakeProvider({ data: { audio_url: CDN_URL, engine: 'orca' } });
+    const { fetcher } = fakeProvider({
+      data: { audio_url: CDN_URL, model: 'heygen-voice-1' },
+    });
     assert.equal(
       (
         await synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
@@ -142,6 +144,41 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
       ).contentType,
       'audio/wav',
     );
+  });
+
+  it('sends brackets as plain text, so nobody can direct the performance', async () => {
+    const { calls, fetcher } = fakeProvider();
+    await synthesizeLeonardoAudio(
+      'Gracias, [laughs] Zoe <break>.',
+      loadConfig(TEST_CONFIG),
+      { fetch: fetcher },
+    );
+    const sent = JSON.parse(String(calls[0].init?.body)).text;
+    assert.equal(sent, 'Gracias,  laughs  Zoe  break .');
+  });
+
+  it('logs only the status and code when HeyGen rejects a request', async () => {
+    const lines: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => lines.push(args.join(' '));
+    try {
+      await assert.rejects(
+        synthesizeLeonardoAudio(SAMPLE_TEXT, loadConfig(TEST_CONFIG), {
+          fetch: async () =>
+            Response.json(
+              { error: { code: 'voice_language_unsupported', message: SAMPLE_TEXT } },
+              { status: 400 },
+            ),
+        }),
+        (error: unknown) =>
+          error instanceof HeygenError && error.code === 'provider_generation_failed',
+      );
+    } finally {
+      console.error = original;
+    }
+    assert.deepEqual(lines, [
+      'leonardo: HeyGen rechazó un pedido (400 voice_language_unsupported)',
+    ]);
   });
 
   it('also accepts a flat provider response but never substitutes another voice', async () => {
@@ -174,6 +211,7 @@ describe('HeyGen adapter (offline fake HTTP only)', () => {
       `https://key@resource2.heygen.ai/${LEONARDO_VOICE_ID}/audio.wav`,
       `https://resource2.heygen.ai:8443/${LEONARDO_VOICE_ID}/audio.wav`,
       'https://resource2.heygen.ai/other-speaker/audio.wav',
+      `https://otro-deposito.s3.amazonaws.com/${LEONARDO_VOICE_ID}/audio.wav`,
     ]) {
       const { fetcher, calls } = fakeProvider({ data: { audio_url } });
       await assert.rejects(

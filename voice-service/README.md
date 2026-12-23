@@ -211,11 +211,14 @@ para ese proceso. Nunca resolver una clave a disco, en el navegador, en `VITE_*`
 en comandos, logs o mensajes. La autorización y el acceso a 1Password son un
 requisito previo; este código no los instala ni los acredita.
 
-La API oficial `POST https://api.heygen.com/v3/voices/speech` recibe la voz fija,
-`speed: 0.85`, `language: es`, `locale: es-AR` e `input_type: text`. Se realiza una
-única petición. La descarga posterior admite sólo HTTPS de `resource2.heygen.ai`,
-sin redirecciones ni credenciales y con prueba de identidad en el ID devuelto o
-un segmento exacto del camino. El total tiene límite de 45 segundos y 4 MiB. La
+La API oficial `POST https://api.heygen.com/v3/models/audio/tts` recibe la voz fija,
+`model: heygen-voice-1`, `language: es`, `speed: 0.85` y `expressiveness_boost: 0`.
+No enviar una variante regional: el modelo responde 400 a `es-AR` y el acento sale
+del clon. Se realiza una única petición; si HeyGen la rechaza, el registro guarda
+sólo el estado y el código. La descarga posterior admite sólo HTTPS de
+`heygen-resources-prod.s3.amazonaws.com` o `resource2.heygen.ai`, sin redirecciones
+ni credenciales y con prueba de identidad en el ID devuelto o un segmento exacto
+del camino. El total tiene límite de 45 segundos y 4 MiB. La
 extensión o etiqueta del proveedor no sustituye la inspección de bytes. No se
 cambia otra vez velocidad ni tono.
 
@@ -229,6 +232,6 @@ acceso, presupuesto o límites compartidos si hay varias instancias. Los errores
 del proveedor se devuelven resumidos, sin su cuerpo ni el guion. No se almacena
 audio ni texto de las sesiones y las respuestas indican `no-store`.
 
-Fuentes primarias: [Speech de HeyGen](https://developers.heygen.com/docs/voices/speech).
+Fuentes primarias: [Speech de HeyGen](https://developers.heygen.com/docs/voices/heygen-voice-speech).
 Los tests de este adaptador usan HTTP simulado; no acreditan autenticación,
 despliegue público ni reproducción en dispositivo.
