@@ -17,14 +17,14 @@ export const CRISIS_LINES: CrisisLine[] = [
     country: 'Chile',
     phone: '*4141',
     dial: '*4141',
-    note: 'Gratis, las 24 horas, desde un celular.',
-    source: 'https://www.minsal.cl/prevencion-del-suicidio/',
+    note: 'Gratis, las 24 horas, desde un celular. Si al tocarlo no llama, marcalo a mano.',
+    source: 'https://www.minsal.cl/linea-de-atencion-4141-no-estas-solo-no-estas-sola/',
   },
   {
     country: 'Colombia',
     phone: '106',
     dial: '106',
-    note: 'Gratis, las 24 horas.',
+    note: 'Gratis. En algunos lugares puede no atender las 24 horas. Si no responden, llamá al 123.',
     source: 'https://minsalud.gov.co/salud/publica/salud-mental/Paginas/linea-106.aspx',
   },
   {
