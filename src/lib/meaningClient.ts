@@ -1,6 +1,6 @@
 /**
  * Lo que la app usa del modelo de sentido. Apagado salvo que se configure
- * `VITE_MEANING_MODEL_URL` (carpeta con `modelo.onnx` y `vocabulario.json`).
+ * `VITE_MEANING_MODEL_URL` (carpeta con `modelo.onnx.gz` y `vocabulario.json`).
  */
 import type { MeaningRequest, MeaningResponse } from './meaningWorker';
 

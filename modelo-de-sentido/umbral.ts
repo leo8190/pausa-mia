@@ -36,7 +36,7 @@ const everyday: number[] = [];
 const seenByControls: number[] = [];
 for (let part = 0; existsSync(`${folder}/control-${part}`); part += 1) {
   const control = `${folder}/control-${part}`;
-  const score = await loadScorer(`${control}/modelo.onnx`, vocabulary);
+  const score = await loadScorer(`${control}/modelo.onnx.gz`, vocabulary);
   const unseen = JSON.parse(readFileSync(`${control}/no-vistas.json`, 'utf8')) as [
     string,
     boolean,
@@ -53,7 +53,7 @@ const share = (values: number[], threshold: number) =>
 everyday.sort((a, b) => b - a);
 const threshold = everyday[Math.floor(everyday.length * EVERYDAY_ALLOWED)];
 
-const final = await loadScorer(`${folder}/modelo.onnx`, vocabulary);
+const final = await loadScorer(`${folder}/modelo.onnx.gz`, vocabulary);
 const seen = await scoreSeen(final, new Set());
 
 const percent = (value: number) => `${Math.round(value * 100)} %`;

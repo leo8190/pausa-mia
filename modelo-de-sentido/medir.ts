@@ -10,7 +10,7 @@ import { detectImmediateDanger } from '../src/lib/safetyDetector';
 import { loadScorer } from './node';
 
 const [folder, phrasesFile] = process.argv.slice(2);
-const files = [`${folder}/modelo.onnx`, `${folder}/vocabulario.json`] as const;
+const files = [`${folder}/modelo.onnx.gz`, `${folder}/vocabulario.json`] as const;
 for (const file of files) {
   console.error(file, createHash('sha256').update(readFileSync(file)).digest('hex'));
 }

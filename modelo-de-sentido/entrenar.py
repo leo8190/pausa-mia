@@ -1,31 +1,39 @@
 """Entrena el modelo de sentido y cinco modelos de control para fijar el umbral.
 
   pip install torch transformers scikit-learn onnx onnxscript onnxruntime
-  python entrenar.py BASE PALABRAS.json SALIDA
+  python entrenar.py BASE FRASES_COMUNES.json SALIDA
   npx vite-node modelo-de-sentido/umbral.ts SALIDA
 
 BASE: carpeta con intfloat/multilingual-e5-base (MIT).
-PALABRAS.json: index.json del paquete npm an-array-of-spanish-words (MIT).
-Tarda unos 45 minutos en 4 núcleos, sin placa de video.
+FRASES_COMUNES.json: lista de oraciones en español de Tatoeba (CC BY 2.0), por ejemplo la columna
+en español de sentence-transformers/parallel-sentences-tatoeba. Sólo decide qué vocabulario queda.
+Tarda unos 35 minutos en 4 núcleos, sin placa de video.
 """
 
+import gzip
 import json
 import random
 import re
 import sys
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import onnx
 import torch
 from onnxruntime.quantization import QuantType, quantize_dynamic
+from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
 from onnxruntime.quantization.shape_inference import quant_pre_process
 from sklearn.model_selection import GroupKFold
 from transformers import AutoModel, AutoTokenizer
 
 EPOCHS, BATCH, FOLDS = 5, 32, 5
+LAYERS = 8  # De 12. Con 6 ya pierde mucho.
+MIN_USES = 5
+LETTERS = set("abcdefghijklmnopqrstuvwxyz0123456789ñ.,?! ▁")
 HERE = Path(__file__).parent
-BASE, WORDS, OUT = map(Path, sys.argv[1:4])
+BASE, SENTENCES, OUT = map(Path, sys.argv[1:4])
 SMALL = OUT / "base-en-espanol"
 
 
@@ -37,17 +45,20 @@ def normalize(text):
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9ñ.,?! ]", " ", text)).strip()
 
 
-def keep_spanish(phrases):
-    """Saca del vocabulario las piezas que el español no usa: de 278 a 99 millones de números."""
+def shrink(phrases):
+    """Deja 8 capas y las piezas de vocabulario que el español usa: de 278 a 63 millones de números."""
     tokenizer = AutoTokenizer.from_pretrained(BASE)
-    words = set(json.loads(WORDS.read_text()))
-    words |= {w.lower() for w in words} | {normalize(w) for w in words} | set(phrases)
     config = json.loads((BASE / "tokenizer.json").read_text())
     vocabulary = config["model"]["vocab"]
-    keep = {i for ids in tokenizer(list(words), add_special_tokens=False)["input_ids"] for i in ids}
+    sentences = [normalize(sentence) for sentence in json.loads(SENTENCES.read_text())]
+    uses = Counter(
+        i for ids in tokenizer(sentences, add_special_tokens=False)["input_ids"] for i in ids
+    )
+    own = tokenizer([normalize(p) for p in phrases], add_special_tokens=False)["input_ids"]
+    keep = {i for i, count in uses.items() if count >= MIN_USES} | {i for ids in own for i in ids}
     keep |= {
         i for i, (piece, _) in enumerate(vocabulary)
-        if len(piece.strip("▁")) <= 1 and all(ord(c) < 0x250 or c == "▁" for c in piece)
+        if len(piece.strip("▁")) <= 2 and set(piece) <= LETTERS
     }
     keep |= {token["id"] for token in config["added_tokens"]} | set(range(4))
     keep = sorted(keep)
@@ -55,12 +66,15 @@ def keep_spanish(phrases):
     kept = [vocabulary[i] for i in keep if i < len(vocabulary)]
     config["model"]["vocab"] = kept
     config["model"]["unk_id"] = new_id[config["model"]["unk_id"]]
-    config["padding"]["pad_id"] = new_id[config["padding"]["pad_id"]]
+    if config.get("padding"):
+        config["padding"]["pad_id"] = new_id[config["padding"]["pad_id"]]
     for token in config["added_tokens"]:
         token["id"] = new_id[token["id"]]
     for token in config["post_processor"]["special_tokens"].values():
         token["ids"] = [new_id[i] for i in token["ids"]]
     model = AutoModel.from_pretrained(BASE, dtype=torch.float32)
+    model.encoder.layer = model.encoder.layer[:LAYERS]
+    model.config.num_hidden_layers = LAYERS
     weights = model.embeddings.word_embeddings.weight.data[keep].clone()
     model.resize_token_embeddings(len(keep))
     model.embeddings.word_embeddings.weight.data[:] = weights
@@ -174,10 +188,22 @@ def export(model, tokenizer, folder):
         dynamic_axes={"input_ids": axes, "attention_mask": axes, "score": {0: "frases"}},
     )
     quant_pre_process(full, ready, skip_symbolic_shape=True)
-    quantize_dynamic(
-        ready, str(folder / "modelo.onnx"), weight_type=QuantType.QInt8,
-        per_channel=True, reduce_range=True,
+    # Pesos en 4 bits y vocabulario en 8.
+    small = MatMulNBitsQuantizer(
+        onnx.load(ready), block_size=128, is_symmetric=False, accuracy_level=4
     )
+    small.process()
+    onnx.save(small.model.model, ready)
+    quantize_dynamic(
+        ready, str(folder / "modelo.onnx"), op_types_to_quantize=["Gather"],
+        weight_type=QuantType.QInt8,
+    )
+    model_file = folder / "modelo.onnx"
+    packed = gzip.compress(model_file.read_bytes(), 9, mtime=0)
+    (folder / "modelo.onnx.gz").write_bytes(packed)
+    model_file.unlink()
+    Path(full).unlink()
+    Path(ready).unlink()
 
 
 def main():
@@ -188,7 +214,7 @@ def main():
     labels = np.array([1] * len(crisis) + [0] * len(everyday))
     # Cada frase de crisis y su parecida común van al mismo grupo: `grupos` sale de frases.json.
     groups = np.array(data["grupos"])
-    keep_spanish(phrases)
+    shrink(phrases)
     tokenizer = AutoTokenizer.from_pretrained(SMALL)
     export(train(tokenizer, phrases, labels), tokenizer, OUT)
 

@@ -5,12 +5,14 @@ pertenezco a este mundo»). **Está apagado**: sólo corre si se configura `VITE
 
 - **Privacidad:** corre en el dispositivo con ONNX Runtime Web. El texto nunca sale.
 - **Nunca reemplaza:** si no está, no baja o falla, queda el detector de siempre.
-- **Cuándo mira:** al avanzar de pantalla, no mientras la persona escribe. Si la respuesta llega
-  tarde, corta el audio y abre la ayuda igual.
-- **Peso:** 100 MB una sola vez, más el motor, que comparte con la voz argentina. Se empieza a
-  bajar cuando la persona escribe algo. En Chromium, con 10 Mbps, la ayuda se abrió a los 85
-  segundos la primera vez, con la pausa ya empezada. Suma casi 400 MB de memoria: sin probar en
-  teléfonos reales.
+- **Cuándo mira:** al avanzar de pantalla, no mientras la persona escribe. Si termina de bajar más
+  tarde, abre la ayuda igual, aunque la pausa ya haya terminado. No la abre por un texto borrado.
+- **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
+  cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
+  segundos la primera vez; el motor se sirvió sin límite. La memoria subió de 147 a 341 MB y volvió
+  a 145 al cerrarse el worker. Sin probar en teléfonos reales.
+- **Si falla:** reintenta una vez por minuto, hasta tres. Sólo usa archivos con la huella esperada.
+  Necesita `DecompressionStream` (Safari 16.4 o más nuevo); si falta, no corre.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
 ## Archivos
@@ -19,29 +21,40 @@ La carpeta de `VITE_MEANING_MODEL_URL` tiene dos archivos, que no van en el repo
 
 | Archivo            | SHA-256                                                            |
 | ------------------ | ------------------------------------------------------------------ |
-| `modelo.onnx`      | `675ae09f0df152adfc703b9a27025c525e5509bc8a9a5477c7a048cb9d1d4959` |
-| `vocabulario.json` | `dcb04a74f30053403909e153e631addde9c7df0706e2a5fd4d3401dadfaf8357` |
+| `modelo.onnx.gz`   | `b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10` |
+| `vocabulario.json` | `a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084` |
+
+Las mismas huellas están en `MEANING_FILES`.
 
 El umbral está en `MEANING_THRESHOLD`: es el que deja pasar 2 % de las frases comunes que cinco
 modelos de control no vieron al entrenar, medido con el mismo código que la app. Con ese umbral
 reconocen 56 % de las de crisis no vistas. No se ajusta mirando una prueba.
 
-La primera versión (29 MB) no pasó la medición independiente: sumó 1 frase de crisis de 50.
+| Versión | Baja   | Medición independiente (50 de crisis, 50 comunes)          |
+| ------- | ------ | ---------------------------------------------------------- |
+| 1       | 29 MB  | Tanda 7: suma 1 de crisis. No pasó                         |
+| 2       | 100 MB | Tanda 8: suma 15 de crisis y ninguna común por error. Pasó |
+| 3, ésta | 33 MB  | Pendiente                                                  |
+
+La 3 es la misma base que la 2 con 8 de sus 12 capas, menos vocabulario y pesos de 4 bits.
 
 ## Origen y licencias
 
 - Base: `intfloat/multilingual-e5-base`, MIT, recortada al español.
-- Palabras para el recorte: paquete npm `an-array-of-spanish-words`, MIT.
-- Entrenamiento: `modelo-de-sentido/frases.json`, 1272 de crisis y 1331 comunes, escritas para este
+- Oraciones para elegir el vocabulario: [Tatoeba](https://tatoeba.org), CC BY 2.0.
+- Entrenamiento: `modelo-de-sentido/frases.json`, 1322 de crisis y 1381 comunes, escritas para este
   proyecto. No hay textos de usuarios.
 
 ## Repetirlo
 
 ```sh
-python modelo-de-sentido/entrenar.py BASE PALABRAS.json SALIDA
+python modelo-de-sentido/entrenar.py BASE FRASES_COMUNES.json SALIDA
 npx vite-node modelo-de-sentido/umbral.ts SALIDA
 npx vite-node modelo-de-sentido/medir.ts CARPETA_DEL_MODELO frases.txt
 ```
+
+El resultado no sale idéntico byte a byte. En esta versión, las 100 frases de la tanda 8 estuvieron
+siempre entre las de entrenamiento, también en los modelos de control.
 
 `medir.ts` usa el mismo código que la app y muestra, por frase, qué dice cada detector.
 Para medir, usar siempre frases nuevas escritas por otra persona.

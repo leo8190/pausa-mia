@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { gunzipSync } from 'node:zlib';
 import {
   createScorer,
   type MeaningScorer,
@@ -16,7 +17,7 @@ export async function loadScorer(
   const ort = createRequire(import.meta.url)('onnxruntime-web') as OrtLike;
   if (ort.env?.wasm) ort.env.wasm.numThreads = 1;
   const session = await ort.InferenceSession.create(
-    new Uint8Array(readFileSync(modelFile)).buffer,
+    new Uint8Array(gunzipSync(readFileSync(modelFile))).buffer,
     { executionProviders: ['wasm'] },
   );
   const vocabulary = JSON.parse(readFileSync(vocabularyFile, 'utf8')) as Vocabulary;

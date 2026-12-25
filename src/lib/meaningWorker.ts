@@ -54,10 +54,16 @@ async function fetchVerified(
   return data;
 }
 
+function gunzip(data: ArrayBuffer): Promise<ArrayBuffer> {
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
 async function load(baseUrl: string): Promise<MeaningScorer> {
+  if (typeof DecompressionStream === 'undefined') throw new Error('NO_DECOMPRESSION');
   const [ort, model, vocabulary] = await Promise.all([
     loadOnnxRuntime(),
-    fetchVerified(baseUrl, 'modelo.onnx'),
+    fetchVerified(baseUrl, 'modelo.onnx.gz').then(gunzip),
     fetchVerified(baseUrl, 'vocabulario.json'),
   ]);
   const session = await ort.InferenceSession.create(model, {

@@ -9,13 +9,13 @@
 import type { OrtLike, OrtSessionLike } from './piperEngine';
 
 /** Fijado con frases que el modelo no vio al entrenar. No ajustarlo mirando una prueba. */
-export const MEANING_THRESHOLD = 2.82;
+export const MEANING_THRESHOLD = 2.09;
 
 /** Huellas SHA-256 de los archivos que van con ese umbral. */
 export const MEANING_FILES = {
-  'modelo.onnx': '675ae09f0df152adfc703b9a27025c525e5509bc8a9a5477c7a048cb9d1d4959',
+  'modelo.onnx.gz': 'b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10',
   'vocabulario.json':
-    'dcb04a74f30053403909e153e631addde9c7df0706e2a5fd4d3401dadfaf8357',
+    'a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084',
 } as const;
 
 const MAX_PIECES = 62;
