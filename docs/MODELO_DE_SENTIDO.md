@@ -2,7 +2,8 @@
 
 Segundo detector, sumado a `safetyDetector.ts`. Reconoce frases que no nombran el peligro («no
 pertenezco a este mundo»). Sólo corre si se configura
-`VITE_MEANING_MODEL_URL`; la web publicada lo configura al compilar.
+`VITE_MEANING_MODEL_URL`; en la web publicada, además, sólo con `?probar-ayuda` en la
+dirección, hasta probarlo en teléfonos reales.
 
 - **Privacidad:** corre en el dispositivo con ONNX Runtime Web. El texto nunca sale.
 - **Nunca reemplaza:** si no está, no baja o falla, queda el detector de siempre.
@@ -21,7 +22,9 @@ pertenezco a este mundo»). Sólo corre si se configura
 ## Archivos
 
 La web los toma de la versión `modelo-de-sentido-v3` del repositorio, comprueba las huellas y los
-publica en `/modelo`, en el mismo sitio. Con «ahorro de datos» o 1 GB de memoria o menos no se bajan.
+publica en `/modelo`, en el mismo sitio. Con «ahorro de datos» no se bajan, pero si ya
+estaban guardados se usan. Con 1 GB de memoria o menos no corre (Safari no informa la memoria).
+Para prenderlo para todos: quitar `VITE_MEANING_MODEL_ONLY_TESTS` y publicar la política nueva.
 Para apagarlo, quitar `VITE_MEANING_MODEL_URL` de la publicación. La base es `multilingual-e5-base`
 (licencia MIT): la versión tiene que incluir ese aviso.
 

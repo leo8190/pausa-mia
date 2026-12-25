@@ -238,14 +238,30 @@ describe('en la app', () => {
     expect(result.current.session.step).toBe('summary');
   });
 
-  it.each([{ connection: { saveData: true } }, { deviceMemory: 1 }])(
-    'no baja nada con ahorro de datos o poca memoria: %j',
-    async (device) => {
-      vi.stubGlobal('navigator', device);
-      expect(await client.findDangerByMeaning([PHRASE])).toBeNull();
-      expect(FakeWorker.all).toHaveLength(0);
-    },
-  );
+  it('con 1 GB de memoria no corre', async () => {
+    vi.stubGlobal('navigator', { deviceMemory: 1 });
+    expect(await client.findDangerByMeaning([PHRASE])).toBeNull();
+    expect(FakeWorker.all).toHaveLength(0);
+  });
+
+  it('con ahorro de datos pide usar sólo lo guardado', async () => {
+    vi.stubGlobal('navigator', { connection: { saveData: true } });
+    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    expect(FakeWorker.requests[0].onlySaved).toBe(true);
+  });
+
+  it.each([
+    ['/', 0],
+    ['/?probar-ayuda', 1],
+  ])('en la etapa de prueba, «%s» abre %i worker', async (address, workers) => {
+    vi.stubEnv('VITE_MEANING_MODEL_ONLY_TESTS', 'true');
+    window.history.replaceState(null, '', address);
+    vi.resetModules();
+    client = await import('../lib/meaningClient');
+    window.history.replaceState(null, '', '/');
+    await client.findDangerByMeaning([PHRASE]);
+    expect(FakeWorker.all).toHaveLength(workers);
+  });
 
   it('reintenta solo cada minuto, hasta tres veces', async () => {
     vi.useFakeTimers();
