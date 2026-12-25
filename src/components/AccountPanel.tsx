@@ -93,6 +93,9 @@ export function AccountPanel({
   onAccountReady?: () => void;
 }) {
   const account = useAccount();
+  // La voz elegida no siempre es un idioma: el servidor rechaza «leonardo».
+  const accountLocale = locale === 'es-neutro' ? 'es-neutro' : 'es-AR';
+  const formErrorRef = useRef<HTMLParagraphElement>(null);
   const [authRequested, setAuthRequested] = useState(false);
   const panelRef = useRef<HTMLDetailsElement>(null);
   const authRef = useRef<HTMLDetailsElement>(null);
@@ -136,7 +139,7 @@ export function AccountPanel({
     setBusy(true);
     const ok =
       mode === 'register'
-        ? await account.register(displayName.trim(), loginSecret, locale)
+        ? await account.register(displayName.trim(), loginSecret, accountLocale)
         : await account.login(userId.trim(), loginSecret);
     setBusy(false);
     if (ok) {
@@ -193,6 +196,11 @@ export function AccountPanel({
       cancelled = true;
     };
   }, [account.user, account.backendAvailable]);
+
+  // Con el teclado del celular abierto, el error quedaba debajo de lo visible.
+  useEffect(() => {
+    if (account.error) formErrorRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [account.error, busy]);
 
   async function refreshProviders() {
     if (!account.user) return;
@@ -597,7 +605,7 @@ export function AccountPanel({
                       </p>
                     )}
                     {account.error && (
-                      <p className="account-error" role="alert">
+                      <p className="account-error" role="alert" ref={formErrorRef}>
                         {account.error}
                       </p>
                     )}

@@ -1,4 +1,7 @@
 import type { Duration, MeditationStyle, VoiceVariant } from '../types';
+import { STYLE_LABELS, VOICE_LABELS } from '../types';
+
+const DURATIONS: readonly Duration[] = [1, 3, 5, 10];
 
 /** Clave única de preferencias no sensibles en localStorage. */
 export const PREFERENCES_KEY = 'mam-saved-preferences';
@@ -12,7 +15,11 @@ export interface SavedPreferences {
 
 export function savePreferences(prefs: SavedPreferences): void {
   if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
+  try {
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
+  } catch {
+    // Sin espacio o modo privado: la meditación sigue, sin recordar preferencias.
+  }
 }
 
 export function loadPreferences(): SavedPreferences | null {
@@ -21,13 +28,18 @@ export function loadPreferences(): SavedPreferences | null {
     const raw = localStorage.getItem(PREFERENCES_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedPreferences;
+    // Un valor desconocido (versión vieja o dato dañado) dejaba la app en blanco.
     if (
-      typeof parsed.duration === 'number' &&
-      typeof parsed.voiceVariant === 'string'
+      !DURATIONS.includes(parsed.duration) ||
+      !Object.hasOwn(VOICE_LABELS, parsed.voiceVariant)
     ) {
-      return parsed;
+      return null;
     }
-    return null;
+    return {
+      duration: parsed.duration,
+      voiceVariant: parsed.voiceVariant,
+      style: Object.hasOwn(STYLE_LABELS, parsed.style) ? parsed.style : '',
+    };
   } catch {
     return null;
   }

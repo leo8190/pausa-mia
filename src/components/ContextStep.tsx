@@ -46,9 +46,18 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
       ),
     )
       .then((loadedFiles) => {
-        const imported = loadedFiles.flatMap(({ file, text }) =>
+        // Una foto o un PDF leídos como texto son símbolos sin sentido.
+        const readable = loadedFiles.filter(
+          ({ text }) => text.trim() && !text.includes('\0') && !text.includes('\uFFFD'),
+        );
+        const imported = readable.flatMap(({ file, text }) =>
           parseImportedContent(text, file.name),
         );
+        if (readable.length < loadedFiles.length) {
+          setImportNotice(
+            'Algún archivo está vacío o no es de texto, y no lo agregamos. Podés elegir otro .txt, .md o .json.',
+          );
+        }
         sessionApi.updateContextSources([...contextSources, ...imported]);
       })
       .catch(() => {

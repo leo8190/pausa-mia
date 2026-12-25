@@ -24,7 +24,6 @@
   outline-color: white;
 }
 
-
 .app {
   min-height: 100vh;
   min-height: 100dvh;
@@ -1137,6 +1136,12 @@ fieldset.field {
   accent-color: var(--color-primary);
 }
 
+.radio-option span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
 .radio-option span,
 .checkbox-option span,
 .radio-option label,
@@ -1272,6 +1277,7 @@ fieldset.field {
   color: var(--color-text-muted);
   font-size: 0.9rem;
   min-width: 120px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Script preview / player ---------- */
@@ -1294,6 +1300,12 @@ fieldset.field {
   overflow-y: auto;
   box-shadow: inset 0 1px 4px rgba(18, 32, 28, 0.04);
   scroll-padding-block: 1rem;
+}
+
+.script-segment,
+.context-preview,
+.context-label {
+  overflow-wrap: anywhere;
 }
 
 .script-segment {
