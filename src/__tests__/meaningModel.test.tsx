@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createManualDiarySources } from '../lib/contextSources';
 import type { MeaningRequest, MeaningResponse } from '../lib/meaningWorker';
 import {
   createScorer,
@@ -237,14 +238,64 @@ describe('en la app', () => {
     expect(result.current.session.step).toBe('summary');
   });
 
-  it('después de un minuto vuelve a intentar, hasta tres veces', async () => {
+  it('reintenta solo cada minuto, hasta tres veces', async () => {
     vi.useFakeTimers();
     FakeWorker.down = true;
-    for (let i = 0; i < 6; i += 1) {
-      expect(await client.findDangerByMeaning([PHRASE])).toBeNull();
-      vi.advanceTimersByTime(61_000);
-    }
+    const answer = client.findDangerByMeaning([PHRASE]);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(await answer).toBeNull();
     expect(FakeWorker.all).toHaveLength(3);
+  });
+
+  it('si la descarga falló y después vuelve, abre la ayuda sin que toque nada', async () => {
+    vi.useFakeTimers();
+    FakeWorker.down = true;
+    const answer = client.findDangerByMeaning([PHRASE]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    FakeWorker.down = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await answer).toBe(PHRASE);
+  });
+
+  it('no interrumpe mientras escribe una nota de contexto; revisa al avanzar', async () => {
+    const result = write('no a');
+    act(() => result.current.setStep('context'));
+    await tick();
+    const [note] = createManualDiarySources();
+    act(() => result.current.updateContextSources([{ ...note, content: PHRASE }]));
+    await tick();
+    expect(result.current.session.step).toBe('context');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+  });
+
+  it('desde la ayuda se puede volver hasta la portada', async () => {
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    for (const step of ['checkin', 'consent', 'welcome'] as const) {
+      act(() => result.current.setStep(step));
+      await tick();
+      expect(result.current.session.step).toBe(step);
+    }
+  });
+
+  it('si la respuesta llega mientras completa otra pausa, abre al avanzar', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => void result.current.startNow());
+    act(() => result.current.resetToWelcome());
+    act(() => {
+      result.current.updateConsent({ sessionProcessing: true });
+      result.current.setStep('checkin');
+    });
+    await finishDownload();
+    expect(result.current.session.step).toBe('checkin');
+    act(() => result.current.setStep('context'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
   });
 
   it('sin uso cierra el worker y libera la memoria', async () => {

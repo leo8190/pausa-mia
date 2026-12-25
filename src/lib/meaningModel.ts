@@ -11,9 +11,9 @@ import type { OrtLike, OrtSessionLike } from './piperEngine';
 /** Fijado con frases que el modelo no vio al entrenar. No ajustarlo mirando una prueba. */
 export const MEANING_THRESHOLD = 2.09;
 
-/** Huellas SHA-256 de los archivos que van con ese umbral. */
+/** Huellas SHA-256 del contenido, ya descomprimido, que va con ese umbral. */
 export const MEANING_FILES = {
-  'modelo.onnx.gz': 'b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10',
+  'modelo.onnx.gz': 'a421b9bf6cbf1ebb4108e610910ca4aa3af94da01bcfe6d5d1643b93b7f6fe66',
   'vocabulario.json':
     'a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084',
 } as const;

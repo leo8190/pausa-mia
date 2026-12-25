@@ -53,12 +53,17 @@ import type { MeditationStyle } from '../types';
 
 const STEPS_AFTER_WRITING = new Set<AppStep>(['context', 'summary']);
 
-/** Pantallas que ya usan lo escrito: si el modelo tarda, la ayuda se abre igual desde acá. */
+/** Pantallas que ya usan lo escrito: al entrar, el modelo de sentido lo revisa. */
 const STEPS_USING_TEXT = new Set<AppStep>([
   ...STEPS_AFTER_WRITING,
   'ai-consent',
   'review',
   'playback',
+]);
+
+/** Además, si la respuesta llega después de terminar la pausa, la ayuda se abre igual. */
+const STEPS_OPENING_LATE = new Set<AppStep>([
+  ...STEPS_USING_TEXT,
   'feedback',
   'welcome',
 ]);
@@ -123,6 +128,7 @@ export function useSession() {
   const [generationError, setGenerationError] = useState('');
   const generationRef = useRef<AbortController | null>(null);
   const meaningReviewRef = useRef(0);
+  const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
@@ -180,25 +186,44 @@ export function useSession() {
   const reviewByMeaning = useCallback(
     async (texts: string[]) => {
       const review = ++meaningReviewRef.current;
+      lateDangerRef.current = null;
       const found = await findDangerByMeaning(texts);
       // Si la persona cambió o borró lo escrito, esta revisión ya no cuenta.
       if (found === null || review !== meaningReviewRef.current) return;
-      if (STEPS_USING_TEXT.has(sessionRef.current.step)) openSafety(found);
+      if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(found);
+      else lateDangerRef.current = { review, text: found };
     },
     [openSafety],
   );
 
+  const { step } = session;
   const writtenTexts = JSON.stringify(personalTexts(session));
+  const reviewedStepRef = useRef<AppStep | null>(null);
   useEffect(() => {
+    const entered = reviewedStepRef.current !== step;
+    reviewedStepRef.current = step;
+    if (!isMeaningModelEnabled()) return;
+
+    // La respuesta llegó mientras la persona escribía: se abre al salir de ahí.
+    const late = lateDangerRef.current;
+    if (entered && late && STEPS_OPENING_LATE.has(step)) {
+      lateDangerRef.current = null;
+      if (late.review === meaningReviewRef.current) {
+        openSafety(late.text);
+        return;
+      }
+    }
+
     const texts = JSON.parse(writtenTexts) as string[];
-    if (!isMeaningModelEnabled() || texts.length === 0) return;
-    if (STEPS_USING_TEXT.has(session.step)) {
+    if (texts.length === 0) return;
+    // En «Contexto adicional» también se escribe: se revisa al entrar y al avanzar, porque
+    // la ayuda no interrumpe a mitad de frase.
+    if (STEPS_USING_TEXT.has(step) && (entered || step !== 'context')) {
       void reviewByMeaning(texts);
     } else {
-      // Mientras escribe sólo se prepara el modelo: la ayuda no interrumpe a mitad de frase.
       prepareMeaningModel();
     }
-  }, [writtenTexts, session.step, reviewByMeaning]);
+  }, [writtenTexts, step, reviewByMeaning, openSafety]);
 
   const setStep = useCallback(
     (requested: AppStep) => {

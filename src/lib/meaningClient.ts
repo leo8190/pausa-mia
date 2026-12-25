@@ -81,9 +81,18 @@ export function prepareMeaningModel(): void {
   if (isMeaningModelEnabled() && !worker) void ask([]);
 }
 
-/** Primer texto que suena a crisis, o `null`. Nunca lanza un error. */
+/**
+ * Primer texto que suena a crisis, o `null`. Nunca lanza un error. Si el modelo no se pudo
+ * bajar, vuelve a intentar solo, así que la respuesta puede tardar más de un minuto.
+ */
 export async function findDangerByMeaning(texts: string[]): Promise<string | null> {
   const written = texts.filter((text) => text.trim());
   if (!isMeaningModelEnabled() || written.length === 0) return null;
-  return (await ask(written)).found ?? null;
+  let response = await ask(written);
+  while (response.failed && failures < MAX_FAILURES) {
+    const wait = Math.max(0, retryAt - Date.now());
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    response = await ask(written);
+  }
+  return response.found ?? null;
 }

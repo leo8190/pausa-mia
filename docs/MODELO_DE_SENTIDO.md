@@ -9,10 +9,12 @@ pertenezco a este mundo»). **Está apagado**: sólo corre si se configura `VITE
   tarde, abre la ayuda igual, aunque la pausa ya haya terminado. No la abre por un texto borrado.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
-  segundos la primera vez; el motor se sirvió sin límite. La memoria subió de 147 a 341 MB y volvió
+  segundos la primera vez; con el motor compartiendo la conexión, a los 32. La memoria subió de 147 a 341 MB y volvió
   a 145 al cerrarse el worker. Sin probar en teléfonos reales.
 - **Si falla:** reintenta una vez por minuto, hasta tres. Sólo usa archivos con la huella esperada.
   Necesita `DecompressionStream` (Safari 16.4 o más nuevo); si falta, no corre.
+- **Antes de prender la IA:** hoy espera hasta 4 segundos la respuesta del modelo; si no llega o el
+  modelo falló, lo escrito sale igual, revisado sólo por el detector de siempre. Hay que decidirlo.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
 ## Archivos
@@ -24,7 +26,9 @@ La carpeta de `VITE_MEANING_MODEL_URL` tiene dos archivos, que no van en el repo
 | `modelo.onnx.gz`   | `b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10` |
 | `vocabulario.json` | `a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084` |
 
-Las mismas huellas están en `MEANING_FILES`.
+`MEANING_FILES` guarda la huella del contenido descomprimido, porque algunos servidores mandan el
+`.gz` ya abierto. La de `modelo.onnx` es
+`a421b9bf6cbf1ebb4108e610910ca4aa3af94da01bcfe6d5d1643b93b7f6fe66`.
 
 El umbral está en `MEANING_THRESHOLD`: es el que deja pasar 2 % de las frases comunes que cinco
 modelos de control no vieron al entrenar, medido con el mismo código que la app. Con ese umbral
@@ -34,7 +38,7 @@ reconocen 56 % de las de crisis no vistas. No se ajusta mirando una prueba.
 | ------- | ------ | ---------------------------------------------------------- |
 | 1       | 29 MB  | Tanda 7: suma 1 de crisis. No pasó                         |
 | 2       | 100 MB | Tanda 8: suma 15 de crisis y ninguna común por error. Pasó |
-| 3, ésta | 33 MB  | Pendiente                                                  |
+| 3, ésta | 33 MB  | Tanda 9: suma 11 de crisis y ninguna común por error. Pasó |
 
 La 3 es la misma base que la 2 con 8 de sus 12 capas, menos vocabulario y pesos de 4 bits.
 
