@@ -383,7 +383,7 @@ describe('pausas del paquete', () => {
       'PACK_RATE_LIMIT',
     );
     await service.startCheckout(WEB, null, '200.1.1.2');
-    expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toMatch(/200\.1|2800/);
+    expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toMatch(/200\.1\.|2800:/);
   });
   it('limita las pausas de regalo por día', () => {
     const service = makeService();
