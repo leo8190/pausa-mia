@@ -4,6 +4,7 @@ import {
   SAFETY_ACTIONS,
   SAFETY_MESSAGE,
 } from '../lib/safetyDetector';
+import { createManualDiarySources } from '../lib/contextSources';
 import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
@@ -17,11 +18,14 @@ export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              // Todo lo que se revisa: si algo quedara, la pausa volvería a abrirse.
               sessionApi.updateCheckIn({
+                name: '',
                 recentSituation: '',
                 perceivedStateOther: '',
                 avoidTopics: '',
               });
+              sessionApi.updateContextSources(createManualDiarySources());
               sessionApi.setStep('checkin');
             }}
           >

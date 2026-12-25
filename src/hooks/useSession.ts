@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppStep, CheckInData, ConsentState, ContextSource } from '../types';
+import type {
+  AppStep,
+  CheckInData,
+  ConsentState,
+  ContextSource,
+  SessionState,
+} from '../types';
 import {
   applyStartNowDefaults,
   clearSession,
@@ -8,7 +14,7 @@ import {
   isConsentValid,
   isSessionEmpty,
 } from '../lib/session';
-import { scanCheckInForDanger, scanTextForDanger } from '../lib/safetyDetector';
+import { scanSessionForDanger } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
@@ -28,9 +34,10 @@ import { anonymousCounter } from '../lib/anonymousCounter';
 import { measureScriptGeneration } from '../lib/funnelMeasurement';
 import type { MeditationStyle } from '../types';
 
+const STEPS_AFTER_WRITING = new Set<AppStep>(['context', 'summary']);
+
 const GENERATION_ERROR =
   'No pudimos preparar tu meditación. Tus respuestas siguen acá. Podés volver a intentarlo.';
-
 
 function persistGuestProgressFromSession(
   session: ReturnType<typeof createInitialSession>,
@@ -92,7 +99,18 @@ export function useSession() {
       cancelGeneration();
       if (step === 'checkin') productFunnel.record('questionnaire_started');
       setSession((prev) => {
-        const next = { ...prev, step };
+        // Al avanzar, la ayuda aparece enseguida: no espera a que se pida el guion.
+        const safety = STEPS_AFTER_WRITING.has(step)
+          ? scanSessionForDanger(prev)
+          : null;
+        const next: SessionState = safety?.triggered
+          ? {
+              ...prev,
+              safetyTriggered: true,
+              safetyText: safety.sourceText,
+              step: 'safety',
+            }
+          : { ...prev, step };
         sessionRef.current = next;
         persistGuestProgressFromSession(next);
         return next;
@@ -185,18 +203,13 @@ export function useSession() {
       const observe = productFunnel.capture();
       const prev = sessionRef.current;
       setGenerationError('');
-      const safety = scanCheckInForDanger(prev.checkIn);
-      const contextText = prev.contextSources
-        .filter((s) => s.selected && s.content.trim())
-        .map((s) => s.content)
-        .join(' ');
-      const contextSafety = contextText ? scanTextForDanger(contextText) : null;
+      const safety = scanSessionForDanger(prev);
 
-      if (safety.triggered || contextSafety?.triggered) {
+      if (safety.triggered) {
         setSession((s) => ({
           ...s,
           safetyTriggered: true,
-          safetyText: safety.sourceText || contextSafety?.sourceText || '',
+          safetyText: safety.sourceText,
           step: 'safety',
         }));
         return false;
@@ -294,7 +307,7 @@ export function useSession() {
     if (!isCheckInComplete(prev.checkIn)) return false;
 
     const nextCheckIn = applyStartNowDefaults(prev.checkIn);
-    const safety = scanCheckInForDanger(nextCheckIn);
+    const safety = scanSessionForDanger({ ...prev, checkIn: nextCheckIn });
     if (safety.triggered) {
       const safetySession = {
         ...prev,

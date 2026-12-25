@@ -627,6 +627,10 @@ Ninguna variable `VITE_*` debe incluir secretos (`client_secret`, tokens o clave
 - Fuente oficial: https://www.argentina.gob.ar/node/492429
 - No se usa 141 ni 107 como línea general de contención
 - No diagnostica ni evalúa riesgo clínico
+- Revisa todos los campos libres y las notas, al avanzar de pantalla y antes de generar
+- Quita usos cotidianos («me muero de sueño») y busca frases de crisis en el resto;
+  ante la duda («me quiero matar») muestra la ayuda
+- Frases de prueba y límites conocidos: `src/__tests__/fixtures/safetyPhrases.ts`
 
 ## Duración estimada
 
