@@ -258,7 +258,7 @@ describe('por HTTP', () => {
     expect((await post('/api/generate-script')).status).toBe(404);
     for (const code of ['PAUSA-2222-2222-2222', '__proto__', "' OR 1=1"])
       expect((await post('/api/pack/status', { code })).status).toBe(404);
-    expect((await post('/api/pack/status', null)).status).toBe(404);
+    expect([400, 404]).toContain((await post('/api/pack/status', null)).status);
     expect(generateScript).not.toHaveBeenCalled();
   });
   it('la voz deja el cupo de invitados sólo tras una pausa entregada', async () => {

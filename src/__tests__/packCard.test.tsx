@@ -57,20 +57,20 @@ const packStatus = (kind: string, credits: number, remaining: number) => () =>
 describe('PackCard', () => {
   it('apagado no muestra nada ni consulta al servidor', () => {
     vi.stubEnv('VITE_PACKS_ENABLED', '');
-    const { container } = render(<PackCard sessionApi={api()} />);
+    const { container } = render(<PackCard sessionApi={api()} place="closing" />);
     expect(container).toBeEmptyDOMElement();
     expect(fetch).not.toHaveBeenCalled();
   });
   it('después de la pantalla de ayuda no ofrece nada', () => {
     const { container } = render(
-      <PackCard sessionApi={{ ...api(), safetySeen: true }} />,
+      <PackCard sessionApi={{ ...api(), safetySeen: true }} place="closing" />,
     );
     expect(container).toBeEmptyDOMElement();
     expect(fetch).not.toHaveBeenCalled();
   });
   it('primero ofrece una gratis, sin precio', async () => {
     const session = api();
-    render(<PackCard sessionApi={session} />);
+    render(<PackCard sessionApi={session} place="closing" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Probar una gratis' }));
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
     await waitFor(() => expect(session.setStep).toHaveBeenCalledWith('consent'));
@@ -80,7 +80,7 @@ describe('PackCard', () => {
   it('tras la de regalo muestra precio y que no es suscripción', async () => {
     savePackCode(CODE);
     routes.status = packStatus('trial', 1, 0);
-    render(<PackCard sessionApi={api()} />);
+    render(<PackCard sessionApi={api()} place="closing" />);
     expect(
       await screen.findByRole('button', { name: 'Comprar por $4.900' }),
     ).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('PackCard', () => {
     savePackCode(CODE);
     routes.status = packStatus('trial', 1, 0);
     routes.checkout = () => reply({ code: CODE, checkoutUrl: 'https://evil.test/' });
-    render(<PackCard sessionApi={api()} />);
+    render(<PackCard sessionApi={api()} place="closing" />);
     fireEvent.click(await screen.findByRole('button', { name: /comprar/i }));
     expect(await screen.findByText(/no pudimos conectar/i)).toBeInTheDocument();
   });
@@ -98,7 +98,7 @@ describe('PackCard', () => {
     savePackCode(CODE);
     routes.offer = () => Promise.reject(new Error('caído'));
     routes.status = () => reply({ error: 'NOT_FOUND' }, 404);
-    render(<PackCard sessionApi={api()} onlyOwned />);
+    render(<PackCard sessionApi={api()} place="home" />);
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeVisible();
     routes.offer = () => reply({ enabled: true, priceArs: 4900, credits: 5 });
     routes.status = packStatus('paid', 5, 4);
@@ -108,7 +108,7 @@ describe('PackCard', () => {
   it('sólo olvida un código que el servidor dice no conocer', async () => {
     savePackCode(CODE);
     routes.status = () => reply({ error: 'PACK_NOT_FOUND' }, 404);
-    render(<PackCard sessionApi={api()} />);
+    render(<PackCard sessionApi={api()} place="closing" />);
     expect(await screen.findByText(/probás una escrita/i)).toBeInTheDocument();
     expect(getPackCode()).toBeNull();
   });

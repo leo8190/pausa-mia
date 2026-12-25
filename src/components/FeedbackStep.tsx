@@ -93,7 +93,7 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
         <SoftAccountNudge locale={sessionApi.session.checkIn.voiceVariant} />
       )}
 
-      <PackCard sessionApi={sessionApi} />
+      <PackCard sessionApi={sessionApi} place="closing" />
 
       <BetaComments />
 

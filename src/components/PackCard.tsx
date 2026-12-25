@@ -20,17 +20,20 @@ const CONNECTION_ERROR = 'No pudimos conectar. Probá de nuevo en un rato.';
 
 interface PackCardProps {
   sessionApi: SessionApi;
-  /** En la portada sólo aparece para quien ya compró o está pagando. */
-  onlyOwned?: boolean;
+  /**
+   * closing: cualquiera, al terminar una pausa. home: quien compró o está pagando.
+   * form: quien tiene pausas y llegó al formulario sin elegir usar una.
+   */
+  place: 'closing' | 'home' | 'form';
 }
 
 export function PackCard(props: PackCardProps) {
   if (!packsEnabled() || props.sessionApi.safetySeen) return null;
-  if (props.onlyOwned && !getPackCode()) return null;
+  if (props.place !== 'closing' && !getPackCode()) return null;
   return <PackCardContent {...props} />;
 }
 
-function PackCardContent({ sessionApi, onlyOwned = false }: PackCardProps) {
+function PackCardContent({ sessionApi, place }: PackCardProps) {
   const [offer, setOffer] = useState<PackOffer | null>(null);
   const [status, setStatus] = useState<PackStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -141,10 +144,11 @@ function PackCardContent({ sessionApi, onlyOwned = false }: PackCardProps) {
   const code = getPackCode();
   const isPaidPack = status?.kind === 'paid';
   if (!loaded || (!offer && !message)) return null;
-  if (onlyOwned && !isPaidPack && !message) return null;
+  if (place !== 'closing' && !isPaidPack && !message) return null;
 
   const pending = isPaidPack && !status.paid;
   const canCreate = (status?.remaining ?? 0) > 0;
+  if (place === 'form' && !canCreate) return null;
   const buyButton = offer && (
     <>
       <button

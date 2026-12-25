@@ -58,7 +58,10 @@ function App() {
       </header>
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />
-        {step === 'welcome' && <PackCard sessionApi={sessionApi} onlyOwned />}
+        {step === 'welcome' && <PackCard sessionApi={sessionApi} place="home" />}
+        {step === 'checkin' && !sessionApi.session.useAiEngine && (
+          <PackCard sessionApi={sessionApi} place="form" />
+        )}
         {step === 'welcome' && <WelcomeStep sessionApi={sessionApi} />}
         {step === 'consent' && <ConsentStep sessionApi={sessionApi} />}
         {step === 'checkin' && <CheckInStep sessionApi={sessionApi} />}
