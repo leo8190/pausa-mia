@@ -30,7 +30,7 @@ export function getCheckInSummaryValue(field: string, checkIn: CheckInData): str
     case 'avoidTopics':
       return checkIn.avoidTopics.trim();
     case 'duration':
-      return `${checkIn.duration} minutos`;
+      return checkIn.duration === 1 ? '1 minuto' : `${checkIn.duration} minutos`;
     case 'voiceVariant':
       return VOICE_LABELS[checkIn.voiceVariant];
     default:

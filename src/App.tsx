@@ -14,6 +14,7 @@ import { ProductFunnelPreview } from './components/ProductFunnelPreview';
 import { ProductFunnelConsent } from './components/ProductFunnelConsent';
 import { AnonymousCounterNotice } from './components/AnonymousCounterNotice';
 import { StepProgress } from './components/StepProgress';
+import { useBackNavigation } from './hooks/useBackNavigation';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { prefetchPlaybackStep } from './lib/playbackChunk';
 import { PlaybackLoader } from './components/PlaybackLoader';
@@ -22,6 +23,10 @@ function App() {
   const sessionApi = useSession();
   const { step, quickStart } = sessionApi.session;
   useDocumentTitle(step);
+  useBackNavigation(step, sessionApi.setStep, {
+    hasConsent: sessionApi.session.consent.sessionProcessing,
+    hasScript: sessionApi.session.script !== null,
+  });
 
   // Prefetch del chunk de voz antes de llegar a reproducción (no bloquea el UI).
   useEffect(() => {
