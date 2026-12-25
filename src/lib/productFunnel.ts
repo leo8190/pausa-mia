@@ -153,6 +153,16 @@ export const productFunnel = createProductFunnel(
   anonymousCounter,
 );
 
+let audioHeard = false;
+
+/** ¿Sonó algo desde la última vez que se preguntó? Sólo en memoria, para no contar
+ * como pausa una sesión que se cerró sin reproducir nada. */
+export function takeAudioHeard(): boolean {
+  const heard = audioHeard;
+  audioHeard = false;
+  return heard;
+}
+
 /** A run only completes after every segment actually started and ended, in order.
  * Seeking, cancellation and errors invalidate completion. Never infer from UI state.
  * Browser callbacks are evidence of playback, not of a person hearing the sound.
@@ -169,6 +179,7 @@ export function createAudioObservation(
     started(index: number) {
       if (!valid || index !== next || completed) return;
       started = true;
+      audioHeard = true;
       emit('audio_started');
     },
     ended(index: number) {

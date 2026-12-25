@@ -6,9 +6,12 @@ import { isUsageTrackingExcluded } from '../lib/usagePrivacy';
 export function CounterConsentOption({
   counter = anonymousCounter,
   idPrefix = 'consent',
+  includeCurrent = false,
 }: {
   counter?: AnonymousCounter;
   idPrefix?: string;
+  /** Al final de una pausa, el permiso alcanza también a la que se acaba de hacer. */
+  includeCurrent?: boolean;
 }) {
   useSyncExternalStore(counter.subscribe, counter.revision, () => 0);
   if (!counter.isEnabled() || isUsageTrackingExcluded()) return null;
@@ -20,7 +23,9 @@ export function CounterConsentOption({
         type="checkbox"
         id={id}
         checked={counter.isConsented()}
-        onChange={(event) => counter.setConsent(event.target.checked)}
+        onChange={(event) =>
+          counter.setConsent(event.target.checked, { includeCurrent })
+        }
         aria-describedby={`${id}-hint`}
       />
       <span>
@@ -28,7 +33,9 @@ export function CounterConsentOption({
         <span id={`${id}-hint`} className="field-hint">
           Nos ayuda a saber cuánta gente usa Pausa Mía. Sumamos 1 a un total en un
           servicio externo (Abacus) cuando empezás, creás, escuchás o terminás una
-          meditación, y anotamos el tipo de enlace por el que llegaste. No enviamos tus
+          meditación, y cuando volvés otro día de la misma semana. Anotamos el tipo de
+          enlace por el que llegaste.
+          {includeCurrent && ' Incluye la pausa que acabás de hacer.'} No enviamos tus
           respuestas, guion ni audio. Ese servicio recibe datos técnicos de conexión,
           como la IP. Podés desmarcarlo cuando quieras.
         </span>

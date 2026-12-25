@@ -42,7 +42,7 @@ function minimalCheckIn(): CheckInData {
 async function openCheckIn() {
   render(<App />);
   await waitFor(() => expect(fetch).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+  fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
   fireEvent.click(
     screen.getByRole('checkbox', { name: /permito usar mis respuestas/i }),
   );

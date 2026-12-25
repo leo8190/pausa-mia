@@ -5,19 +5,43 @@ import { charsToGenerate } from '../lib/recordedPhrases';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
-  const [consent, setConsent] = useState(false);
   const { state, nativeReady, native, play, pause, resume, stop, mountAudio } =
     useLeonardoVoicePlayer();
   const script = sessionApi.session.script;
+  const { autoStartPlayback, quickStart } = sessionApi.session;
   const clearAutoStartPlayback = sessionApi.clearAutoStartPlayback;
+  const pendingChars = script
+    ? charsToGenerate(script.segments.map((part) => part.text))
+    : 0;
+  // El botón de la portada ya explicó y pidió el audio de estas frases fijas. Si algo
+  // hubiera que generarlo, vuelve a hacer falta el permiso de siempre.
+  const alreadyAllowed = quickStart && pendingChars === 0;
+  const [consent, setConsent] = useState(alreadyAllowed);
   useEffect(() => {
-    clearAutoStartPlayback();
-  }, [clearAutoStartPlayback]);
+    if (!autoStartPlayback) return;
+    if (!alreadyAllowed || !script) {
+      clearAutoStartPlayback();
+      return;
+    }
+    if (!nativeReady) return;
+    // En el próximo turno: un remontaje de React no deja dos preparaciones en marcha.
+    const timer = setTimeout(() => {
+      clearAutoStartPlayback();
+      play(script.segments, true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    autoStartPlayback,
+    alreadyAllowed,
+    script,
+    nativeReady,
+    play,
+    clearAutoStartPlayback,
+  ]);
   if (!script) return null;
   const playing = state.status === 'playing',
     paused = state.status === 'paused',
     preparing = state.status === 'preparing';
-  const pendingChars = charsToGenerate(script.segments.map((part) => part.text));
   return (
     <StepLayout
       title="Tu pausa con la voz de Leonardo"
@@ -48,29 +72,45 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
         </>
       }
     >
-      <p className="field-hint">
-        Podés escuchar sin cuenta.{' '}
-        {pendingChars > 0
-          ? `Una parte de tu guion (${pendingChars.toLocaleString('es-AR')} caracteres) se crea en el momento. Invitados: hasta 1.200 caracteres por día, compartidos entre quienes usan la misma conexión. También hay un límite diario para toda la app.`
-          : 'Todas las frases de esta pausa ya están grabadas: no tienen límite diario.'}
-      </p>
-      <label className="consent-option">
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(e) => {
-            setConsent(e.target.checked);
-            if (!e.target.checked) stop();
-          }}
-        />{' '}
-        Permito enviar el guion de esta sesión a HeyGen para crear el audio con la voz
-        de Leonardo. Puede incluir los detalles personales que elegí. Este permiso no se
-        guarda. Podés retirarlo cuando quieras: se detienen el audio y las nuevas
-        solicitudes. Lo que ya se envió no se puede retirar desde acá.
-      </label>
+      {alreadyAllowed ? (
+        <p className="field-hint">
+          Esta pausa no lleva nada escrito por vos. Para que se note tu momento, tocá
+          «Editar mi pausa».
+        </p>
+      ) : (
+        <>
+          <p className="field-hint">
+            Podés escuchar sin cuenta.{' '}
+            {pendingChars > 0
+              ? `Una parte de tu guion (${pendingChars.toLocaleString('es-AR')} caracteres) se crea en el momento. Invitados: hasta 1.200 caracteres por día, compartidos entre quienes usan la misma conexión. También hay un límite diario para toda la app.`
+              : 'Todas las frases de esta pausa ya están grabadas: no tienen límite diario.'}
+          </p>
+          <label className="consent-option">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => {
+                setConsent(e.target.checked);
+                if (!e.target.checked) stop();
+              }}
+            />{' '}
+            Permito enviar el guion de esta sesión a HeyGen para crear el audio con la
+            voz de Leonardo. Puede incluir los detalles personales que elegí. Este
+            permiso no se guarda. Podés retirarlo cuando quieras: se detienen el audio y
+            las nuevas solicitudes. Lo que ya se envió no se puede retirar desde acá.
+          </label>
+        </>
+      )}
       {state.error && (
         <p role="alert" className="fallback-notice">
-          {state.error}
+          {state.error}{' '}
+          <button
+            type="button"
+            className="btn btn-secondary btn-inline"
+            onClick={() => sessionApi.updateCheckIn({ voiceVariant: 'es-AR' })}
+          >
+            Probar con la voz argentina
+          </button>
         </p>
       )}
       <details className="collapsible-details">

@@ -47,17 +47,17 @@ describe('App flow', () => {
   it('renders welcome screen and navigates to consent', async () => {
     await renderApp();
     expect(
-      screen.getByRole('heading', { level: 2, name: /meditación a medida/i }),
+      screen.getByRole('heading', { level: 2, name: /pará un minuto/i }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.queryByText(/paso \d+ de \d+/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     expect(screen.getByText(/tu privacidad/i)).toBeInTheDocument();
   });
 
   it('requires session processing consent before continuing', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     const continueBtn = screen.getByRole('button', { name: /^continuar$/i });
     expect(continueBtn).toBeDisabled();
     acceptSessionConsent();
@@ -66,7 +66,7 @@ describe('App flow', () => {
 
   it('navigates through check-in to context step', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
 
@@ -82,7 +82,7 @@ describe('App flow', () => {
 
   it('short first-visit path skips context, summary and review to reach playback', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
 
@@ -100,7 +100,7 @@ describe('App flow', () => {
     expect(screen.queryByText(/consentimiento para ia/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/revisión del guion/i)).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { level: 2, name: /meditación a medida/i }),
+      screen.queryByRole('heading', { level: 2, name: /pará un minuto/i }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/paso 1 de 8/i)).not.toBeInTheDocument();
     expect(
@@ -139,7 +139,7 @@ describe('App flow', () => {
     );
 
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
     fillMinimalCheckIn();
@@ -155,7 +155,7 @@ describe('App flow', () => {
       expect(playSpy).toHaveBeenCalled();
     });
     expect(
-      screen.queryByRole('heading', { level: 2, name: /meditación a medida/i }),
+      screen.queryByRole('heading', { level: 2, name: /pará un minuto/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /pausar/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /detener/i })).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('App flow', () => {
 
   it('Empezar ahora form submit never remounts welcome', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
     fillMinimalCheckIn();
@@ -180,13 +180,13 @@ describe('App flow', () => {
       ).toBeInTheDocument();
     });
     expect(
-      screen.queryByRole('heading', { level: 2, name: /meditación a medida/i }),
+      screen.queryByRole('heading', { level: 2, name: /pará un minuto/i }),
     ).not.toBeInTheDocument();
   });
 
   it('shows safety step on danger text via empezar ahora', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
 
@@ -212,7 +212,7 @@ describe('App flow', () => {
 
   it('shows safety step on danger text in check-in', async () => {
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
 
@@ -241,7 +241,7 @@ describe('App flow', () => {
     vi.stubEnv('VITE_ARGENTINE_TTS_ENDPOINT', 'https://tts.example.com');
 
     await renderApp();
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     acceptSessionConsent();
     fireEvent.click(screen.getByRole('button', { name: /^continuar$/i }));
 

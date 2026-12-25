@@ -22,7 +22,7 @@ const RESTORABLE_STEPS = new Set<AppStep>([
 ]);
 
 const DURATIONS: readonly Duration[] = [1, 3, 5, 10];
-const VOICE_VARIANTS: readonly VoiceVariant[] = ['es-AR', 'es-neutro'];
+const VOICE_VARIANTS: readonly VoiceVariant[] = ['leonardo', 'es-AR', 'es-neutro'];
 
 /**
  * Solo campos no sensibles. Nunca diario, situación libre, nombre,
@@ -51,7 +51,36 @@ function isDuration(value: unknown): value is Duration {
 }
 
 function isVoiceVariant(value: unknown): value is VoiceVariant {
-  return typeof value === 'string' && (VOICE_VARIANTS as readonly string[]).includes(value);
+  return (
+    typeof value === 'string' && (VOICE_VARIANTS as readonly string[]).includes(value)
+  );
+}
+
+const INTENTIONS: readonly Intention[] = [
+  'calmar-ritmo',
+  'concentrarse',
+  'descansar',
+  'aceptar-emocion',
+  'volver-al-cuerpo',
+  'con-el-futuro',
+];
+const STYLES: readonly MeditationStyle[] = [
+  'respiracion-natural',
+  'recorrido-corporal',
+  'atencion-abierta',
+  'autocompasion',
+];
+const MOMENTS: readonly Moment[] = [
+  'ahora',
+  'antes-de-dormir',
+  'al-despertar',
+  'pausa-laboral',
+];
+const EXPERIENCES: readonly Experience[] = ['primera-vez', 'basica', 'habitual'];
+
+/** Un valor viejo o dañado queda sin elegir: el generador sólo conoce estas listas. */
+function oneOf<T extends string>(options: readonly T[], value: unknown): T | '' {
+  return options.find((option) => option === value) ?? '';
 }
 
 /** Normaliza un paso guardado a uno retornable sin guion. */
@@ -77,10 +106,10 @@ export function saveGuestProgress(input: GuestProgressInput): void {
     guest: true,
     duration: isDuration(input.duration) ? input.duration : 5,
     voiceVariant: isVoiceVariant(input.voiceVariant) ? input.voiceVariant : 'es-neutro',
-    intention: typeof input.intention === 'string' ? input.intention : '',
-    style: typeof input.style === 'string' ? input.style : '',
-    moment: typeof input.moment === 'string' ? input.moment : '',
-    experience: typeof input.experience === 'string' ? input.experience : '',
+    intention: oneOf(INTENTIONS, input.intention),
+    style: oneOf(STYLES, input.style),
+    moment: oneOf(MOMENTS, input.moment),
+    experience: oneOf(EXPERIENCES, input.experience),
     step: sanitizeGuestStep(input.step),
     meditationCompleted: Boolean(input.meditationCompleted),
     meditationCount:
@@ -112,10 +141,10 @@ export function loadGuestProgress(): GuestProgress | null {
       guest: true,
       duration: parsed.duration,
       voiceVariant: parsed.voiceVariant,
-      intention: typeof parsed.intention === 'string' ? parsed.intention : '',
-      style: typeof parsed.style === 'string' ? parsed.style : '',
-      moment: typeof parsed.moment === 'string' ? parsed.moment : '',
-      experience: typeof parsed.experience === 'string' ? parsed.experience : '',
+      intention: oneOf(INTENTIONS, parsed.intention),
+      style: oneOf(STYLES, parsed.style),
+      moment: oneOf(MOMENTS, parsed.moment),
+      experience: oneOf(EXPERIENCES, parsed.experience),
       step: sanitizeGuestStep(parsed.step),
       meditationCompleted: Boolean(parsed.meditationCompleted),
       meditationCount:

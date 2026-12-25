@@ -94,7 +94,7 @@ describe('App con PlaybackStep diferido', () => {
       expect(globalThis.fetch).toHaveBeenCalled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: /permito usar mis respuestas de esta sesión únicamente/i,
