@@ -83,6 +83,8 @@ export function createVoiceServer(
   const leonardoBudget = new DailyCharBudget(
     config.leonardoDailyCharBudget,
     config.leonardoBudgetFile,
+    Date.now,
+    config.leonardoPackReservedChars,
   );
   return createServer((req, res) => {
     void handleRequest(
@@ -298,6 +300,12 @@ async function handleRequest(
         isGuest
           ? { subject, maxChars: config.leonardoGuestDailyCharBudget }
           : undefined,
+        // Sólo la API de cuentas firma estos dos, y «pack_» sólo para un paquete pago.
+        subject.startsWith('pack_')
+          ? { subject, maxChars: config.leonardoPackDailyCharBudget }
+          : subject.startsWith('gift_')
+            ? { subject, maxChars: config.leonardoGiftDailyCharBudget }
+            : undefined,
       );
       if (!budget.ok) {
         res.setHeader('Retry-After', String(budget.retryAfterSeconds));

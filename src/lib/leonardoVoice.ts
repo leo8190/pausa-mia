@@ -1,4 +1,5 @@
 import { buildAccountApiUrl } from './accountApiUrl';
+import { packVoiceHeaders } from './pack';
 
 /** The approved clone is fixed; caller text cannot select another speaker. */
 export const LEONARDO_VOICE_ID = 'db2a543de8bd431899957059671861b4';
@@ -147,6 +148,7 @@ export async function synthesizeLeonardoVoice(
       method: 'POST',
       credentials: 'include',
       redirect: 'error',
+      ...packVoiceHeaders(),
     });
     checkAbort(controller.signal);
     let accessBody = access.ok ? await access.json().catch(() => null) : null;

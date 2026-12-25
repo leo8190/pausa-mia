@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { AppStep } from './types';
 import { useSession } from './hooks/useSession';
 import { WelcomeStep } from './components/WelcomeStep';
 import { ConsentStep } from './components/ConsentStep';
@@ -9,6 +10,8 @@ import { AiConsentStep } from './components/AiConsentStep';
 import { SafetyStep } from './components/SafetyStep';
 import { ReviewStep } from './components/ReviewStep';
 import { FeedbackStep } from './components/FeedbackStep';
+import { PackCard } from './components/PackCard';
+import { packsEnabled } from './lib/pack';
 import { DeletedStep } from './components/DeletedStep';
 import { ProductFunnelPreview } from './components/ProductFunnelPreview';
 import { ProductFunnelConsent } from './components/ProductFunnelConsent';
@@ -18,6 +21,9 @@ import { useBackNavigation } from './hooks/useBackNavigation';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { prefetchPlaybackStep } from './lib/playbackChunk';
 import { PlaybackLoader } from './components/PlaybackLoader';
+
+/** Recargar vuelve acá sin recordar que se usaba una pausa del paquete. El resumen trae la suya. */
+const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context']);
 
 function App() {
   const sessionApi = useSession();
@@ -62,6 +68,10 @@ function App() {
       </header>
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />
+        {step === 'welcome' && <PackCard sessionApi={sessionApi} place="home" />}
+        {RESUMABLE_STEPS.has(step) && !sessionApi.session.useAiEngine && (
+          <PackCard sessionApi={sessionApi} place="form" />
+        )}
         {step === 'welcome' && <WelcomeStep sessionApi={sessionApi} />}
         {step === 'consent' && <ConsentStep sessionApi={sessionApi} />}
         {step === 'checkin' && <CheckInStep sessionApi={sessionApi} />}
@@ -74,6 +84,14 @@ function App() {
         {step === 'feedback' && <FeedbackStep sessionApi={sessionApi} />}
         {step === 'deleted' && <DeletedStep sessionApi={sessionApi} />}
       </main>
+      {packsEnabled() && step !== 'safety' && (
+        <footer className="pack-legal">
+          <a href={`${import.meta.env.BASE_URL}paquete/#arrepentimiento`}>
+            Botón de arrepentimiento
+          </a>
+          <a href={`${import.meta.env.BASE_URL}paquete/`}>Condiciones del paquete</a>
+        </footer>
+      )}
       <ProductFunnelConsent deleted={step === 'deleted'} />
       <AnonymousCounterNotice hidden={step === 'deleted'} />
     </div>

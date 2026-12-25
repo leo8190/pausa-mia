@@ -24,8 +24,15 @@ import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
   createAiProvider,
   createLocalProvider,
+  ScriptSafetyPauseError,
   type ScriptProvider,
 } from '../lib/scriptProvider';
+import {
+  finishPackUse,
+  packOffersStopped,
+  packsEnabled,
+  stopPackOffers,
+} from '../lib/pack';
 import { savePreferences, clearPreferences } from '../lib/preferencesStorage';
 import {
   clearGuestProgress,
@@ -78,6 +85,16 @@ export function useSession() {
   const generationRef = useRef<AbortController | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
+  // Sobrevive a una recarga; con el paquete apagado no guarda nada.
+  const safetySeen = useRef(packsEnabled() && packOffersStopped());
+  if (session.step === 'safety') safetySeen.current = true;
+  useEffect(() => {
+    if (!packsEnabled()) return;
+    if (session.step === 'safety') stopPackOffers();
+    // Recién escuchada deja de poder repetirse sin gastar otra.
+    if (session.step === 'feedback' && session.script?.engine === 'ai') finishPackUse();
+  }, [session.step, session.script]);
 
   const cancelGeneration = useCallback(() => {
     generationRef.current?.abort();
@@ -279,8 +296,17 @@ export function useSession() {
           return next;
         });
         return true;
-      } catch {
+      } catch (error) {
         if (generationRef.current !== request || request.signal.aborted) return false;
+        if (error instanceof ScriptSafetyPauseError) {
+          setSession((s) => ({
+            ...s,
+            safetyTriggered: true,
+            safetyText: '',
+            step: 'safety',
+          }));
+          return false;
+        }
         observe('script_error', measureScriptGeneration(generationStarted));
         setGenerationError(GENERATION_ERROR);
         return false;
@@ -299,7 +325,8 @@ export function useSession() {
     const prev = sessionRef.current;
     if (!prev.consent.sessionProcessing) return false;
 
-    if (prev.useAiEngine && prev.aiAvailable) {
+    // Sólo se puede elegir cuando la app lo ofreció (motor propio o paquete).
+    if (prev.useAiEngine) {
       setSession((s) => ({ ...s, step: 'ai-consent' }));
       return true;
     }
@@ -501,6 +528,7 @@ export function useSession() {
     session,
     isGenerating,
     generationError,
+    safetySeen: safetySeen.current,
     setStep,
     updateConsent,
     updateCheckIn,

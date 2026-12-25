@@ -45,6 +45,12 @@ export function issueGuestVoiceAccessToken(clientIp, secret, nowMs = Date.now())
   return { ...issueSubjectToken(subject, secret, nowMs), guest: true };
 }
 
+/** Quien usa un paquete no queda en el cupo de invitados; sigue el tope diario general. */
+export function issuePackVoiceAccessToken(subject, secret, nowMs = Date.now()) {
+  if (!isVoiceAccessConfigured(secret)) throw new Error('VOICE_ACCESS_NOT_CONFIGURED');
+  return issueSubjectToken(subject, secret, nowMs);
+}
+
 function issueSubjectToken(subject, secret, nowMs) {
   const expiresAt = Math.floor(nowMs / 1000) + VOICE_ACCESS_LIFETIME_SECONDS;
   const payload = `v1.${expiresAt}.${subject}`;

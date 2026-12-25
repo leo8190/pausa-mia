@@ -1731,7 +1731,6 @@ fieldset.field {
   .radio-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
 }
 
 @media (min-width: 640px) {
@@ -1807,7 +1806,6 @@ fieldset.field {
   .step-card {
     padding: 2.5rem 2.75rem;
   }
-
 }
 
 @media (max-width: 639px) {
@@ -1815,4 +1813,69 @@ fieldset.field {
   .step-actions-row .btn {
     width: 100%;
   }
+}
+
+/* ---------- Paquete de pausas ---------- */
+
+.app-main:has(> .pack-card) {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.pack-card {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.pack-card h3 {
+  margin: 0 0 var(--space-2xs);
+}
+
+.pack-card > .btn {
+  width: 100%;
+  margin-top: var(--space-2xs);
+}
+
+.pack-card ul {
+  margin: 0 0 var(--space-xs);
+  padding-left: 1.2rem;
+}
+
+.pack-card > .collapsible-details {
+  margin: var(--space-xs) 0 0;
+}
+
+.pack-card input {
+  width: 100%;
+  margin: var(--space-3xs) 0 var(--space-2xs);
+}
+
+.pack-message:empty {
+  display: none;
+}
+
+.pack-code {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pack-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-md);
+  font-size: 0.86rem;
+}
+
+.pack-legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
 }
