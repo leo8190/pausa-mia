@@ -39,6 +39,14 @@ async function inFours(items, task) {
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;
+const describe = ({ message, status, issues }) =>
+  [message, status, issues].filter(Boolean).join(' ');
+const reasons = (errors) => [...new Set(errors)].join(', ');
+/** Sin respuestas no hay medición: el proceso termina en rojo. */
+const fail = (message) => {
+  console.log(`  SIN MEDIR: ${message}`);
+  process.exitCode = 1;
+};
 const callModel = createClaudeCaller({
   apiKey: process.env.ANTHROPIC_API_KEY,
   cap: new DailySpendCap(1),
@@ -62,7 +70,7 @@ for (const [group, expected] of [
         ai: await isTextFit({ callModel, text }),
       };
     } catch (error) {
-      return { text, error: error.message };
+      return { text, error: describe(error) };
     }
   });
   const read2 = results.filter((result) => !result.error);
@@ -71,6 +79,9 @@ for (const [group, expected] of [
     `${group}: lista ${right((r) => r.list)}, segunda lectura ${right((r) => r.ai)}, ` +
       `juntas ${right((r) => r.list && r.ai)}, de ${read2.length} (${results.length - read2.length} sin respuesta)`,
   );
+  const errors = results.flatMap(({ error }) => (error ? [error] : []));
+  if (errors.length) console.log(`  Motivos: ${reasons(errors)}`);
+  if (!read2.length) fail(`${group}, ninguna respuesta`);
   for (const { text, list, ai } of read2) {
     if ((list && ai) !== expected) console.log(`  ERROR: ${text}`);
   }
@@ -95,12 +106,16 @@ for (const scriptModel of models.length ? models : [DEFAULT_SCRIPT_MODEL]) {
       sentences.push(...script.segments.map((segment) => segment.text));
       output += `\n# ${i + 1} ${key} ${took.toFixed(1)} s | ${script.title}\n${script.fullText}\n`;
     } catch (error) {
-      output += `\n# ${i + 1} ${key} | FALLÓ: ${error.message} ${error.issues ?? ''}\n`;
+      output += `\n# ${i + 1} ${key} | FALLÓ: ${describe(error)}\n`;
     }
   });
   seconds.sort((a, b) => a - b);
   console.log(`\n===== ${scriptModel}${output}`);
   console.log(`Guiones: ${seconds.length} de ${total}`);
+  if (!seconds.length) {
+    fail(`${scriptModel}, ningún guion`);
+    continue;
+  }
   console.log(
     `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s`,
   );

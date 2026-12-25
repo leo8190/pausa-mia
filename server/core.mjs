@@ -183,9 +183,12 @@ export function validateRequestBody(parsed) {
 
 /** Texto de peligro en cualquier dato que mandó la persona, uno por uno. */
 export function hasDangerText({ personal, context }) {
-  return [...personal, ...context]
-    .flatMap(({ label, value }) => [label, value])
-    .some((text) => scanTextForDanger(text).triggered);
+  return (
+    [...personal, ...context]
+      .flatMap(({ label, value }) => [label, value])
+      // Sin caracteres invisibles, que parten una palabra sin que se note.
+      .some((text) => scanTextForDanger(text.replace(/\p{Cf}/gu, '')).triggered)
+  );
 }
 
 export function validatePayload(payload) {

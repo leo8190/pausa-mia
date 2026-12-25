@@ -5,6 +5,7 @@ import {
   CRISIS_PHRASES,
   EVERYDAY_PHRASES,
 } from '../../src/__tests__/fixtures/safetyPhrases.ts';
+import { truncateForAi } from '../../src/lib/aiTransmissionPayload.ts';
 import { createAiServerHandler } from '../core.mjs';
 import { buildSafetyCopies, copyPath } from '../syncSafety.mjs';
 
@@ -84,12 +85,20 @@ describe('detección de crisis en el servidor', () => {
   it.each([
     ['nombre', body([{ label: 'Nombre', value: 'me quiero matar' }])],
     ['temas a evitar', body([{ label: 'Temas a evitar', value: 'me quiero matar' }])],
+    ['guion invisible', situation('me quiero ma\u00adtar')],
+    ['marca de dirección', situation('me quiero ma\u202etar')],
     ['etiqueta desconocida', body([{ label: 'Otra', value: 'me quiero matar' }])],
     ['contexto', body([], [{ label: 'Diario', value: 'me quiero matar' }])],
     ['título del contexto', body([], [{ label: 'me quiero matar', value: 'Notas' }])],
   ])('revisa también: %s', async (_name, data) => {
     expect(await post(servers[0], data)).toEqual([409, 'SAFETY_PAUSE']);
     expect(generateScript).not.toHaveBeenCalled();
+  });
+
+  it('una nota larga y común pasa aunque el recorte caiga en mal lugar', async () => {
+    const note = `${'hoy tuve un día largo en la oficina '.repeat(6).slice(0, 183)}. no quiero estar tan pendiente del celular`;
+    expect((await post(servers[0], situation(note.slice(0, 200))))[0]).toBe(409);
+    expect((await post(servers[0], situation(truncateForAi(note))))[0]).toBe(200);
   });
 
   it('la ayuda llega aunque la persona haya agotado sus pedidos', async () => {
