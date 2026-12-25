@@ -83,6 +83,7 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
    y de llamar a la IA. Si `src/lib/safety*.ts` cambia, correr `npm run sync:safety`; una
    prueba falla si la copia quedó vieja.
 4. Voz de Leonardo: reproducir mientras se genera y subir el cupo, o respaldo grabado.
-5. Permiso y política de privacidad que nombren a Anthropic (hoy dice «sin IA»).
+5. El permiso ya nombra a Anthropic. En la política de privacidad, pasar al presente
+   «Cuando esta opción esté disponible».
 6. En Fly: `AI_SCRIPT_ENGINE=claude`, `ANTHROPIC_API_KEY` como secreto y
    `AI_SCRIPT_SPEND_PATH=/data/ai-spend.json`. Sin esa ruta, en producción no se enciende.

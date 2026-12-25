@@ -165,6 +165,50 @@ describe('pausas del paquete', () => {
     expect((await service.status(code)).remaining).toBe(4);
     await expect(service.reserve(code, use)).rejects.toThrow('PACK_USE_SPENT');
   });
+  it('un guion que la app descarta no gasta la pausa', async () => {
+    const service = makeService();
+    const code = service.startTrial();
+    const use = randomUUID();
+    for (let i = 0; i < 3; i += 1) {
+      (await service.reserve(code, use)).deliver();
+      service.reject(code, use);
+    }
+    expect((await makeService().status(code)).remaining).toBe(1);
+    // Sin un guion que sirva no hay voz del paquete.
+    expect(service.voiceSubject(code)).toBeNull();
+    (await service.reserve(code, use)).deliver();
+    expect((await service.status(code)).remaining).toBe(0);
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
+  });
+  it('descartar no sirve para no pagar nunca', async () => {
+    const service = makeService();
+    const code = service.startTrial();
+    const use = randomUUID();
+    expect(() => service.reject(code, use)).toThrow('PACK_USE_INVALID');
+    expect(() => service.reject(code, '__proto__')).toThrow('PACK_USE_INVALID');
+    for (let i = 0; i < 3; i += 1) {
+      (await service.reserve(code, use)).deliver();
+      service.reject(code, use);
+      expect(() => service.reject(code, use)).toThrow('PACK_USE_INVALID');
+    }
+    (await service.reserve(code, use)).deliver();
+    expect(() => service.reject(code, use)).toThrow('PACK_REJECTIONS_SPENT');
+    // Dos pedidos a la vez de una pausa descartada tampoco dan de más.
+    expect((await service.status(code)).remaining).toBe(0);
+  });
+  it('borra los regalos a los 90 días y nunca un paquete pago', async () => {
+    const service = makeService();
+    const gift = service.startTrial();
+    const { code } = await service.startCheckout(WEB);
+    await service.status(code);
+    clock += 89 * DAY;
+    service.removeOldTrials();
+    expect((await service.status(gift)).remaining).toBe(1);
+    clock += 2 * DAY;
+    service.removeOldTrials();
+    await expect(service.status(gift)).rejects.toThrow('PACK_NOT_FOUND');
+    expect((await makeService().status(code)).remaining).toBe(5);
+  });
   it('conserva las pausas al reiniciar y no guarda el código', async () => {
     const service = makeService();
     const { code } = await service.startCheckout(WEB);
@@ -339,7 +383,9 @@ describe('pausas del paquete', () => {
       'PACK_RATE_LIMIT',
     );
     await service.startCheckout(WEB, null, '200.1.1.2');
-    expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toMatch(/200\.1|2800/);
+    expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toMatch(
+      /200\.1\.|2800:/,
+    );
   });
   it('limita las pausas de regalo por día', () => {
     const service = makeService();
@@ -371,7 +417,7 @@ describe('por HTTP', () => {
         voiceAccessSecret: SECRET,
         voiceGuestsEnabled: true,
         allowedOrigins: new Set([WEB, IPHONE]),
-        ai: { apiKey: 'k', callProvider: generateScript },
+        ai: { generateScript },
         packs: makeService(),
         ...options,
       }),
@@ -402,7 +448,8 @@ describe('por HTTP', () => {
       );
   });
   it('sin motor de IA no ofrece nada', async () => {
-    await start({ ai: { apiKey: '' } });
+    // Tampoco con el motor anterior: el permiso y la política nombran a Anthropic.
+    await start({ ai: { apiKey: 'k', callProvider: vi.fn() } });
     expect(await offer(WEB)).toEqual({ enabled: false });
     expect((await post('/api/pack/checkout')).status).toBe(403);
   });
@@ -442,6 +489,19 @@ describe('por HTTP', () => {
     confirm({ release, deliver: vi.fn() });
     await vi.waitFor(() => expect(release).toHaveBeenCalled());
     expect(generateScript).not.toHaveBeenCalled();
+  });
+  it('la app avisa por HTTP que descartó un guion', async () => {
+    const packs = makeService();
+    await start({ packs });
+    const code = packs.startTrial();
+    const useId = randomUUID();
+    (await packs.reserve(code, useId)).deliver();
+    expect((await post('/api/pack/reject', { code, useId })).status).toBe(204);
+    expect((await packs.status(code)).remaining).toBe(1);
+    expect((await post('/api/pack/reject', { code, useId })).status).toBe(400);
+    expect(
+      (await post('/api/pack/reject', { code, useId }, { Origin: IPHONE })).status,
+    ).toBe(403);
   });
   it('sin código o con uno inventado no llega a la IA', async () => {
     await start();

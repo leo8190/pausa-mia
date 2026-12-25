@@ -577,7 +577,11 @@ export function createAiServerHandler(options = {}) {
         sendError(res, 403, 'ORIGIN_NOT_ALLOWED');
         return;
       }
-      sendJson(res, 200, { status: 'ok', aiEnabled });
+      sendJson(res, 200, {
+        status: 'ok',
+        aiEnabled,
+        ...(generateScript ? { aiProvider: 'anthropic' } : {}),
+      });
       return;
     }
 
