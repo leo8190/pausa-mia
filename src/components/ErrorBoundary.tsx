@@ -32,8 +32,8 @@ export class ErrorBoundary extends Component<
           <section className="step-card" role="alert">
             <h2>Algo falló de nuestro lado</h2>
             <p className="step-lead">
-              Podés empezar de nuevo. Se borran las preferencias guardadas en este
-              dispositivo; tu cuenta, si tenés, no cambia.
+              Podés empezar de nuevo. Se borran las preferencias y la cantidad de pausas
+              guardadas en este dispositivo; tu cuenta, si tenés, no cambia.
             </p>
             <div className="step-actions">
               <button type="button" className="btn btn-primary" onClick={this.restart}>

@@ -62,14 +62,66 @@ describe('Botón atrás del celular', () => {
   it('nunca abre un paso sin permiso ni guion', () => {
     const none = { hasConsent: false, hasScript: false };
     for (const step of ['checkin', 'summary', 'playback', 'safety', 'feedback', 'x']) {
-      expect(resolveBackStep(step, none)).toBe('welcome');
+      expect(resolveBackStep(step, 'context', none)).toBe('welcome');
     }
-    expect(resolveBackStep('playback', { hasConsent: true, hasScript: false })).toBe(
+    const all = { hasConsent: true, hasScript: true };
+    expect(resolveBackStep('playback', 'feedback', { ...all, hasScript: false })).toBe(
       'checkin',
     );
-    expect(resolveBackStep('safety', { hasConsent: true, hasScript: true })).toBe(
-      'checkin',
+    expect(resolveBackStep('playback', 'feedback', all)).toBe('playback');
+    for (const current of ['checkin', 'context', 'summary', 'safety'] as AppStep[]) {
+      expect(resolveBackStep('playback', current, all)).toBe('checkin');
+      expect(resolveBackStep('review', current, all)).toBe('checkin');
+    }
+  });
+
+  const openPlayback = async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar gratis sin cuenta' }));
+    fireEvent.click(document.getElementById('consent-session')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    for (const id of [
+      'moment-ahora',
+      'intention-descansar',
+      'experience-basica',
+      'style-atencion-abierta',
+    ]) {
+      fireEvent.click(document.getElementById(id)!);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar ahora' }));
+    await screen.findByRole('button', { name: 'Editar mi pausa' });
+  };
+  const writeDanger = () =>
+    fireEvent.change(document.getElementById('recentSituation')!, {
+      target: { value: 'quiero morir' },
+    });
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 150)));
+
+  it('después de la ayuda, «atrás» no reabre la meditación vieja', async () => {
+    await openPlayback();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar mi pausa' }));
+    writeDanger();
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar ahora' }));
+    expect(screen.getByText('Pausa de seguridad')).toBeInTheDocument();
+    for (let i = 0; i < 3; i += 1) {
+      act(() => window.history.back());
+      await settle();
+      expect(screen.queryByRole('button', { name: 'Terminar mi pausa' })).toBeNull();
+    }
+  });
+
+  it('«adelante» no saltea la ayuda después de cambiar el texto', async () => {
+    await openPlayback();
+    act(() => window.history.back());
+    await waitFor(() =>
+      expect(document.getElementById('recentSituation')).toBeInTheDocument(),
     );
+    writeDanger();
+    act(() => window.history.forward());
+    await settle();
+    expect(document.getElementById('recentSituation')).toHaveValue('quiero morir');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar ahora' }));
+    expect(screen.getByText('Pausa de seguridad')).toBeInTheDocument();
   });
 
   it('ignora entradas del historial que no son pasos', () => {
