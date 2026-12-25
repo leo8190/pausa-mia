@@ -1,3 +1,4 @@
+import { getPackCode } from '../lib/pack';
 import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
@@ -39,6 +40,7 @@ export function ReviewStep({ sessionApi }: { sessionApi: SessionApi }) {
           <p className="field-hint" role="status">
             No pudimos usar la inteligencia artificial. Preparamos esta meditación con
             tus respuestas en este dispositivo.
+            {getPackCode() && ' Podés volver a intentarlo sin gastar otra pausa.'}
           </p>
         )}
       </div>

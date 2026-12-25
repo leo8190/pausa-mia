@@ -1,5 +1,6 @@
 import type { SessionApi } from '../hooks/useSession';
 import { hasStoredPreferences } from '../lib/preferencesStorage';
+import { getPackCode } from '../lib/pack';
 import { StepLayout } from './StepLayout';
 
 export function DeletedStep({ sessionApi }: { sessionApi: SessionApi }) {
@@ -35,6 +36,12 @@ export function DeletedStep({ sessionApi }: { sessionApi: SessionApi }) {
             ? 'Tus respuestas, diario, guion y preferencias se borraron de este dispositivo. Tu cuenta no se eliminó.'
             : 'Quedaron datos sin borrar. Volvé al inicio e intentá de nuevo.'}
         </p>
+        {getPackCode() && (
+          <p className="wipe-confirmation-lead">
+            El código de tu paquete sigue guardado para que no pierdas tus pausas. Lo
+            podés quitar desde el inicio.
+          </p>
+        )}
       </div>
     </StepLayout>
   );

@@ -1,0 +1,33 @@
+name: Prueba real del guion con IA
+
+# Gasta hasta US$ 1 por corrida. Sólo corre cuando cambia el archivo de pedido en
+# esta rama: nunca en main ni en un PR, así no gasta por accidente.
+on:
+  push:
+    branches: [claude/project-thread-jijcr6]
+    paths: [docs/guion-con-ia/pedido-de-prueba.txt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-guion-ia
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Medir
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "Todavía no está el secreto ANTHROPIC_API_KEY. No se gastó nada."
+            exit 0
+          fi
+          node server/evalAiScript.mjs 20 claude-haiku-5-5 claude-sonnet-5-6

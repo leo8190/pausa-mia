@@ -1,0 +1,1 @@
+Corrida 1: comprobar si está el secreto y medir.

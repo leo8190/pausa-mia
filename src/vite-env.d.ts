@@ -23,6 +23,8 @@ interface ImportMetaEnv {
    * el aviso aparece sólo cuando Piper local no está disponible o falla).
    */
   readonly VITE_ARGENTINE_TTS_ENDPOINT?: string;
+  /** Con 'true' la web muestra el paquete de pausas (docs/PAQUETE.md). */
+  readonly VITE_PACKS_ENABLED?: string;
 }
 
 interface ImportMeta {

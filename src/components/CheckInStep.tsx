@@ -15,7 +15,7 @@ import { GenerationFeedback } from './GenerationFeedback';
 import { getPracticeConflicts, getPracticeSummary } from '../lib/practiceCoherence';
 
 export function CheckInStep({ sessionApi }: { sessionApi: SessionApi }) {
-  const { checkIn } = sessionApi.session;
+  const { checkIn, useAiEngine } = sessionApi.session;
   const conflicts = checkIn.style ? getPracticeConflicts(checkIn) : [];
   const practiceSummary = getPracticeSummary(checkIn);
 
@@ -25,28 +25,31 @@ export function CheckInStep({ sessionApi }: { sessionApi: SessionApi }) {
       lead="Elegí cómo querés que te acompañemos. Los detalles personales son opcionales."
       actions={
         <>
-          <form
-            className="start-now-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!conflicts.length) sessionApi.startNow();
-            }}
-          >
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!sessionApi.isCheckInComplete || conflicts.length > 0}
-              aria-describedby={
-                conflicts.length
-                  ? 'practice-conflicts'
-                  : !sessionApi.isCheckInComplete
-                    ? 'checkin-incomplete-hint'
-                    : undefined
-              }
+          {/* El atajo usa el motor local: con una pausa del paquete la daría por otra. */}
+          {!useAiEngine && (
+            <form
+              className="start-now-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!conflicts.length) sessionApi.startNow();
+              }}
             >
-              Empezar ahora
-            </button>
-          </form>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!sessionApi.isCheckInComplete || conflicts.length > 0}
+                aria-describedby={
+                  conflicts.length
+                    ? 'practice-conflicts'
+                    : !sessionApi.isCheckInComplete
+                      ? 'checkin-incomplete-hint'
+                      : undefined
+                }
+              >
+                Empezar ahora
+              </button>
+            </form>
+          )}
           <GenerationFeedback sessionApi={sessionApi} />
           {!sessionApi.isCheckInComplete && (
             <p id="checkin-incomplete-hint" className="field-hint">
@@ -55,7 +58,7 @@ export function CheckInStep({ sessionApi }: { sessionApi: SessionApi }) {
           )}
           <button
             type="button"
-            className="btn btn-secondary"
+            className={`btn ${useAiEngine ? 'btn-primary' : 'btn-secondary'}`}
             disabled={!sessionApi.isCheckInComplete || conflicts.length > 0}
             aria-describedby={conflicts.length ? 'practice-conflicts' : undefined}
             onClick={() => sessionApi.setStep('context')}

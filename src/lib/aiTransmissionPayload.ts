@@ -2,6 +2,7 @@ import type { CheckInData, ConsentState, Duration, VoiceVariant } from '../types
 import { FIELD_LABELS } from '../types';
 import type { ContextSource } from './contextSources';
 import { getCheckInSummaryValue } from './checkInSummary';
+import { scanTextForDanger } from './safetyDetector';
 
 /** Máximo de caracteres por fragmento personal o de contexto transmitido a IA */
 export const AI_TEXT_MAX_LENGTH = 200;
@@ -68,8 +69,20 @@ const PERSONAL_FIELD_KEYS: AiPersonalFieldKey[] = [
   'style',
 ];
 
-function truncateForAi(value: string): string {
-  return value.slice(0, AI_TEXT_MAX_LENGTH);
+/**
+ * Corta entre palabras. El servidor vuelve a buscar señales de crisis en lo que recibe,
+ * y un corte puede fabricar una («no quiero estar [tan pendiente del celular]»): si el
+ * texto entero no la tiene, se achica hasta que el recorte tampoco.
+ */
+export function truncateForAi(value: string): string {
+  if (value.length <= AI_TEXT_MAX_LENGTH) return value;
+  const dropLastWord = (text: string) => text.replace(/\s*\S+\s*$/, '');
+  let cut = value.slice(0, AI_TEXT_MAX_LENGTH);
+  if (/[\p{L}\p{N}]/u.test(value[AI_TEXT_MAX_LENGTH])) cut = dropLastWord(cut) || cut;
+  cut = cut.trimEnd();
+  if (scanTextForDanger(value).triggered) return cut;
+  while (scanTextForDanger(cut).triggered) cut = dropLastWord(cut);
+  return cut;
 }
 
 function collectExtraKeys(

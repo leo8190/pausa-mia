@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { FIELD_LABELS } from '../types';
 import { getCheckInSummaryValue } from '../lib/checkInSummary';
 import { getSelectedContextSources } from '../lib/contextSources';
 import type { SessionApi } from '../hooks/useSession';
+import { PackCard } from './PackCard';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 import { GenerationFeedback } from './GenerationFeedback';
 
@@ -21,6 +23,9 @@ const SUMMARY_FIELDS = [
 export function SummaryStep({ sessionApi }: { sessionApi: SessionApi }) {
   const { checkIn, summaryExcluded, useAiEngine, aiAvailable, contextSources } =
     sessionApi.session;
+  // Quien llegó con una pausa del paquete puede cambiar de idea y volver.
+  const [cameWithAi] = useState(useAiEngine);
+  const canChooseEngine = aiAvailable || useAiEngine || cameWithAi;
   const selectedContext = getSelectedContextSources(contextSources);
 
   return (
@@ -101,7 +106,8 @@ export function SummaryStep({ sessionApi }: { sessionApi: SessionApi }) {
         )}
       </ul>
 
-      {aiAvailable && (
+      {!canChooseEngine && <PackCard sessionApi={sessionApi} place="form" />}
+      {canChooseEngine && (
         <fieldset className="field">
           <legend>Cómo preparar tu guion</legend>
           <div className="radio-group">
