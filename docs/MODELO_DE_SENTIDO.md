@@ -1,7 +1,8 @@
 # Modelo de sentido para la ayuda en crisis
 
 Segundo detector, sumado a `safetyDetector.ts`. Reconoce frases que no nombran el peligro («no
-pertenezco a este mundo»). **Está apagado**: sólo corre si se configura `VITE_MEANING_MODEL_URL`.
+pertenezco a este mundo»). Sólo corre si se configura
+`VITE_MEANING_MODEL_URL`; la web publicada lo configura al compilar.
 
 - **Privacidad:** corre en el dispositivo con ONNX Runtime Web. El texto nunca sale.
 - **Nunca reemplaza:** si no está, no baja o falla, queda el detector de siempre.
@@ -18,6 +19,11 @@ pertenezco a este mundo»). **Está apagado**: sólo corre si se configura `VITE
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
 ## Archivos
+
+La web los toma de la versión `modelo-de-sentido-v3` del repositorio, comprueba las huellas y los
+publica en `/modelo`, en el mismo sitio. Con «ahorro de datos» o 1 GB de memoria o menos no se bajan.
+Para apagarlo, quitar `VITE_MEANING_MODEL_URL` de la publicación. La base es `multilingual-e5-base`
+(licencia MIT): la versión tiene que incluir ese aviso.
 
 La carpeta de `VITE_MEANING_MODEL_URL` tiene dos archivos, que no van en el repo:
 

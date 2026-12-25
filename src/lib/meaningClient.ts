@@ -21,8 +21,17 @@ function modelUrl(): string {
   return (import.meta.env.VITE_MEANING_MODEL_URL ?? '').replace(/\/$/, '');
 }
 
+/** Con «ahorro de datos» o muy poca memoria no se baja: queda el detector de siempre. */
+function canDownload(): boolean {
+  const { connection, deviceMemory } = navigator as Navigator & {
+    connection?: { saveData?: boolean };
+    deviceMemory?: number;
+  };
+  return !connection?.saveData && (deviceMemory ?? 4) > 1;
+}
+
 export function isMeaningModelEnabled(): boolean {
-  return modelUrl() !== '' && typeof Worker !== 'undefined';
+  return modelUrl() !== '' && typeof Worker !== 'undefined' && canDownload();
 }
 
 function close(): void {

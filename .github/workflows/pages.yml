@@ -45,6 +45,18 @@ jobs:
           npm run lint
           npm test
 
+      - name: Bajar el modelo de la ayuda en crisis
+        # Archivos fijos de docs/MODELO_DE_SENTIDO.md. Si no coinciden, no se publica.
+        run: |
+          gh release download modelo-de-sentido-v3 --dir public/modelo
+          cd public/modelo
+          sha256sum --check --strict <<'HUELLAS'
+          b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10  modelo.onnx.gz
+          a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084  vocabulario.json
+          HUELLAS
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Compilar
         run: npm run build
         env:
@@ -58,6 +70,8 @@ jobs:
           VITE_LEONARDO_TTS_ENDPOINT: https://pausa-mia-voz-ar.fly.dev
           # Backend compatible con tiempos de generación verificado en producción.
           VITE_PRODUCT_FUNNEL_TIMING_ENABLED: 'true'
+          # Modelo que corre en el dispositivo y se suma al detector de crisis.
+          VITE_MEANING_MODEL_URL: ${{ vars.VITE_BASE_PATH || '/pausa-mia/' }}modelo
           # Contador anónimo de totales (sin cookies ni identificadores). No es secreto.
           VITE_ANON_COUNTER_URL: https://abacus.jasoncameron.dev
           VITE_ANON_COUNTER_NAMESPACE: pausa-mia-app

@@ -238,6 +238,15 @@ describe('en la app', () => {
     expect(result.current.session.step).toBe('summary');
   });
 
+  it.each([{ connection: { saveData: true } }, { deviceMemory: 1 }])(
+    'no baja nada con ahorro de datos o poca memoria: %j',
+    async (device) => {
+      vi.stubGlobal('navigator', device);
+      expect(await client.findDangerByMeaning([PHRASE])).toBeNull();
+      expect(FakeWorker.all).toHaveLength(0);
+    },
+  );
+
   it('reintenta solo cada minuto, hasta tres veces', async () => {
     vi.useFakeTimers();
     FakeWorker.down = true;
