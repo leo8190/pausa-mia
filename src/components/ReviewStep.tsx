@@ -32,7 +32,8 @@ export function ReviewStep({ sessionApi }: { sessionApi: SessionApi }) {
       <div className="script-meta">
         <h3 className="script-title">{script.title}</h3>
         <p className="field-hint">
-          Duración aproximada: {script.estimatedMinutes} minutos
+          Duración aproximada: {script.estimatedMinutes}{' '}
+          {script.estimatedMinutes === 1 ? 'minuto' : 'minutos'}
         </p>
         {scriptFallbackUsed && (
           <p className="field-hint" role="status">
