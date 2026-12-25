@@ -1,0 +1,81 @@
+name: Desplegar servidores (manual)
+
+# Sólo arranca a mano, desde main y por el dueño del repo. No tiene push ni
+# pull_request: un PR de afuera no puede correrlo ni ver los tokens, que viven en el
+# entorno «fly». Ese entorno pide la aprobación de Leo y sólo acepta main.
+# Guía: docs/DESPLEGAR_SERVIDORES.md
+on:
+  workflow_dispatch:
+    inputs:
+      servidor:
+        description: Qué servidor
+        type: choice
+        required: true
+        options: [VOZ, API]
+      accion:
+        description: revisar no cambia nada
+        type: choice
+        required: true
+        default: revisar
+        options: [revisar, desplegar, volver]
+      imagen:
+        description: Sólo para «volver». La imagen anterior, tal como la mostró el resumen
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-${{ inputs.servidor }}
+  cancel-in-progress: false
+
+jobs:
+  fly:
+    name: ${{ inputs.accion }} ${{ inputs.servidor }}
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: fly
+    env:
+      SERVIDOR: ${{ inputs.servidor }}
+      IMAGEN_ANTERIOR: ${{ inputs.imagen }}
+      FLY_NO_UPDATE_CHECK: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Instalar flyctl (versión y huella fijas)
+        env:
+          VERSION: 0.5.42
+          HUELLA: d6f84b79fc986403c0f569b55164e59348d80d2a6645ca618a507b7e3c658493
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fly.tgz" \
+            "https://github.com/superfly/flyctl/releases/download/v${VERSION}/flyctl_${VERSION}_Linux_x86_64.tar.gz"
+          echo "${HUELLA}  $RUNNER_TEMP/fly.tgz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/fly.tgz" -C "$RUNNER_TEMP/bin" flyctl
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Revisar lo publicado (no cambia nada)
+        env:
+          FLY_API_TOKEN: ${{ secrets[format('FLY_API_TOKEN_{0}', inputs.servidor)] }}
+        run: node .github/scripts/fly.mjs revisar
+
+      # Sin token a la vista: acá corren instaladores de terceros.
+      - name: Armar la imagen
+        if: inputs.accion == 'desplegar'
+        run: node .github/scripts/fly.mjs armar
+
+      - name: Desplegar, comprobar y volver atrás si falla
+        if: inputs.accion == 'desplegar'
+        env:
+          FLY_API_TOKEN: ${{ secrets[format('FLY_API_TOKEN_{0}', inputs.servidor)] }}
+        run: node .github/scripts/fly.mjs desplegar
+
+      - name: Volver a la imagen elegida
+        if: inputs.accion == 'volver'
+        env:
+          FLY_API_TOKEN: ${{ secrets[format('FLY_API_TOKEN_{0}', inputs.servidor)] }}
+        run: node .github/scripts/fly.mjs volver
