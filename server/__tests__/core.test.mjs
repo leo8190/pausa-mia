@@ -77,7 +77,7 @@ describe('server/core validators', () => {
   });
 
   it('rechaza duplicados, exceso de campos y valores inválidos en personal', () => {
-    const tooMany = Array.from({ length: 8 }, (_, i) => ({
+    const tooMany = Array.from({ length: 9 }, (_, i) => ({
       label: `Campo ${i}`,
       value: 'valor',
     }));
