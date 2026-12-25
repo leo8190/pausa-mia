@@ -30,12 +30,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Elegir y prender un iPhone
-        run: |
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
-          xcrun simctl list devices available | grep "$UDID"
-          xcrun simctl boot "$UDID"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Conseguir el modelo
         # Hasta que la versión exista, usa uno de mentira con la misma forma y peso.
@@ -56,9 +50,15 @@ jobs:
           VITE_BASE_PATH: /pausa-mia/
           VITE_MEANING_MODEL_URL: modelo
           VITE_MEANING_MODEL_ONLY_TESTS: 'true'
+      - name: Elegir y prender un iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Probar en Safari
         run: |
-          xcrun simctl bootstatus "$UDID"
           sudo safaridriver --enable
           safaridriver -p 4444 &
           sleep 2
