@@ -186,8 +186,7 @@ export function hasDangerText({ personal, context }) {
   return (
     [...personal, ...context]
       .flatMap(({ label, value }) => [label, value])
-      // Sin caracteres invisibles, que parten una palabra sin que se note.
-      .some((text) => scanTextForDanger(text.replace(/\p{Cf}/gu, '')).triggered)
+      .some((text) => scanTextForDanger(text).triggered)
   );
 }
 
