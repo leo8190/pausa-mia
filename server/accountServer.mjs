@@ -191,13 +191,16 @@ async function handlePackRequest(req, res, pathname, packs, allowedOrigins, clie
     return;
   }
   try {
-    const { code } = (await readJsonBody(req)) ?? {};
+    const { code, useId } = (await readJsonBody(req)) ?? {};
     if (pathname === '/api/pack/trial') {
       sendJson(res, 201, { code: packs.startTrial(clientIp) });
     } else if (pathname === '/api/pack/checkout') {
       sendJson(res, 201, await packs.startCheckout(origin, code, clientIp));
     } else if (pathname === '/api/pack/status') {
       sendJson(res, 200, await packs.status(code));
+    } else if (pathname === '/api/pack/reject') {
+      packs.reject(code, useId);
+      sendNoContent(res);
     } else {
       sendError(res, 404, 'NOT_FOUND');
     }

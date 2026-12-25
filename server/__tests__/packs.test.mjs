@@ -165,6 +165,37 @@ describe('pausas del paquete', () => {
     expect((await service.status(code)).remaining).toBe(4);
     await expect(service.reserve(code, use)).rejects.toThrow('PACK_USE_SPENT');
   });
+  it('un guion que la app descarta no gasta la pausa', async () => {
+    const service = makeService();
+    const code = service.startTrial();
+    const use = randomUUID();
+    for (let i = 0; i < 3; i += 1) {
+      (await service.reserve(code, use)).deliver();
+      service.reject(code, use);
+    }
+    expect((await makeService().status(code)).remaining).toBe(1);
+    // Sin un guion que sirva no hay voz del paquete.
+    expect(service.voiceSubject(code)).toBeNull();
+    (await service.reserve(code, use)).deliver();
+    expect((await service.status(code)).remaining).toBe(0);
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
+  });
+  it('descartar no sirve para no pagar nunca', async () => {
+    const service = makeService();
+    const code = service.startTrial();
+    const use = randomUUID();
+    expect(() => service.reject(code, use)).toThrow('PACK_USE_INVALID');
+    expect(() => service.reject(code, '__proto__')).toThrow('PACK_USE_INVALID');
+    for (let i = 0; i < 3; i += 1) {
+      (await service.reserve(code, use)).deliver();
+      service.reject(code, use);
+      expect(() => service.reject(code, use)).toThrow('PACK_USE_INVALID');
+    }
+    (await service.reserve(code, use)).deliver();
+    expect(() => service.reject(code, use)).toThrow('PACK_REJECTIONS_SPENT');
+    // Dos pedidos a la vez de una pausa descartada tampoco dan de más.
+    expect((await service.status(code)).remaining).toBe(0);
+  });
   it('conserva las pausas al reiniciar y no guarda el código', async () => {
     const service = makeService();
     const { code } = await service.startCheckout(WEB);
@@ -442,6 +473,19 @@ describe('por HTTP', () => {
     confirm({ release, deliver: vi.fn() });
     await vi.waitFor(() => expect(release).toHaveBeenCalled());
     expect(generateScript).not.toHaveBeenCalled();
+  });
+  it('la app avisa por HTTP que descartó un guion', async () => {
+    const packs = makeService();
+    await start({ packs });
+    const code = packs.startTrial();
+    const useId = randomUUID();
+    (await packs.reserve(code, useId)).deliver();
+    expect((await post('/api/pack/reject', { code, useId })).status).toBe(204);
+    expect((await packs.status(code)).remaining).toBe(1);
+    expect((await post('/api/pack/reject', { code, useId })).status).toBe(400);
+    expect(
+      (await post('/api/pack/reject', { code, useId }, { Origin: IPHONE })).status,
+    ).toBe(403);
   });
   it('sin código o con uno inventado no llega a la IA', async () => {
     await start();

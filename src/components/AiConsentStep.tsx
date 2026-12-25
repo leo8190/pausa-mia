@@ -25,7 +25,7 @@ export function AiConsentStep({ sessionApi }: { sessionApi: SessionApi }) {
   return (
     <StepLayout
       title="Antes de compartir tus datos"
-      lead="Para crear tu meditación con inteligencia artificial, enviaremos sólo los datos que ves abajo al servicio de IA. Podés volver para cambiar esta selección."
+      lead="Para crear tu meditación con inteligencia artificial, enviaremos sólo los datos que ves abajo a nuestro servidor y a Anthropic, que escribe el texto. Podés volver para cambiar esta selección."
       actions={
         <>
           <button
@@ -100,8 +100,8 @@ export function AiConsentStep({ sessionApi }: { sessionApi: SessionApi }) {
             aria-describedby="consent-ai-hint"
           />
           <span>
-            Autorizo enviar sólo los datos mostrados arriba al servicio de inteligencia
-            artificial para crear mi meditación.{' '}
+            Autorizo enviar sólo los datos mostrados arriba a Anthropic, un servicio de
+            inteligencia artificial, para crear mi meditación.{' '}
             <span id="consent-ai-hint" className="field-hint">
               Este permiso es opcional y vale sólo para esta sesión.
             </span>

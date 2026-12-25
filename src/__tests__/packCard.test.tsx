@@ -242,6 +242,29 @@ describe('uso de una pausa', () => {
       .mock.calls.filter(([url]) => String(url).endsWith('generate-script'))
       .map(([, init]) => (init!.headers as Record<string, string>)['X-Pausa-Use']);
 
+  it('si la app descarta el guion, avisa para no gastar la pausa', async () => {
+    savePackCode(CODE);
+    routes['generate-script'] = () =>
+      reply({ script: { ...script, usedDetails: ['inventado'] } });
+    routes.reject = () => Promise.resolve(new Response(null, { status: 204 }));
+    expect((await createAiProvider().generate(context)).fallbackUsed).toBe(true);
+    const [, init] = vi
+      .mocked(fetch)
+      .mock.calls.find(([url]) => String(url).endsWith('/reject'))!;
+    expect(JSON.parse(String(init!.body))).toEqual({
+      code: CODE,
+      useId: usesSent()[0],
+    });
+    // Un guion que sirve o una falla del servidor no avisan nada.
+    vi.mocked(fetch).mockClear();
+    routes['generate-script'] = () => reply({ script });
+    await createAiProvider().generate(context);
+    routes['generate-script'] = () => reply({}, 500);
+    await createAiProvider().generate(context);
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/reject')),
+    ).toBe(false);
+  });
   it('si se pierde antes de escucharla, repetirla no gasta otra', async () => {
     savePackCode(CODE);
     routes['generate-script'] = () => reply({ script });

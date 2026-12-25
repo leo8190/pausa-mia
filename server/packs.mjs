@@ -21,6 +21,8 @@ import { dirname } from 'node:path';
 export const PACK_CREDITS = 5;
 /** Reintentos sin descontar otra pausa, por si el guion no llegó o no sirvió. */
 export const MAX_DELIVERIES_PER_USE = 3;
+/** Guiones que la app puede descartar sin costo. Acota a quien mienta para no pagar. */
+export const MAX_REJECTIONS_PER_PACK = { trial: 3, paid: 10 };
 const DAY_MS = 86_400_000;
 /** Un regalo cuesta hasta unos US$ 0,07 (5 min): 10 son US$ 0,72 por día. Ver docs/PAQUETE.md. */
 const TRIALS_PER_DAY = 10;
@@ -226,9 +228,15 @@ export function createPackService({
 
   const activeUses = (codeHash) => inFlight.get(codeHash) ?? new Map();
 
+  /** Entregas que sirvieron. Una pausa con todas descartadas no se cobra. */
+  const accepted = (use) => (use ? use.count - (use.rejected ?? 0) : 0);
+
   function remaining(codeHash, pack) {
-    const started = [...activeUses(codeHash).keys()].filter((use) => !pack.uses[use]);
-    return Math.max(0, pack.credits - Object.keys(pack.uses).length - started.length);
+    const spent = Object.values(pack.uses).filter((use) => accepted(use) > 0);
+    const started = [...activeUses(codeHash).keys()].filter(
+      (useId) => accepted(pack.uses[useId]) === 0,
+    );
+    return Math.max(0, pack.credits - spent.length - started.length);
   }
 
   function find(code) {
@@ -440,10 +448,10 @@ export function createPackService({
       await refreshOrKeep(codeHash, pack);
       const uses = activeUses(codeHash);
       if (uses.has(useId)) throw new PackError('PACK_USE_IN_PROGRESS', 409);
-      const previous = pack.uses[useId];
-      if (previous && previous.count >= MAX_DELIVERIES_PER_USE)
+      const delivered = accepted(pack.uses[useId]);
+      if (delivered >= MAX_DELIVERIES_PER_USE)
         throw new PackError('PACK_USE_SPENT', 409);
-      if (pack.credits === 0 || (!previous && remaining(codeHash, pack) === 0))
+      if (pack.credits === 0 || (delivered === 0 && remaining(codeHash, pack) === 0))
         throw new PackError('PACK_EMPTY', 402);
       uses.set(useId, true);
       inFlight.set(codeHash, uses);
@@ -459,10 +467,29 @@ export function createPackService({
         release,
         deliver() {
           if (!release()) return;
-          pack.uses[useId] = { count: (previous?.count ?? 0) + 1, at: now() };
+          const use = pack.uses[useId];
+          pack.uses[useId] = { ...use, count: (use?.count ?? 0) + 1, at: now() };
           persist();
         },
       };
+    },
+
+    /** La app descartó por calidad o seguridad un guion que llegó entero. */
+    reject(code, useId) {
+      const { pack } = find(code);
+      const use =
+        typeof useId === 'string' && Object.hasOwn(pack.uses, useId)
+          ? pack.uses[useId]
+          : null;
+      if (accepted(use) === 0) throw new PackError('PACK_USE_INVALID', 400);
+      const total = Object.values(pack.uses).reduce(
+        (sum, { rejected = 0 }) => sum + rejected,
+        0,
+      );
+      if (total >= MAX_REJECTIONS_PER_PACK[pack.kind])
+        throw new PackError('PACK_REJECTIONS_SPENT', 409);
+      use.rejected = (use.rejected ?? 0) + 1;
+      persist();
     },
 
     /**
@@ -471,7 +498,9 @@ export function createPackService({
      */
     voiceSubject(code) {
       const { codeHash, pack } = find(code);
-      const recent = Object.values(pack.uses).some((use) => now() - use.at < DAY_MS);
+      const recent = Object.values(pack.uses).some(
+        (use) => accepted(use) > 0 && now() - use.at < DAY_MS,
+      );
       if (!recent || pack.credits === 0) return null;
       return `${pack.kind === 'paid' ? 'pack' : 'gift'}_${codeHash.slice(0, 32)}`;
     },

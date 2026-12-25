@@ -77,7 +77,7 @@
 
         <ul class="summary">
           <li>Podés usar Pausa Mía sin crear una cuenta.</li>
-          <li>La meditación se arma en tu dispositivo, con reglas y sin inteligencia artificial.</li>
+          <li>La meditación se arma en tu dispositivo, con reglas y sin inteligencia artificial, salvo que elijas una escrita con IA.</li>
           <li>Nada sale de tu dispositivo para crear la voz por internet sin tu permiso en esa sesión.</li>
           <li>No vendemos tus datos ni los usamos para publicidad.</li>
           <li>Podés borrar tu sesión y tu cuenta desde la app.</li>
@@ -110,8 +110,43 @@
         </p>
         <p>
           Con esas respuestas se arma el guion en tu dispositivo, con reglas y sin
-          inteligencia artificial. Evitá incluir datos de salud o de otras personas que no
+          inteligencia artificial, salvo en las pausas escritas con IA que explicamos abajo.
+          Evitá incluir datos de salud o de otras personas que no
           hagan falta para elegir la práctica.
+        </p>
+
+        <h3>Pausas escritas con inteligencia artificial (opcional, sólo en la web)</h3>
+        <p>
+          Cuando esta opción esté disponible, vas a poder pedir una pausa escrita en el
+          momento. Sólo si la elegís y lo autorizás en esa sesión, los datos que te mostramos
+          antes de enviar van a nuestro servidor y de ahí a <strong>Anthropic</strong>, que
+          escribe el texto y lo revisa. Pueden incluir lo que contaste de tu situación. Tu
+          nombre no se le envía a Anthropic. Podés quitar cualquier dato antes, o armar la
+          pausa en tu dispositivo.
+        </p>
+        <p>
+          Nuestro servidor no guarda tus respuestas ni el texto; registra sólo cantidades y
+          costos. Usa tu dirección IP en memoria para limitar pedidos y no la guarda.
+          Anthropic borra lo que recibe y lo que genera dentro de los 30 días, salvo
+          <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">excepciones</a>:
+          por ejemplo, hasta 2 años si sus controles detectan un uso indebido, o más si lo
+          exige la ley. Retirar el permiso no deshace un envío ya hecho.
+        </p>
+
+        <h3>Paquete de pausas (opcional, sólo en la web)</h3>
+        <p>
+          Cuando la compra esté disponible, vas a pagar en la página de
+          <strong>Mercado Pago</strong>. No vemos ni guardamos los datos de tu tarjeta. Para
+          confirmar el pago, nuestro servidor consulta la operación, y esa respuesta puede
+          traer datos de quien pagó, que no guardamos.
+        </p>
+        <p>
+          Guardamos el número de orden y de pago, el precio, si se pagó o se devolvió, las
+          pausas usadas con su fecha, y una versión protegida de tu código, no el código. No lo
+          asociamos a tu nombre ni a tus respuestas. Tu navegador guarda el código para que no
+          pierdas tus pausas; <strong>Borrar esta sesión</strong> no lo quita, pero podés
+          quitarlo desde <strong>Tu código</strong>. También puede guardar, hasta que cierres la
+          pestaña, una marca para no mostrarte ofertas.
         </p>
 
         <h3>Preferencias guardadas</h3>
@@ -140,8 +175,8 @@
         </p>
         <p>
           Nuestro servicio de voz no guarda el texto ni el audio. Para aplicar un límite
-          diario de uso registra un identificador derivado de tu conexión, que no es tu
-          dirección IP, y la cantidad de caracteres usados. Ese registro se reemplaza al
+          diario de uso registra un identificador derivado de tu conexión o de tu código de
+          paquete, que no es tu dirección IP ni tu código, y la cantidad de caracteres usados. Ese registro se reemplaza al
           empezar un nuevo día (hora UTC). HeyGen trata el texto según su propia política.
           Retirar el permiso no deshace un envío ya hecho.
         </p>
@@ -209,13 +244,22 @@
         </p>
         <ul>
           <li>
-            <strong>Fly.io</strong>: aloja la cuenta y el servicio de voz, en servidores de
+            <strong>Fly.io</strong>: aloja la cuenta, el registro de paquetes y el servicio de voz, en servidores de
             São Paulo, Brasil.
             <a href="https://fly.io/legal/privacy-policy/">Su política</a>.
           </li>
           <li>
             <strong>HeyGen</strong> (Estados Unidos): genera el audio de la voz de Leonardo.
             <a href="https://www.heygen.com/policy">Su política</a>.
+          </li>
+          <li>
+            <strong>Anthropic</strong> (Estados Unidos): escribe y revisa las pausas con
+            inteligencia artificial, sólo si las elegís.
+            <a href="https://www.anthropic.com/legal/privacy">Su política</a>.
+          </li>
+          <li>
+            <strong>Mercado Pago</strong>: cobra el paquete de pausas, sólo si lo comprás.
+            <a href="https://www.mercadopago.com.ar/privacidad">Su política</a>.
           </li>
           <li>
             <strong>GitHub</strong>: aloja el sitio web.
@@ -261,6 +305,15 @@
             para reactivar cuentas eliminadas.
           </li>
           <li>Límite diario de voz: hasta que empieza el día siguiente (hora UTC).</li>
+          <li>
+            Pausas escritas con IA: nuestro servidor no las guarda; Anthropic, en general hasta
+            30 días.
+          </li>
+          <li>
+            Paquete de pausas: mientras tengas pausas para usar y lo que haga falta para
+            devoluciones, reclamos y obligaciones legales. Una orden que nadie pagó se puede
+            borrar después de 30 días.
+          </li>
           <li>Estadísticas de la web: hasta 30 días.</li>
           <li>Contador anónimo: sólo totales sin datos tuyos; Abacus los borra si pasan 6 meses sin uso.</li>
           <li>Correos: mientras hagan falta para responder tu consulta.</li>
