@@ -5,6 +5,8 @@ interface StepLayoutProps {
   title: string;
   lead?: string;
   children: React.ReactNode;
+  /** Acción principal arriba del contenido, para verla sin desplazar. */
+  topActions?: React.ReactNode;
   actions?: React.ReactNode;
   /** Contenido opcional debajo de las acciones (p. ej. avisos legales largos). */
   afterActions?: React.ReactNode;
@@ -17,6 +19,7 @@ export function StepLayout({
   title,
   lead,
   children,
+  topActions,
   actions,
   afterActions,
   hero,
@@ -41,6 +44,7 @@ export function StepLayout({
           {title}
         </h2>
         {lead && <p className="step-lead">{lead}</p>}
+        {topActions && <div className="step-actions">{topActions}</div>}
         <div className="step-body">{children}</div>
         {actions && <div className="step-actions">{actions}</div>}
         {afterActions && <div className="step-after-actions">{afterActions}</div>}

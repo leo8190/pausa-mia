@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 
 type PlaybackStepProps = { sessionApi: SessionApi };
@@ -21,7 +21,3 @@ export function prefetchPlaybackStep(): void {
   // PlaybackLoader offers an explicit retry when the player is actually needed.
   void loadPlaybackStep().catch(() => {});
 }
-
-export const LazyPlaybackStep = lazy(() =>
-  loadPlaybackStep().then((mod) => ({ default: mod.PlaybackStep })),
-);

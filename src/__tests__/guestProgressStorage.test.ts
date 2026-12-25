@@ -16,6 +16,7 @@ import {
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useSession } from '../hooks/useSession';
 import { vi } from 'vitest';
+import { createAudioObservation } from '../lib/productFunnel';
 import { clearPreferences } from '../lib/preferencesStorage';
 
 describe('guestProgressStorage', () => {
@@ -266,6 +267,7 @@ describe('useSession guest progress persist / wipe', () => {
         moment: 'ahora',
         experience: 'primera-vez',
       });
+      createAudioObservation(1).started(0);
       result.current.setStep('feedback');
     });
 

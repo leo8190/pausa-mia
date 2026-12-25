@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppStep, CheckInData, ConsentState, ContextSource } from '../types';
+import type {
+  AppStep,
+  CheckInData,
+  ConsentState,
+  ContextSource,
+  SessionState,
+} from '../types';
 import {
   applyStartNowDefaults,
+  createBlankCheckIn,
   clearSession,
   createInitialSession,
   isCheckInComplete,
   isConsentValid,
   isSessionEmpty,
 } from '../lib/session';
-import { scanCheckInForDanger, scanTextForDanger } from '../lib/safetyDetector';
+import type { CollectionCheckInFields } from '../lib/collections';
+import { createManualDiarySources } from '../lib/contextSources';
+import { clearReturnVisits } from '../lib/returnVisits';
+import { scanSessionForDanger } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
@@ -23,14 +33,15 @@ import {
   saveGuestProgress,
 } from '../lib/guestProgressStorage';
 import { cancelActiveSpeech } from '../lib/speechController';
-import { productFunnel } from '../lib/productFunnel';
+import { productFunnel, takeAudioHeard } from '../lib/productFunnel';
 import { anonymousCounter } from '../lib/anonymousCounter';
 import { measureScriptGeneration } from '../lib/funnelMeasurement';
 import type { MeditationStyle } from '../types';
 
+const STEPS_AFTER_WRITING = new Set<AppStep>(['context', 'summary']);
+
 const GENERATION_ERROR =
   'No pudimos preparar tu meditación. Tus respuestas siguen acá. Podés volver a intentarlo.';
-
 
 function persistGuestProgressFromSession(
   session: ReturnType<typeof createInitialSession>,
@@ -38,11 +49,9 @@ function persistGuestProgressFromSession(
   const prev = loadGuestProgress();
   let meditationCount = prev?.meditationCount ?? 0;
   let meditationCompleted = prev?.meditationCompleted ?? false;
-  if (session.step === 'feedback') {
+  if (session.step === 'feedback' && prev?.step !== 'feedback' && takeAudioHeard()) {
     meditationCompleted = true;
-    if (prev?.step !== 'feedback') {
-      meditationCount += 1;
-    }
+    meditationCount += 1;
   }
   saveGuestProgress({
     duration: session.checkIn.duration,
@@ -51,11 +60,16 @@ function persistGuestProgressFromSession(
     style: session.checkIn.style,
     moment: session.checkIn.moment,
     experience: session.checkIn.experience,
-    step: session.step,
+    // Si se cierra una pausa de un toque, se vuelve a la portada para repetirla, no a un
+    // formulario que la persona nunca vio.
+    step: session.quickStart && session.step === 'playback' ? 'welcome' : session.step,
     meditationCompleted,
     meditationCount,
   });
 }
+
+/** Pantallas donde la persona escribe o revisa respuestas propias. */
+const PERSONAL_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
 
 export function useSession() {
   const [session, setSession] = useState(createInitialSession);
@@ -88,11 +102,29 @@ export function useSession() {
   }, []);
 
   const setStep = useCallback(
-    (step: AppStep) => {
+    (requested: AppStep) => {
       cancelGeneration();
-      if (step === 'checkin') productFunnel.record('questionnaire_started');
+      if (requested === 'checkin' && !sessionRef.current.quickStart) {
+        productFunnel.record('questionnaire_started');
+      }
       setSession((prev) => {
-        const next = { ...prev, step };
+        // Una pausa de un toque no pidió permiso para usar respuestas: antes de ofrecer
+        // un lugar donde escribirlas, se pasa por «Tu privacidad».
+        const needsConsent =
+          PERSONAL_STEPS.has(requested) && !prev.consent.sessionProcessing;
+        const step = needsConsent ? 'consent' : requested;
+        // Al avanzar, la ayuda aparece enseguida: no espera a que se pida el guion.
+        const safety = STEPS_AFTER_WRITING.has(step)
+          ? scanSessionForDanger(prev)
+          : null;
+        const next: SessionState = safety?.triggered
+          ? {
+              ...prev,
+              safetyTriggered: true,
+              safetyText: safety.sourceText,
+              step: 'safety',
+            }
+          : { ...prev, step, quickStart: prev.quickStart && step === 'playback' };
         sessionRef.current = next;
         persistGuestProgressFromSession(next);
         return next;
@@ -131,7 +163,11 @@ export function useSession() {
         if (nextCheckIn.perceivedState !== 'otro') {
           nextCheckIn.perceivedStateOther = '';
         }
-        if (prev.consent.savePreferences && checkIn.duration !== undefined) {
+        const changesPreference =
+          checkIn.duration !== undefined ||
+          checkIn.voiceVariant !== undefined ||
+          checkIn.style !== undefined;
+        if (prev.consent.savePreferences && changesPreference) {
           savePreferences({
             duration: nextCheckIn.duration,
             voiceVariant: nextCheckIn.voiceVariant,
@@ -185,18 +221,13 @@ export function useSession() {
       const observe = productFunnel.capture();
       const prev = sessionRef.current;
       setGenerationError('');
-      const safety = scanCheckInForDanger(prev.checkIn);
-      const contextText = prev.contextSources
-        .filter((s) => s.selected && s.content.trim())
-        .map((s) => s.content)
-        .join(' ');
-      const contextSafety = contextText ? scanTextForDanger(contextText) : null;
+      const safety = scanSessionForDanger(prev);
 
-      if (safety.triggered || contextSafety?.triggered) {
+      if (safety.triggered) {
         setSession((s) => ({
           ...s,
           safetyTriggered: true,
-          safetyText: safety.sourceText || contextSafety?.sourceText || '',
+          safetyText: safety.sourceText,
           step: 'safety',
         }));
         return false;
@@ -240,6 +271,7 @@ export function useSession() {
             script: result.script,
             scriptFallbackUsed: result.fallbackUsed ?? false,
             safetyTriggered: false,
+            quickStart: false,
             step: afterGenerate,
           };
           sessionRef.current = next;
@@ -286,77 +318,123 @@ export function useSession() {
    * Evita el hueco async donde un fallo silencioso + recarga/Volver dejaba
    * la sesión en welcome vía createInitialSession / setStep('welcome').
    */
-  const startNow = useCallback(() => {
-    cancelGeneration();
-    const observe = productFunnel.capture();
-    const prev = sessionRef.current;
-    if (!prev.consent.sessionProcessing) return false;
-    if (!isCheckInComplete(prev.checkIn)) return false;
+  const startNow = useCallback(
+    (quickStart = false) => {
+      cancelGeneration();
+      const observe = productFunnel.capture();
+      const prev = sessionRef.current;
+      // El toque de la portada autoriza sólo esa pausa, sin respuestas personales.
+      const sessionProcessing = quickStart || prev.consent.sessionProcessing;
+      if (!sessionProcessing) return false;
+      if (!isCheckInComplete(prev.checkIn)) return false;
 
-    const nextCheckIn = applyStartNowDefaults(prev.checkIn);
-    const safety = scanCheckInForDanger(nextCheckIn);
-    if (safety.triggered) {
-      const safetySession = {
-        ...prev,
-        useAiEngine: false,
-        checkIn: nextCheckIn,
-        safetyTriggered: true,
-        safetyText: safety.sourceText || '',
-        autoStartPlayback: false,
-        step: 'safety' as const,
-      };
-      sessionRef.current = safetySession;
-      persistGuestProgressFromSession(safetySession);
-      setSession(safetySession);
-      return false;
-    }
+      const nextCheckIn = applyStartNowDefaults(prev.checkIn);
+      const safety = scanSessionForDanger({ ...prev, checkIn: nextCheckIn });
+      if (safety.triggered) {
+        const safetySession = {
+          ...prev,
+          useAiEngine: false,
+          checkIn: nextCheckIn,
+          safetyTriggered: true,
+          safetyText: safety.sourceText || '',
+          autoStartPlayback: false,
+          step: 'safety' as const,
+        };
+        sessionRef.current = safetySession;
+        persistGuestProgressFromSession(safetySession);
+        setSession(safetySession);
+        return false;
+      }
 
-    const generationStarted = performance.now();
-    try {
-      const script = generateScript(nextCheckIn, prev.summaryExcluded, {
-        sessionProcessing: prev.consent.sessionProcessing,
-        contextSources: prev.contextSources,
-        engine: 'local',
-      });
-      const freeTextSources = collectSensitiveSourceTexts(
-        nextCheckIn,
-        prev.summaryExcluded,
-        prev.contextSources,
-      );
-      const quality = validateScriptQuality(script, {
-        freeTextSources,
-        checkIn: nextCheckIn,
-        excluded: prev.summaryExcluded,
-      });
-      if (!quality.valid) {
+      const generationStarted = performance.now();
+      try {
+        const script = generateScript(nextCheckIn, prev.summaryExcluded, {
+          sessionProcessing,
+          contextSources: prev.contextSources,
+          engine: 'local',
+        });
+        const freeTextSources = collectSensitiveSourceTexts(
+          nextCheckIn,
+          prev.summaryExcluded,
+          prev.contextSources,
+        );
+        const quality = validateScriptQuality(script, {
+          freeTextSources,
+          checkIn: nextCheckIn,
+          excluded: prev.summaryExcluded,
+        });
+        if (!quality.valid) {
+          observe('script_error', measureScriptGeneration(generationStarted));
+          setGenerationError(GENERATION_ERROR);
+          return false;
+        }
+
+        observe('script_generated', measureScriptGeneration(generationStarted));
+        // El clic de Empezar ahora es el gesto: reproducción intenta play una vez.
+        const playbackSession = {
+          ...prev,
+          useAiEngine: false,
+          checkIn: nextCheckIn,
+          script,
+          scriptFallbackUsed: false,
+          safetyTriggered: false,
+          safetyText: '',
+          autoStartPlayback: true,
+          quickStart,
+          step: 'playback' as const,
+        };
+        sessionRef.current = playbackSession;
+        persistGuestProgressFromSession(playbackSession);
+        setSession(playbackSession);
+        return true;
+      } catch {
         observe('script_error', measureScriptGeneration(generationStarted));
         setGenerationError(GENERATION_ERROR);
         return false;
       }
+    },
+    [cancelGeneration],
+  );
 
-      observe('script_generated', measureScriptGeneration(generationStarted));
-      // El clic de Empezar ahora es el gesto: reproducción intenta play una vez.
-      const playbackSession = {
+  /**
+   * Empezar en un toque, sólo con opciones cerradas. Descarta cualquier texto personal
+   * de una sesión anterior: así el botón puede prometer que no se envía nada tuyo.
+   */
+  const startQuick = useCallback(
+    (fields: CollectionCheckInFields) => {
+      const prev = sessionRef.current;
+      // Lo escrito se revisa antes de descartarlo: borrarlo no borra el pedido de ayuda.
+      const safety = scanSessionForDanger(prev);
+      if (safety.triggered) {
+        cancelGeneration();
+        const safetySession: SessionState = {
+          ...prev,
+          safetyTriggered: true,
+          safetyText: safety.sourceText,
+          autoStartPlayback: false,
+          quickStart: false,
+          step: 'safety',
+        };
+        sessionRef.current = safetySession;
+        persistGuestProgressFromSession(safetySession);
+        setSession(safetySession);
+        return false;
+      }
+      sessionRef.current = {
         ...prev,
-        useAiEngine: false,
-        checkIn: nextCheckIn,
-        script,
-        scriptFallbackUsed: false,
-        safetyTriggered: false,
-        safetyText: '',
-        autoStartPlayback: true,
-        step: 'playback' as const,
+        checkIn: {
+          ...createBlankCheckIn(),
+          ...fields,
+          voiceVariant: prev.checkIn.voiceVariant,
+        },
+        contextSources: createManualDiarySources(),
+        summaryExcluded: new Set(),
       };
-      sessionRef.current = playbackSession;
-      persistGuestProgressFromSession(playbackSession);
-      setSession(playbackSession);
-      return true;
-    } catch {
-      observe('script_error', measureScriptGeneration(generationStarted));
-      setGenerationError(GENERATION_ERROR);
-      return false;
-    }
-  }, [cancelGeneration]);
+      setSession(sessionRef.current);
+      return startNow(true);
+    },
+    [startNow, cancelGeneration],
+  );
 
   const clearAutoStartPlayback = useCallback(() => {
     setSession((prev) => {
@@ -385,6 +463,7 @@ export function useSession() {
     cancelActiveSpeech();
     clearPreferences();
     clearGuestProgress();
+    clearReturnVisits();
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
     setSession(empty);
@@ -429,6 +508,7 @@ export function useSession() {
     toggleExcluded,
     tryGenerate,
     startNow,
+    startQuick,
     clearAutoStartPlayback,
     confirmAiGenerate,
     setUseAiEngine,

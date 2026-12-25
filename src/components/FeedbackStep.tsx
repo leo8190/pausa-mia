@@ -4,6 +4,7 @@ import type { SessionApi } from '../hooks/useSession';
 import { productFunnel } from '../lib/productFunnel';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 import { BetaComments } from './BetaComments';
+import { CounterConsentOption } from './CounterConsentOption';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { isSoftAccountNudgeDismissed } from '../lib/softAccountNudgeStorage';
 import { SoftAccountNudge } from './SoftAccountNudge';
@@ -85,6 +86,10 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
             No
           </button>
         </div>
+      </div>
+
+      <div className="field">
+        <CounterConsentOption idPrefix="feedback" includeCurrent />
       </div>
 
       {shouldOfferSoftAccountNudge() && (

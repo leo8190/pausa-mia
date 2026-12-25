@@ -17,10 +17,6 @@ import {
 import { CheckInStep } from '../components/CheckInStep';
 import type { SessionApi } from '../hooks/useSession';
 
-vi.mock('../components/TechnicalVoiceDetails', () => ({
-  TechnicalVoiceDetails: () => null,
-}));
-
 const input = () => ({
   ...createEmptyCheckIn(),
   moment: 'ahora' as const,

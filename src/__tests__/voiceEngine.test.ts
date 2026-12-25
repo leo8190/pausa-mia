@@ -7,9 +7,7 @@ import {
   ES_AR_VOICE_APPROX_SIZE_MB,
   loadAndCacheNeuralVoiceModel,
   getNeuralVoiceModelUrl,
-  getVoiceEngineStatuses,
   hasVerifiedNeuralVoiceInSession,
-  isNeuralVoiceModelReachable,
   resetNeuralVoiceVerificationForTests,
   synthesizeArgentineVoice,
 } from '../lib/voiceEngine';
@@ -140,7 +138,7 @@ describe('voiceEngine', () => {
     expect(ES_AR_VOICE_APPROX_SIZE_MB).toBeGreaterThan(0);
   });
 
-  describe('getVoiceEngineStatuses', () => {
+  describe('verificación de la voz neuronal', () => {
     beforeEach(() => {
       Object.defineProperty(window, 'caches', {
         configurable: true,
@@ -154,49 +152,6 @@ describe('voiceEngine', () => {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
       resetNeuralVoiceVerificationForTests();
-    });
-
-    it('reports web-speech as available immediately, but the neural engine as configured yet unverified', async () => {
-      const statuses = await getVoiceEngineStatuses();
-      const webSpeech = statuses.find((s) => s.id === 'web-speech');
-      const neural = statuses.find((s) => s.id === 'neural-piper-es-ar');
-
-      expect(webSpeech?.available).toBe(true);
-      expect(neural?.configured).toBe(true);
-      expect(neural?.available).toBe(false);
-      expect(neural?.reason).toMatch(/aún no verificada/i);
-    });
-
-    it('never marks the neural engine as available just because HEAD would succeed', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
-      const statuses = await getVoiceEngineStatuses();
-      const neural = statuses.find((s) => s.id === 'neural-piper-es-ar');
-      expect(neural?.available).toBe(false);
-    });
-
-    it('shows remote engine unconfigured without claiming a network check', async () => {
-      const statuses = await getVoiceEngineStatuses();
-      const remote = statuses.find((s) => s.id === 'remote-wav-es-ar');
-      expect(remote).toBeDefined();
-      expect(remote?.configured).toBe(false);
-      expect(remote?.available).toBe(false);
-      expect(remote?.reason).toMatch(/sin endpoint/i);
-      expect(remote?.reason).not.toMatch(/verificad/i);
-    });
-
-    it('shows remote engine as configured opt-in without claiming availability or probing the endpoint', async () => {
-      vi.stubEnv('VITE_ARGENTINE_TTS_ENDPOINT', 'https://tts.example.com');
-      const fetchMock = vi.fn();
-      vi.stubGlobal('fetch', fetchMock);
-
-      const statuses = await getVoiceEngineStatuses();
-      const remote = statuses.find((s) => s.id === 'remote-wav-es-ar');
-      expect(remote?.configured).toBe(true);
-      expect(remote?.supported).toBe(true);
-      expect(remote?.available).toBe(false);
-      expect(remote?.reason).toMatch(/endpoint configurado/i);
-      expect(remote?.reason).toMatch(/consentimiento y síntesis/i);
-      expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it('marks the neural engine as available only after a real synthesis produced a Blob', async () => {
@@ -272,72 +227,9 @@ describe('voiceEngine', () => {
       expect(blob).toBeInstanceOf(Blob);
       expect(hasVerifiedNeuralVoiceInSession()).toBe(true);
 
-      const statuses = await getVoiceEngineStatuses();
-      const neural = statuses.find((s) => s.id === 'neural-piper-es-ar');
-      expect(neural?.available).toBe(true);
-      expect(neural?.reason).toMatch(/verificada en esta sesión/i);
-
       delete globalScope.createPiperPhonemize;
       await resetArgentineVoiceSessionForTests();
       vi.doUnmock('onnxruntime-web/wasm');
-    });
-  });
-
-  describe('isNeuralVoiceModelReachable', () => {
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
-    it('returns false when the fetch fails', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network error')));
-      const reachable = await isNeuralVoiceModelReachable(
-        'https://example.com/voice.onnx',
-      );
-      expect(reachable).toBe(false);
-    });
-
-    it('returns true when the HEAD request succeeds', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
-      const reachable = await isNeuralVoiceModelReachable(
-        'https://example.com/voice.onnx',
-      );
-      expect(reachable).toBe(true);
-    });
-
-    it('works when AbortSignal.timeout is unavailable (Safari compatibility path)', async () => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
-      const originalTimeout = AbortSignal.timeout;
-      Object.defineProperty(AbortSignal, 'timeout', {
-        configurable: true,
-        writable: true,
-        value: undefined,
-      });
-      try {
-        const reachable = await isNeuralVoiceModelReachable(
-          'https://example.com/voice.onnx',
-        );
-        expect(reachable).toBe(true);
-        expect(fetch).toHaveBeenCalledWith(
-          'https://example.com/voice.onnx',
-          expect.objectContaining({
-            method: 'HEAD',
-            signal: expect.any(AbortSignal),
-          }),
-        );
-      } finally {
-        Object.defineProperty(AbortSignal, 'timeout', {
-          configurable: true,
-          writable: true,
-          value: originalTimeout,
-        });
-      }
-    });
-
-    it('a successful HEAD alone never sets available (see getVoiceEngineStatuses tests above)', () => {
-      // Deliberate cross-reference: this file always keeps these behaviors
-      // next to each other so a future change can't silently reintroduce
-      // "available == HEAD ok".
-      expect(true).toBe(true);
     });
   });
 

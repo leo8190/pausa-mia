@@ -23,9 +23,12 @@ export function resolveBackStep(
     case 'consent':
       return current === 'deleted' ? 'welcome' : 'consent';
     case 'checkin':
+      return access.hasConsent ? saved : 'welcome';
     case 'context':
     case 'summary':
-      return access.hasConsent ? saved : 'welcome';
+      if (!access.hasConsent) return 'welcome';
+      // Con el texto sin cambiar, esas pantallas abren otra vez la ayuda.
+      return current === 'safety' ? 'checkin' : saved;
     case 'ai-consent':
       return access.hasConsent ? 'summary' : 'welcome';
     case 'safety':

@@ -21,7 +21,6 @@ import {
   DEFAULT_NEUTRAL_VOICE_URL,
   getNeuralVoiceConfigUrl,
   getNeuralVoiceModelUrl,
-  getVoiceEngineStatuses,
   hasVerifiedNeuralVoiceInSession,
   NEURAL_VOICE_RELOAD_MESSAGE,
   resetArgentineVoiceSessionForTests,
@@ -104,13 +103,6 @@ describe('neutral neural voice', () => {
     );
     expect(hasVerifiedNeuralVoiceInSession('es-neutro')).toBe(true);
     expect(hasVerifiedNeuralVoiceInSession()).toBe(false);
-    const statuses = await getVoiceEngineStatuses();
-    expect(
-      statuses.find((entry) => entry.id === 'neural-piper-es-neutral')?.available,
-    ).toBe(true);
-    expect(statuses.find((entry) => entry.id === 'neural-piper-es-ar')?.available).toBe(
-      false,
-    );
   });
 
   it('retains one model, releases each previous voice and reuses downloaded assets', async () => {

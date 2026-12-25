@@ -1,10 +1,10 @@
 import type { Duration, MeditationStyle, VoiceVariant } from '../types';
 import { STYLE_LABELS, VOICE_LABELS } from '../types';
 
-const DURATIONS: readonly Duration[] = [1, 3, 5, 10];
-
 /** Clave única de preferencias no sensibles en localStorage. */
 export const PREFERENCES_KEY = 'mam-saved-preferences';
+
+const DURATIONS: readonly unknown[] = [1, 3, 5, 10] satisfies Duration[];
 
 /** Solo se guardan variante, duración y estilo. Nunca diario, situación ni estado. */
 export interface SavedPreferences {
@@ -18,7 +18,7 @@ export function savePreferences(prefs: SavedPreferences): void {
   try {
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs));
   } catch {
-    // Sin espacio o modo privado: la meditación sigue, sin recordar preferencias.
+    // Sin espacio o modo privado: la sesión sigue sin guardar preferencias.
   }
 }
 
@@ -27,18 +27,21 @@ export function loadPreferences(): SavedPreferences | null {
   try {
     const raw = localStorage.getItem(PREFERENCES_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedPreferences;
-    // Un valor desconocido (versión vieja o dato dañado) dejaba la app en blanco.
+    const parsed = JSON.parse(raw) as Partial<SavedPreferences> | null;
+    // Un valor viejo o dañado no debe llegar al generador del guion.
     if (
+      !parsed ||
       !DURATIONS.includes(parsed.duration) ||
-      !Object.hasOwn(VOICE_LABELS, parsed.voiceVariant)
+      !Object.keys(VOICE_LABELS).includes(String(parsed.voiceVariant))
     ) {
       return null;
     }
     return {
-      duration: parsed.duration,
-      voiceVariant: parsed.voiceVariant,
-      style: Object.hasOwn(STYLE_LABELS, parsed.style) ? parsed.style : '',
+      duration: parsed.duration as Duration,
+      voiceVariant: parsed.voiceVariant as VoiceVariant,
+      style: Object.keys(STYLE_LABELS).includes(String(parsed.style))
+        ? (parsed.style as MeditationStyle)
+        : '',
     };
   } catch {
     return null;

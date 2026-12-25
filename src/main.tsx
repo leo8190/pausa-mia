@@ -1,15 +1,15 @@
-import './lib/storageGuard';
+import './lib/storageFallback';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import './styles/global.css';
 import './styles/app.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary>
+    <AppErrorBoundary>
       <App />
-    </ErrorBoundary>
+    </AppErrorBoundary>
   </StrictMode>,
 );

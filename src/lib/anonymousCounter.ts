@@ -2,14 +2,16 @@
  * Contador anónimo de totales, sólo con permiso.
  *
  * Con una casilla opcional y desmarcada, suma 1 a un total por hito de la
- * práctica (inicio, creada, escuchada, completa) y por fuente de enlace de una
- * lista cerrada. No usa cookies ni almacenamiento, no crea identificadores y
+ * práctica (inicio, creada, escuchada, completa), por regreso en la semana (volvio)
+ * y por fuente de enlace de una lista cerrada. No usa cookies ni crea
+ * identificadores: el regreso se calcula acá, con fechas del dispositivo, y
  * nunca envía respuestas, diario, guion, audio, cuenta, URL ni referrer: la única
  * información es el nombre del total que se incrementa. Respeta DNT/GPC, excluye
  * `?pm_qa=1` y el permiso se retira en cualquier momento (deja de sumar; lo ya
  * sumado no se puede restar porque no está asociado a nadie).
  */
 import type { FunnelEvent } from './productFunnel';
+import { noteListening, takeReturn } from './returnVisits';
 import { isUsageTrackingExcluded } from './usagePrivacy';
 
 export const COUNTER_MILESTONES: Partial<Record<FunnelEvent, CounterMilestone>> = {
@@ -18,7 +20,8 @@ export const COUNTER_MILESTONES: Partial<Record<FunnelEvent, CounterMilestone>> 
   audio_started: 'escuchada',
   audio_finished: 'completa',
 };
-export type CounterMilestone = 'inicio' | 'creada' | 'escuchada' | 'completa';
+export type CounterMilestone =
+  'inicio' | 'creada' | 'escuchada' | 'completa' | 'volvio';
 
 const COUNTER_SOURCES = new Set([
   'meta',
@@ -86,33 +89,17 @@ export function createAnonymousCounter({
 
   let consented = false;
   let started = false;
-  let practice = 0;
-  const countedInPractice = new Map<CounterMilestone, number>();
+  // Hitos de la meditación actual: los alcanzados y los ya sumados.
+  let reached = new Set<CounterMilestone>();
+  let counted = new Set<CounterMilestone>();
   let revision = 0;
   const listeners = new Set<() => void>();
 
   const isQa = () => new URLSearchParams(search()).get('pm_qa') === '1';
-  const isActive = () => configured && consented && !excluded() && !isQa();
+  const isAllowed = () => configured && !excluded() && !isQa();
+  const isActive = () => consented && isAllowed();
 
-  function shouldCount(milestone: CounterMilestone): boolean {
-    if (milestone === 'inicio') {
-      if (started) return false;
-      started = true;
-      return true;
-    }
-    if (milestone === 'creada') {
-      practice += 1;
-      return true;
-    }
-    // Una vez por meditación creada, aunque el audio tenga varios segmentos o se reinicie.
-    if (practice === 0 || countedInPractice.get(milestone) === practice) return false;
-    countedInPractice.set(milestone, practice);
-    return true;
-  }
-
-  function count(event: FunnelEvent) {
-    const milestone = COUNTER_MILESTONES[event];
-    if (!milestone || !isActive() || !shouldCount(milestone)) return;
+  function hit(milestone: CounterMilestone) {
     const key = buildCounterKey(milestone, getCounterSource(search()));
     try {
       void Promise.resolve(
@@ -130,10 +117,49 @@ export function createAnonymousCounter({
     }
   }
 
-  function setConsent(value: boolean) {
+  function countReturn() {
+    if (isActive() && takeReturn()) hit('volvio');
+  }
+
+  /** Una vez por meditación creada, aunque el audio tenga varios segmentos o se reinicie. */
+  function countInPractice(milestone: CounterMilestone) {
+    if (!isActive() || counted.has(milestone)) return;
+    counted.add(milestone);
+    hit(milestone);
+  }
+
+  function count(event: FunnelEvent) {
+    const milestone = COUNTER_MILESTONES[event];
+    if (!milestone) return;
+    if (milestone === 'inicio') {
+      if (!isActive() || started) return;
+      started = true;
+      hit(milestone);
+      return;
+    }
+    if (milestone === 'creada') {
+      reached = new Set();
+      counted = new Set();
+    } else if (!reached.has('creada')) {
+      return;
+    }
+    reached.add(milestone);
+    countInPractice(milestone);
+    if (milestone === 'escuchada' && isAllowed()) {
+      noteListening();
+      countReturn();
+    }
+  }
+
+  /** `includeCurrent` suma también la meditación recién hecha, si se pidió al final. */
+  function setConsent(value: boolean, { includeCurrent = false } = {}) {
     const next = configured && value;
     if (consented === next) return;
     consented = next;
+    if (consented && includeCurrent) {
+      reached.forEach(countInPractice);
+      countReturn();
+    }
     revision += 1;
     listeners.forEach((listener) => listener());
   }

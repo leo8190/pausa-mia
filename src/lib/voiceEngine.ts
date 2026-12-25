@@ -42,34 +42,10 @@ import {
   type Progress,
   type ProgressCallback,
 } from './piperEngine';
-import { isRemoteArgentineTtsConfigured } from './remoteVoiceService';
 import { normalizeTextForTts } from './ttsPronunciation';
 import type { VoiceVariant } from '../types';
 
 export type { Progress };
-
-export type VoiceEngineId =
-  'web-speech' | 'neural-piper-es-ar' | 'neural-piper-es-neutral' | 'remote-wav-es-ar';
-
-export interface VoiceEngineStatus {
-  id: VoiceEngineId;
-  name: string;
-  description: string;
-  /** El navegador/dispositivo tiene las APIs necesarias. */
-  supported: boolean;
-  /** Hay una URL de modelo configurada (por defecto o por variable de entorno). */
-  configured: boolean;
-  /**
-   * Verdadero sólo si, en esta sesión de navegador, la inferencia produjo
-   * realmente un `Blob` de audio (ver `markNeuralVoiceVerified`). Una URL que
-   * responde a `HEAD` NO alcanza para marcar este motor como disponible.
-   * El motor remoto nunca se marca disponible por tener endpoint: requiere
-   * consentimiento y síntesis real.
-   */
-  available: boolean;
-  /** Explicación honesta en español para mostrar en la interfaz. */
-  reason: string;
-}
 
 function hasWindow(): boolean {
   return typeof window !== 'undefined';
@@ -174,31 +150,6 @@ function readEnvUrl(key: string): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-type TimeoutAbortHandle = {
-  signal: AbortSignal;
-  clear: () => void;
-};
-
-/**
- * Safari iOS/desktop puede no implementar `AbortSignal.timeout`.
- * Este helper mantiene timeout de fetch usando AbortController cuando hace falta.
- */
-function createTimeoutAbortSignal(timeoutMs: number): TimeoutAbortHandle {
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return { signal: AbortSignal.timeout(timeoutMs), clear: () => {} };
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => {
-    controller.abort();
-  }, timeoutMs);
-  return {
-    signal: controller.signal,
-    clear: () => {
-      clearTimeout(timer);
-    },
-  };
-}
-
 export function getNeuralVoiceModelUrl(variant: VoiceVariant = 'es-AR'): string {
   if (variant === 'es-neutro') return DEFAULT_NEUTRAL_VOICE_URL;
   return readEnvUrl('VITE_PIPER_ES_AR_VOICE_URL') ?? DEFAULT_ES_AR_VOICE_URL;
@@ -212,25 +163,6 @@ export function getNeuralVoiceConfigUrl(variant: VoiceVariant = 'es-AR'): string
 }
 
 const NEURAL_MODEL_CACHE_NAME = 'meditacion-piper-voice-cache-v1';
-
-/**
- * Verifica (sin descargar el archivo completo) si el recurso configurado
- * responde. Usa `HEAD` con timeout corto. Esto es sólo una señal informativa
- * previa; nunca se usa para marcar el motor neuronal como "disponible" (ver
- * `VoiceEngineStatus.available`), porque un `HEAD` exitoso no prueba que la
- * inferencia real vaya a funcionar en este dispositivo.
- */
-export async function isNeuralVoiceModelReachable(url: string): Promise<boolean> {
-  const timeout = createTimeoutAbortSignal(4000);
-  try {
-    const res = await fetch(url, { method: 'HEAD', signal: timeout.signal });
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    timeout.clear();
-  }
-}
 
 async function getFromCache(url: string): Promise<ArrayBuffer | null> {
   if (!hasWindow() || !('caches' in window)) return null;
@@ -337,8 +269,7 @@ function withExclusiveSession<T>(operation: () => Promise<T>): Promise<T> {
 /**
  * Verdadero sólo después de que `synthesizeArgentineVoice` produjo
  * realmente un `Blob` de audio en esta sesión de navegador (pestaña). Se usa
- * para que `getVoiceEngineStatuses` nunca afirme "disponible" a partir de un
- * `HEAD` exitoso u otra señal indirecta.
+ * para no afirmar que la voz funciona a partir de una señal indirecta.
  */
 const verifiedVoices = new Set<VoiceVariant>();
 
@@ -451,91 +382,6 @@ export async function resetArgentineVoiceSessionForTests(): Promise<void> {
   cachedSession = null;
   sessionReleaseFailed = false;
   synthesisTail = Promise.resolve();
-}
-
-export async function getVoiceEngineStatuses(): Promise<VoiceEngineStatus[]> {
-  const webSpeechSupported = checkWebSpeechEngineSupport();
-  const neuralBrowserSupported = checkNeuralEngineBrowserSupport();
-  const remotePlaybackSupported = checkRemoteWavPlaybackSupport();
-  const remoteConfigured = isRemoteArgentineTtsConfigured();
-
-  const webSpeechStatus: VoiceEngineStatus = {
-    id: 'web-speech',
-    name: 'Motor local por reglas (Web Speech API)',
-    description:
-      'Usa las voces instaladas en tu navegador o sistema operativo. Funciona sin conexión ni claves, pero la voz argentina real depende de las voces que tenga tu dispositivo.',
-    supported: webSpeechSupported,
-    configured: true,
-    available: webSpeechSupported,
-    reason: webSpeechSupported
-      ? 'Disponible: tu navegador ofrece síntesis de voz nativa.'
-      : 'No disponible: este navegador no implementa la Web Speech API.',
-  };
-
-  let neuralReason: string;
-  if (!neuralBrowserSupported) {
-    neuralReason =
-      'No compatible: tu navegador no soporta WebAssembly, Cache Storage, TextDecoder o reproducción WAV (HTMLAudioElement), requeridos para Piper local. Probá con un navegador moderno (Chrome, Edge, Safari o Firefox actualizados).';
-  } else if (hasVerifiedNeuralVoiceInSession()) {
-    neuralReason =
-      'Verificada en esta sesión: la síntesis produjo audio real con el modelo es_AR-daniela-high.';
-  } else {
-    neuralReason = `Configurada pero aún no verificada en este dispositivo (descarga de aprox. ${ES_AR_VOICE_APPROX_SIZE_MB} MB, sólo al presionar "Preparar voz argentina" en el paso de reproducción; queda en caché local luego).`;
-  }
-
-  const neuralStatus: VoiceEngineStatus = {
-    id: 'neural-piper-es-ar',
-    name: 'Voz argentina neuronal (Piper/ONNX, es_AR-daniela-high)',
-    description:
-      'Voz argentina real generada por un modelo neuronal ejecutado en el navegador (WebAssembly/ONNX Runtime Web), con carga diferida y caché. No es una grabación pregrabada ni una voz es-MX/es-ES presentada como argentina.',
-    supported: neuralBrowserSupported,
-    configured: true,
-    available: neuralBrowserSupported && hasVerifiedNeuralVoiceInSession(),
-    reason: neuralReason,
-  };
-
-  const neutralVerified = hasVerifiedNeuralVoiceInSession('es-neutro');
-  const neutralStatus: VoiceEngineStatus = {
-    id: 'neural-piper-es-neutral',
-    name: 'Voz neuronal latinoamericana (Piper, es_MX-ald-medium)',
-    description:
-      'Modelo de español de México para la opción neutra, preparado en el dispositivo. No depende de las voces instaladas ni envía el guion al servicio argentino.',
-    supported: neuralBrowserSupported,
-    configured: true,
-    available: neuralBrowserSupported && neutralVerified,
-    reason: !neuralBrowserSupported
-      ? 'Este navegador no permite preparar esta voz en el dispositivo.'
-      : neutralVerified
-        ? 'Verificada en esta sesión: la síntesis produjo audio real con es_MX-ald-medium.'
-        : `Configurada, aún no verificada: descarga inicial aproximada de ${NEUTRAL_VOICE_APPROX_SIZE_MB} MB sólo al preparar el audio.`,
-  };
-
-  let remoteReason: string;
-  if (!remotePlaybackSupported) {
-    remoteReason =
-      'No compatible: este navegador no puede reproducir WAV con HTMLAudioElement.';
-  } else if (!remoteConfigured) {
-    remoteReason =
-      'Sin endpoint: definí VITE_ARGENTINE_TTS_ENDPOINT para habilitar la ruta remota opt-in. No se hace ninguna petición automática.';
-  } else {
-    remoteReason =
-      'Endpoint configurado; requiere consentimiento y síntesis. No se verifica disponibilidad con requests automáticos.';
-  }
-
-  const remoteStatus: VoiceEngineStatus = {
-    id: 'remote-wav-es-ar',
-    name: 'Voz argentina remota (WAV vía endpoint propio)',
-    description:
-      'Opt-in: un servidor propio sintetiza el texto del guion y devuelve audio/wav. Sólo se activa tras consentimiento explícito; no envía diario, perfil ni fuentes.',
-    supported: remotePlaybackSupported,
-    configured: remoteConfigured,
-    // Nunca "disponible" sólo por tener endpoint: eso implicaría una
-    // verificación que no ocurrió (no hay HEAD/ping automático).
-    available: false,
-    reason: remoteReason,
-  };
-
-  return [webSpeechStatus, neuralStatus, neutralStatus, remoteStatus];
 }
 
 export { loadPiperPhonemizeFactory };

@@ -4,7 +4,6 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { FeedbackStep } from '../components/FeedbackStep';
 import type { SessionApi } from '../hooks/useSession';
 import { createInitialSession } from '../lib/session';
-import { resetVisitorPingForTests } from '../lib/visitorPing';
 import { productFunnel } from '../lib/productFunnel';
 import { clearGuestProgress, saveGuestProgress } from '../lib/guestProgressStorage';
 import { clearSoftAccountNudge } from '../lib/softAccountNudgeStorage';
@@ -43,7 +42,6 @@ describe('FeedbackStep repeat choice', () => {
   afterEach(() => {
     productFunnel.setConsent(false);
     vi.unstubAllEnvs();
-    resetVisitorPingForTests();
     clearGuestProgress();
     clearSoftAccountNudge();
     localStorage.clear();

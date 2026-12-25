@@ -21,7 +21,7 @@ import { PlaybackLoader } from './components/PlaybackLoader';
 
 function App() {
   const sessionApi = useSession();
-  const { step } = sessionApi.session;
+  const { step, quickStart } = sessionApi.session;
   useDocumentTitle(step);
   useBackNavigation(step, sessionApi.setStep, {
     hasConsent: sessionApi.session.consent.sessionProcessing,
@@ -57,7 +57,8 @@ function App() {
             <p className="brand-subtitle">Meditación a Medida</p>
           </div>
         </div>
-        <StepProgress step={step} />
+        {/* En un toque no hubo pasos: «paso 7 de 8» confundiría. */}
+        {!quickStart && <StepProgress step={step} />}
       </header>
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />

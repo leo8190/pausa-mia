@@ -86,6 +86,11 @@ export interface SessionState {
    * (el clic ya es gesto de usuario). No aplica al flujo largo vía revisión.
    */
   autoStartPlayback: boolean;
+  /**
+   * Pausa empezada en un toque desde la portada. El botón explica qué se pide y a
+   * quién; no lleva texto personal, así que no hace falta otro permiso para la voz.
+   */
+  quickStart: boolean;
   useAiEngine: boolean;
   aiAvailable: boolean;
   safetyTriggered: boolean;
@@ -184,9 +189,4 @@ export const VOICE_LABELS: Record<VoiceVariant, string> = {
   leonardo: 'Voz de Leonardo',
   'es-AR': 'Español argentino',
   'es-neutro': 'Español neutro',
-};
-
-export const ENGINE_LABELS: Record<ScriptEngineType, string> = {
-  local: 'Motor local por reglas',
-  ai: 'Motor IA (servidor local)',
 };

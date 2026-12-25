@@ -1,40 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
-import { Suspense } from 'react';
-import {
-  LazyPlaybackStep,
-  loadPlaybackStep,
-  prefetchPlaybackStep,
-} from '../lib/playbackChunk';
+import { loadPlaybackStep, prefetchPlaybackStep } from '../lib/playbackChunk';
 import App from '../App';
 import { clearGuestProgress } from '../lib/guestProgressStorage';
-import type { SessionApi } from '../hooks/useSession';
-import type { SessionState } from '../types';
-
-function playbackSessionApi(): SessionApi {
-  const session = {
-    step: 'playback',
-    script: {
-      title: 'Pausa breve',
-      intentionLabel: 'Calmar el ritmo',
-      targetDuration: 1,
-      estimatedMinutes: 1,
-      segments: [{ text: 'Hola', pauseAfterMs: 0 }],
-      fullText: 'Hola',
-      usedDetails: [],
-      engine: 'local',
-    },
-    checkIn: { voiceVariant: 'es-neutro' },
-    autoStartPlayback: false,
-  } as unknown as SessionState;
-
-  return {
-    session,
-    clearAutoStartPlayback: vi.fn(),
-    setStep: vi.fn(),
-    deleteSession: vi.fn(),
-  } as unknown as SessionApi;
-}
 
 describe('playbackChunk', () => {
   afterEach(() => {
@@ -50,21 +18,6 @@ describe('playbackChunk', () => {
 
   it('prefetchPlaybackStep no lanza', () => {
     expect(() => prefetchPlaybackStep()).not.toThrow();
-  });
-
-  it('LazyPlaybackStep monta el reproductor tras el fallback de Suspense', async () => {
-    render(
-      <Suspense fallback={<p>Preparando el reproductor…</p>}>
-        <LazyPlaybackStep sessionApi={playbackSessionApi()} />
-      </Suspense>,
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('heading', { level: 2, name: /^reproducción$/i }),
-      ).toBeInTheDocument();
-    });
-    expect(screen.queryByText(/^preparando el reproductor…$/i)).not.toBeInTheDocument();
   });
 });
 
@@ -94,7 +47,7 @@ describe('App con PlaybackStep diferido', () => {
       expect(globalThis.fetch).toHaveBeenCalled();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /empezar gratis/i }));
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: /permito usar mis respuestas de esta sesión únicamente/i,

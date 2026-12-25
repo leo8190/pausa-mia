@@ -15,8 +15,17 @@ function renderSafety() {
 
 it('muestra la línea de ayuda como enlace telefónico tocable', () => {
   renderSafety();
-  const phone = screen.getByRole('link', { name: ARGENTINA_CRISIS_LINE });
+  const phone = screen.getByRole('link', {
+    name: `Llamar al ${ARGENTINA_CRISIS_LINE}`,
+  });
   expect(phone).toHaveAttribute('href', 'tel:08009990091');
+});
+
+it('pone la llamada antes que el resto de los consejos', () => {
+  renderSafety();
+  const phone = screen.getByRole('link', { name: /^llamar al/i });
+  const list = screen.getByRole('list');
+  expect(phone.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 it('avisa que la fuente oficial se abre en otra pestaña', () => {

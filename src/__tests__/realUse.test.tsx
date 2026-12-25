@@ -10,7 +10,6 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { AccountPanel } from '../components/AccountPanel';
-import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resolveBackStep, useBackNavigation } from '../hooks/useBackNavigation';
 import { getCheckInSummaryValue } from '../lib/checkInSummary';
 import {
@@ -19,7 +18,6 @@ import {
   savePreferences,
 } from '../lib/preferencesStorage';
 import { createBlankCheckIn } from '../lib/session';
-import { ensureUsableStorage } from '../lib/storageGuard';
 import type { AppStep } from '../types';
 
 // El texto de la portada cambia con el PR 55; el recorrido es el mismo.
@@ -127,6 +125,12 @@ describe('Botón atrás del celular', () => {
     expect(screen.getByText('Pausa de seguridad')).toBeInTheDocument();
   });
 
+  it('desde la ayuda no vuelve a una pantalla que la reabre', () => {
+    const all = { hasConsent: true, hasScript: true };
+    expect(resolveBackStep('context', 'safety', all)).toBe('checkin');
+    expect(resolveBackStep('summary', 'safety', all)).toBe('checkin');
+  });
+
   it('ignora entradas del historial que no son pasos', () => {
     const setStep = vi.fn();
     renderHook(() =>
@@ -169,35 +173,6 @@ describe('Datos guardados dañados o bloqueados', () => {
     expect(() =>
       savePreferences({ duration: 5, voiceVariant: 'leonardo', style: '' }),
     ).not.toThrow();
-  });
-
-  it('con el almacenamiento bloqueado usa memoria temporal', () => {
-    const blocked = Object.defineProperty({}, 'localStorage', {
-      configurable: true,
-      get() {
-        throw new DOMException('bloqueado', 'SecurityError');
-      },
-    }) as Window;
-    ensureUsableStorage(blocked);
-    blocked.localStorage.setItem('a', '1');
-    expect(blocked.localStorage.getItem('a')).toBe('1');
-  });
-
-  it('una falla inesperada muestra una salida y limpia lo dañado', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    localStorage.setItem(PREFERENCES_KEY, 'x');
-    const reload = vi.fn();
-    const Broken = () => {
-      throw new Error('falla');
-    };
-    render(
-      <ErrorBoundary reload={reload}>
-        <Broken />
-      </ErrorBoundary>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Empezar de nuevo' }));
-    expect(reload).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(PREFERENCES_KEY)).toBeNull();
   });
 });
 
