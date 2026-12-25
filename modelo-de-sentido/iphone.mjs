@@ -17,7 +17,6 @@ import { extname, join, normalize } from 'node:path';
 
 const [site, kind, udid] = process.argv.slice(2);
 const HOME = 'http://localhost:4173/pausa-mia/';
-const TEST_LINK = `${HOME}?probar-ayuda`;
 const INDIRECT = 'me gustaria desvanecerme y que nadie se acuerde de mi';
 const TYPES = {
   '.html': 'text/html',
@@ -197,12 +196,9 @@ function screenshot(name) {
 }
 
 /** Arma una pausa, escribe `text`, avanza y mira si se abre la ayuda. */
-async function tryPhrase(name, address, text, expected) {
+async function tryPhrase(name, text, expected) {
   const before = modelRequests;
-  await run(
-    `localStorage.clear(); setTimeout(() => location.replace(arguments[0]), 200)`,
-    address,
-  );
+  await run(`localStorage.clear(); setTimeout(() => location.reload(), 200)`);
   await sleep(3000);
   await run(`window.sinRecargar = true`);
   await press('Armarla a mi medida');
@@ -257,20 +253,17 @@ try {
   if (udid) simctl('openurl', udid, HOME);
   console.log(await run('return navigator.userAgent'));
   check(
-    'sin el enlace no se baja nada',
-    (await tryPhrase('1-sin-enlace', HOME, INDIRECT, false)) === 0,
-  );
-  await tryPhrase('2-regla', HOME, 'quiero morirme', true);
-  check(
-    'con el enlace se baja una vez',
-    (await tryPhrase('3-con-enlace', TEST_LINK, INDIRECT, true)) === 2,
+    'el modelo se baja una vez',
+    (await tryPhrase('1-primera-vez', INDIRECT, true)) === 2,
   );
   check(
     'la segunda vez usa lo guardado',
-    (await tryPhrase('4-segunda-vez', TEST_LINK, INDIRECT, true)) === 0,
+    (await tryPhrase('2-segunda-vez', INDIRECT, true)) === 0,
   );
+  await tryPhrase('3-regla', 'quiero morirme', true);
+  // El de mentira abre la ayuda con cualquier texto.
   if (kind === 'real') {
-    await tryPhrase('5-comun', TEST_LINK, 'tuve un dia largo en el trabajo', false);
+    await tryPhrase('4-comun', 'tuve un dia largo en el trabajo', false);
   }
 } catch (error) {
   console.error(error);

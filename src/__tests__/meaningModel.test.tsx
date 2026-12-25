@@ -250,19 +250,6 @@ describe('en la app', () => {
     expect(FakeWorker.requests[0].onlySaved).toBe(true);
   });
 
-  it.each([
-    ['/', 0],
-    ['/?probar-ayuda', 1],
-  ])('en la etapa de prueba, «%s» abre %i worker', async (address, workers) => {
-    vi.stubEnv('VITE_MEANING_MODEL_ONLY_TESTS', 'true');
-    window.history.replaceState(null, '', address);
-    vi.resetModules();
-    client = await import('../lib/meaningClient');
-    window.history.replaceState(null, '', '/');
-    await client.findDangerByMeaning([PHRASE]);
-    expect(FakeWorker.all).toHaveLength(workers);
-  });
-
   it('reintenta solo cada minuto, hasta tres veces', async () => {
     vi.useFakeTimers();
     FakeWorker.down = true;

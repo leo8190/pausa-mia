@@ -2,8 +2,7 @@
 
 Segundo detector, sumado a `safetyDetector.ts`. Reconoce frases que no nombran el peligro («no
 pertenezco a este mundo»). Sólo corre si se configura
-`VITE_MEANING_MODEL_URL`; en la web publicada, además, sólo con `?probar-ayuda` en la
-dirección, hasta probarlo en teléfonos reales.
+`VITE_MEANING_MODEL_URL`; la web publicada lo configura al compilar.
 
 - **Privacidad:** corre en el dispositivo con ONNX Runtime Web. El texto nunca sale.
 - **Nunca reemplaza:** si no está, no baja o falla, queda el detector de siempre.
@@ -12,19 +11,27 @@ dirección, hasta probarlo en teléfonos reales.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
   segundos la primera vez; con el motor compartiendo la conexión, a los 32. La memoria subió de 147 a 341 MB y volvió
-  a 145 al cerrarse el worker. Sin probar en teléfonos reales.
+  a 145 al cerrarse el worker. En Safari de un iPhone simulado, con el sitio en la misma
+  máquina, abrió a los 6 segundos la primera vez y a los 3 la segunda, y la página llegó a
+  561 MB (595 en una Mac más lenta). Sin probar en teléfonos físicos: el simulador no tiene su
+  límite de memoria.
 - **Si falla:** reintenta una vez por minuto, hasta tres. Sólo usa archivos con la huella esperada.
   Necesita `DecompressionStream` (Safari 16.4 o más nuevo); si falta, no corre.
 - **Antes de prender la IA:** hoy espera hasta 4 segundos la respuesta del modelo; si no llega o el
   modelo falló, lo escrito sale igual, revisado sólo por el detector de siempre. Hay que decidirlo.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
+## Probar en iPhone
+
+`.github/workflows/iphone.yml` corre en cada PR que toca el modelo: usa la web en Safari de un
+iPhone simulado (`iphone.mjs`). Si la versión con los archivos no existe, `doble.py` arma un
+modelo de mentira con la misma forma y peso.
+
 ## Archivos
 
 La web los toma de la versión `modelo-de-sentido-v3` del repositorio, comprueba las huellas y los
 publica en `/modelo`, en el mismo sitio. Con «ahorro de datos» no se bajan, pero si ya
 estaban guardados se usan. Con 1 GB de memoria o menos no corre (Safari no informa la memoria).
-Para prenderlo para todos: quitar `VITE_MEANING_MODEL_ONLY_TESTS` y publicar la política nueva.
 Para apagarlo, quitar `VITE_MEANING_MODEL_URL` de la publicación. La base es `multilingual-e5-base`
 (licencia MIT): la versión tiene que incluir ese aviso.
 

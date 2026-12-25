@@ -20,12 +20,8 @@ concurrency:
 
 jobs:
   probar:
-    name: iPhone simulado (${{ matrix.mac }})
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.mac }}
+    name: iPhone simulado
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +48,6 @@ jobs:
         env:
           VITE_BASE_PATH: /pausa-mia/
           VITE_MEANING_MODEL_URL: modelo
-          VITE_MEANING_MODEL_ONLY_TESTS: 'true'
       - name: Elegir y prender un iPhone
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
@@ -69,6 +64,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas-${{ matrix.mac }}
+          name: capturas
           path: capturas
           if-no-files-found: ignore

@@ -38,18 +38,8 @@ function hasLittleMemory(): boolean {
   return deviceMemory !== undefined && deviceMemory <= 1;
 }
 
-/** Mientras se prueba en teléfonos reales, sólo corre con `?probar-ayuda` en la dirección. */
-const isAllowedHere =
-  import.meta.env.VITE_MEANING_MODEL_ONLY_TESTS !== 'true' ||
-  new URLSearchParams(window.location.search).has('probar-ayuda');
-
 export function isMeaningModelEnabled(): boolean {
-  return (
-    isAllowedHere &&
-    modelUrl() !== '' &&
-    typeof Worker !== 'undefined' &&
-    !hasLittleMemory()
-  );
+  return modelUrl() !== '' && typeof Worker !== 'undefined' && !hasLittleMemory();
 }
 
 function close(): void {

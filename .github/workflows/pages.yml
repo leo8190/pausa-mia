@@ -72,8 +72,6 @@ jobs:
           VITE_PRODUCT_FUNNEL_TIMING_ENABLED: 'true'
           # Modelo que corre en el dispositivo y se suma al detector de crisis.
           VITE_MEANING_MODEL_URL: modelo
-          # Sólo corre con ?probar-ayuda en la dirección. Quitar esta línea lo prende para todos.
-          VITE_MEANING_MODEL_ONLY_TESTS: 'true'
           # Contador anónimo de totales (sin cookies ni identificadores). No es secreto.
           VITE_ANON_COUNTER_URL: https://abacus.jasoncameron.dev
           VITE_ANON_COUNTER_NAMESPACE: pausa-mia-app

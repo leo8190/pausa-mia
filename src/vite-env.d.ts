@@ -30,8 +30,6 @@ interface ImportMetaEnv {
    * (ver `docs/MODELO_DE_SENTIDO.md`). Vacío por defecto: apagado.
    */
   readonly VITE_MEANING_MODEL_URL?: string;
-  /** Con 'true', el modelo sólo corre con `?probar-ayuda` en la dirección. */
-  readonly VITE_MEANING_MODEL_ONLY_TESTS?: string;
 }
 
 interface ImportMeta {
