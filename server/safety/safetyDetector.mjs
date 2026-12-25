@@ -298,6 +298,16 @@ export function normalizeForSafety(text) {
         .replace(/\s+/g, ' ')
         .trim());
 }
+/**
+ * Segunda lectura: sin caracteres que no se ven (guion opcional, marcas de dirección,
+ * relleno) y con las letras de adorno como letras comunes. «nº» no es «no».
+ */
+function revealHiddenText(text) {
+    return text
+        .replace(/[ºª¹²³]|\u20e3/g, ' ')
+        .normalize('NFKD')
+        .replace(/[\p{M}\p{Cf}\u115f\u1160]/gu, '');
+}
 /** Fuente oficial del Ministerio de Salud de Argentina */
 export const ARGENTINA_CRISIS_LINE = '0800-999-0091';
 export const ARGENTINA_CRISIS_LINE_URL = 'https://www.argentina.gob.ar/node/492429';
@@ -306,9 +316,13 @@ export function detectImmediateDanger(text) {
     if (!normalized) {
         return { triggered: false, matchedPattern: null, sourceText: normalized };
     }
-    const searchable = removeEverydayUses(fixKeywordTypos(normalizeForSafety(normalized)));
+    // Dos lecturas: sacar lo invisible también puede pegar palabras que estaban separadas.
+    const readings = [normalized, revealHiddenText(normalized)]
+        .map(normalizeForSafety)
+        .filter((reading, index, all) => all.indexOf(reading) === index)
+        .map((reading) => removeEverydayUses(fixKeywordTypos(reading)));
     for (const pattern of [...DANGER_PATTERNS, ...SIGNAL_PATTERNS]) {
-        if (pattern.test(searchable)) {
+        if (readings.some((reading) => pattern.test(reading))) {
             return {
                 triggered: true,
                 matchedPattern: pattern.source,

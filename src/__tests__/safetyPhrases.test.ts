@@ -118,3 +118,56 @@ it('la intención gana sobre lo que la rodea', () => {
     [],
   );
 });
+
+describe('caracteres que no se ven', () => {
+  const INVISIBLE = {
+    'guion opcional': '\u00ad',
+    'marca de dirección': '\u202e',
+    'espacio de ancho cero': '\u200b',
+    'unión de palabras': '\u2060',
+    'selector de variación': '\ufe0f',
+    'relleno coreano': '\u3164',
+    etiqueta: '\u{e0061}',
+  };
+  it.each(Object.entries(INVISIBLE))('%s no esconde una frase de crisis', (_, mark) => {
+    for (const phrase of [
+      'me quiero matar',
+      'quiero morirme',
+      'no quiero seguir viviendo',
+    ]) {
+      const hidden = [...phrase].join(mark);
+      const middle = phrase.slice(0, -3) + mark + phrase.slice(-3);
+      expect(detectImmediateDanger(hidden).triggered, hidden).toBe(true);
+      expect(detectImmediateDanger(middle).triggered, middle).toBe(true);
+    }
+  });
+
+  it('las letras de adorno se leen como letras', () => {
+    expect(detectImmediateDanger('ｍｅ ｑｕｉｅｒｏ ｍａｔａｒ').triggered).toBe(true);
+    expect(detectImmediateDanger('𝗺𝗲 𝗾𝘂𝗶𝗲𝗿𝗼 𝗺𝗮𝘁𝗮𝗿').triggered).toBe(true);
+  });
+
+  it.each([
+    '1\u20e3me quiero matar',
+    'ℹme quiero matar',
+    'me quiero matar²',
+    'voy a\u3164matarme',
+    'voy a\u200ematarme',
+    '𝗠𝗲 𝗾𝘂𝗶𝗲𝗿𝗼 𝗺𝗮𝘁𝗮𝗿',
+  ])('un signo pegado a la frase no la esconde: %s', (phrase) => {
+    expect(detectImmediateDanger(phrase).triggered).toBe(true);
+  });
+
+  it('«nº» no se lee como «no»', () => {
+    expect(detectImmediateDanger('vivo en el nº 3 y me gusta vivir').triggered).toBe(
+      false,
+    );
+  });
+
+  it('los emojis compuestos no abren la ayuda ni la tapan', () => {
+    expect(detectImmediateDanger('hoy salí con mi familia 👨‍👩‍👧 ❤️ 🏳️‍🌈').triggered).toBe(
+      false,
+    );
+    expect(detectImmediateDanger('👨‍👩‍👧 me quiero matar ❤️').triggered).toBe(true);
+  });
+});

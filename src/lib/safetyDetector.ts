@@ -333,6 +333,17 @@ export function normalizeForSafety(text: string): string {
   );
 }
 
+/**
+ * Segunda lectura: sin caracteres que no se ven (guion opcional, marcas de dirección,
+ * relleno) y con las letras de adorno como letras comunes. «nº» no es «no».
+ */
+function revealHiddenText(text: string): string {
+  return text
+    .replace(/[ºª¹²³]|\u20e3/g, ' ')
+    .normalize('NFKD')
+    .replace(/[\p{M}\p{Cf}\u115f\u1160]/gu, '');
+}
+
 export interface SafetyResult {
   triggered: boolean;
   matchedPattern: string | null;
@@ -349,12 +360,14 @@ export function detectImmediateDanger(text: string): SafetyResult {
     return { triggered: false, matchedPattern: null, sourceText: normalized };
   }
 
-  const searchable = removeEverydayUses(
-    fixKeywordTypos(normalizeForSafety(normalized)),
-  );
+  // Dos lecturas: sacar lo invisible también puede pegar palabras que estaban separadas.
+  const readings = [normalized, revealHiddenText(normalized)]
+    .map(normalizeForSafety)
+    .filter((reading, index, all) => all.indexOf(reading) === index)
+    .map((reading) => removeEverydayUses(fixKeywordTypos(reading)));
 
   for (const pattern of [...DANGER_PATTERNS, ...SIGNAL_PATTERNS]) {
-    if (pattern.test(searchable)) {
+    if (readings.some((reading) => pattern.test(reading))) {
       return {
         triggered: true,
         matchedPattern: pattern.source,
