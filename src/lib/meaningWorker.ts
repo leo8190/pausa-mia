@@ -23,6 +23,8 @@ export interface MeaningResponse {
   /** Primer texto que suena a crisis, `null` si no hay. */
   found?: string | null;
   failed?: boolean;
+  /** Por qué falló, sin nada de lo escrito. */
+  reason?: string;
   /** El navegador no pudo guardar el modelo: cerrar el worker obligaría a bajarlo otra vez. */
   unsaved?: boolean;
 }
@@ -92,7 +94,12 @@ async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScor
   ]);
   // Con ahorro de datos, el motor se pide sólo si el modelo está guardado.
   if (onlySaved) await files;
-  const [ort, [model, vocabulary]] = await Promise.all([loadOnnxRuntime(), files]);
+  const engine = loadOnnxRuntime();
+  // Si el motor falla, primero se termina de guardar el modelo: así no se baja otra vez.
+  await Promise.allSettled([engine, files]);
+  const [ort, [model, vocabulary]] = await Promise.all([engine, files]);
+  // Los 30 segundos de la voz no le alcanzan a un teléfono lento.
+  if (ort.env?.wasm) ort.env.wasm.initTimeout = 120_000;
   const session = await ort.InferenceSession.create(model, {
     executionProviders: ['wasm'],
   });
@@ -116,8 +123,8 @@ self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
         break;
       }
     }
-  } catch {
-    response = { id: data.id, failed: true };
+  } catch (error) {
+    response = { id: data.id, failed: true, reason: String(error) };
   }
   self.postMessage({ ...response, unsaved });
 };

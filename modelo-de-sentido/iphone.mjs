@@ -30,7 +30,13 @@ const TYPES = {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Corre dentro de la página: pide una acción, la hace y devuelve el resultado. */
-const HELPER = `<script>(async () => {
+const HELPER = `<script>
+const warn = console.warn;
+console.warn = (...parts) => {
+  warn(...parts);
+  fetch('/aviso', { method: 'POST', body: parts.join(' ') });
+};
+(async () => {
   for (;;) {
     try {
       const { id, script, args } = await (await fetch('/accion')).json();
@@ -40,6 +46,9 @@ const HELPER = `<script>(async () => {
     } catch { await new Promise((resolve) => setTimeout(resolve, 300)); }
   }
 })()</script>`;
+
+const started = Date.now();
+const clock = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
 
 let modelRequests = 0;
 let nextId = 0;
@@ -65,6 +74,13 @@ const server = createServer(async (request, response) => {
     deliver();
     return;
   }
+  if (path === '/aviso') {
+    let body = '';
+    for await (const part of request) body += part;
+    console.log(`  aviso ${clock()}: ${body}`);
+    response.end();
+    return;
+  }
   if (path === '/resultado') {
     let body = '';
     for await (const part of request) body += part;
@@ -74,7 +90,10 @@ const server = createServer(async (request, response) => {
     return;
   }
   const file = join(site, path.endsWith('/') ? `${path}index.html` : path);
-  if (path.includes('/modelo/')) modelRequests += 1;
+  if (path.includes('/modelo/')) {
+    modelRequests += 1;
+    console.log(`  pedido ${clock()}: ${path}`);
+  }
   if (!existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();
     return;
@@ -179,8 +198,8 @@ async function tryPhrase(name, address, text, expected) {
   const start = Date.now();
   let peak = 0;
   let open = false;
-  // Lo que no tiene que abrirse se espera 30 segundos; lo que sí, hasta 90.
-  while (!open && Date.now() - start < (expected ? 90_000 : 30_000)) {
+  // Lo que no tiene que abrirse se espera 30 segundos; lo que sí, hasta 150.
+  while (!open && Date.now() - start < (expected ? 150_000 : 30_000)) {
     open = await helpIsOpen();
     peak = Math.max(peak, memory());
     await sleep(500);

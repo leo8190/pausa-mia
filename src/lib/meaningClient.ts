@@ -72,6 +72,7 @@ function open(): Worker {
   });
   created.onmessage = ({ data }: MessageEvent<MeaningResponse>) => {
     if (data.failed) {
+      console.warn('No se pudo usar el modelo de la ayuda:', data.reason);
       fail();
       return;
     }

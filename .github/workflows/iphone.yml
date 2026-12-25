@@ -55,7 +55,7 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcrun simctl list devices available | grep "$UDID"
           xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID"
+          xcrun simctl bootstatus "$UDID" > /dev/null
           echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Probar en Safari
         run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$KIND" "$UDID"
