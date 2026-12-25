@@ -17,7 +17,9 @@ export const ADD_TO_HOME_HINT =
   'En el menú del navegador podés "Agregar a inicio" o "Instalar".';
 
 export function isRunningAsInstalledPwa(
-  win: Window = typeof window !== 'undefined' ? window : (undefined as unknown as Window),
+  win: Window = typeof window !== 'undefined'
+    ? window
+    : (undefined as unknown as Window),
 ): boolean {
   if (!win) return false;
   try {

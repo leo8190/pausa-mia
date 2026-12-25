@@ -13,9 +13,9 @@ export function WhoMakesThis() {
         Quién hace esto
       </h3>
       <p className="who-makes-this-mission">
-        Pausa Mía es un proyecto indie en beta: meditación guiada en español, en
-        tu navegador. No somos una corporación ni un servicio de terapia — solo
-        un espacio local para hacer una pausa a tu medida.
+        Pausa Mía es un proyecto indie en beta: meditación guiada en español, en tu
+        navegador. No somos una corporación ni un servicio de terapia — solo un espacio
+        local para hacer una pausa a tu medida.
       </p>
       <p className="who-makes-this-contact">
         <a

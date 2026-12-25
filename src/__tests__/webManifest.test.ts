@@ -105,7 +105,7 @@ describe('PWA install shell (manifest, no service worker)', () => {
     expect(html).toMatch(/name="apple-mobile-web-app-status-bar-style"/);
     expect(html).toMatch(/rel="manifest"[^>]*href="\/manifest\.webmanifest"/);
     expect(html).toMatch(/rel="icon"[^>]*href="\/icon\.svg"/);
-    expect(html).toMatch(/rel="apple-touch-icon"[^>]*href="\/icon\.svg"/);
+    expect(html).toMatch(/rel="apple-touch-icon"[^>]*href="\/icono-180\.png"/);
   });
 
   it('does not introduce a service worker that could cache diario, perfil, guion or audio', () => {
@@ -122,7 +122,7 @@ describe('PWA install shell (manifest, no service worker)', () => {
 
 describe('SEO social metadata and skip-to-content a11y', () => {
   const SITE_URL = 'https://leo8190.github.io/pausa-mia/';
-  const IMAGE_URL = 'https://leo8190.github.io/pausa-mia/icon.svg';
+  const IMAGE_URL = 'https://leo8190.github.io/pausa-mia/compartir.png';
   const EXPECTED_TITLE = 'Pausa Mía · Meditación a Medida';
   const EXPECTED_DESC_SNIPPET = 'meditación guiada en español';
 
@@ -142,7 +142,7 @@ describe('SEO social metadata and skip-to-content a11y', () => {
     expect(html).toContain(`property="og:image"`);
     expect(html).toContain(IMAGE_URL);
 
-    expect(html).toContain('name="twitter:card" content="summary"');
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
     expect(html).toContain(`name="twitter:title" content="${EXPECTED_TITLE}"`);
     expect(html).toContain('name="twitter:description"');
     expect(html).toContain('name="twitter:image"');
