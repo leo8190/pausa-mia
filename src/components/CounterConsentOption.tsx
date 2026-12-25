@@ -33,8 +33,8 @@ export function CounterConsentOption({
         <span id={`${id}-hint`} className="field-hint">
           Nos ayuda a saber cuánta gente usa Pausa Mía. Sumamos 1 a un total en un
           servicio externo (Abacus) cuando empezás, creás, escuchás o terminás una
-          meditación, y cuando volvés otro día de la misma semana. Anotamos el tipo de
-          enlace por el que llegaste.
+          meditación, y como mucho una vez cada 7 días si volvés a escuchar otro día,
+          dentro de los 7 siguientes. Anotamos el tipo de enlace por el que llegaste.
           {includeCurrent && ' Incluye la pausa que acabás de hacer.'} No enviamos tus
           respuestas, guion ni audio. Ese servicio recibe datos técnicos de conexión,
           como la IP. Podés desmarcarlo cuando quieras.

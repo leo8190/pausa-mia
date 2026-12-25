@@ -68,6 +68,9 @@ function persistGuestProgressFromSession(
   });
 }
 
+/** Pantallas donde la persona escribe o revisa respuestas propias. */
+const PERSONAL_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
+
 export function useSession() {
   const [session, setSession] = useState(createInitialSession);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -99,10 +102,17 @@ export function useSession() {
   }, []);
 
   const setStep = useCallback(
-    (step: AppStep) => {
+    (requested: AppStep) => {
       cancelGeneration();
-      if (step === 'checkin') productFunnel.record('questionnaire_started');
+      if (requested === 'checkin' && !sessionRef.current.quickStart) {
+        productFunnel.record('questionnaire_started');
+      }
       setSession((prev) => {
+        // Una pausa de un toque no pidió permiso para usar respuestas: antes de ofrecer
+        // un lugar donde escribirlas, se pasa por «Tu privacidad».
+        const needsConsent =
+          PERSONAL_STEPS.has(requested) && !prev.consent.sessionProcessing;
+        const step = needsConsent ? 'consent' : requested;
         // Al avanzar, la ayuda aparece enseguida: no espera a que se pida el guion.
         const safety = STEPS_AFTER_WRITING.has(step)
           ? scanSessionForDanger(prev)
@@ -114,7 +124,7 @@ export function useSession() {
               safetyText: safety.sourceText,
               step: 'safety',
             }
-          : { ...prev, step };
+          : { ...prev, step, quickStart: prev.quickStart && step === 'playback' };
         sessionRef.current = next;
         persistGuestProgressFromSession(next);
         return next;
@@ -261,6 +271,7 @@ export function useSession() {
             script: result.script,
             scriptFallbackUsed: result.fallbackUsed ?? false,
             safetyTriggered: false,
+            quickStart: false,
             step: afterGenerate,
           };
           sessionRef.current = next;
@@ -312,7 +323,9 @@ export function useSession() {
       cancelGeneration();
       const observe = productFunnel.capture();
       const prev = sessionRef.current;
-      if (!prev.consent.sessionProcessing) return false;
+      // El toque de la portada autoriza sólo esa pausa, sin respuestas personales.
+      const sessionProcessing = quickStart || prev.consent.sessionProcessing;
+      if (!sessionProcessing) return false;
       if (!isCheckInComplete(prev.checkIn)) return false;
 
       const nextCheckIn = applyStartNowDefaults(prev.checkIn);
@@ -336,7 +349,7 @@ export function useSession() {
       const generationStarted = performance.now();
       try {
         const script = generateScript(nextCheckIn, prev.summaryExcluded, {
-          sessionProcessing: prev.consent.sessionProcessing,
+          sessionProcessing,
           contextSources: prev.contextSources,
           engine: 'local',
         });
@@ -390,9 +403,25 @@ export function useSession() {
   const startQuick = useCallback(
     (fields: CollectionCheckInFields) => {
       const prev = sessionRef.current;
+      // Lo escrito se revisa antes de descartarlo: borrarlo no borra el pedido de ayuda.
+      const safety = scanSessionForDanger(prev);
+      if (safety.triggered) {
+        cancelGeneration();
+        const safetySession: SessionState = {
+          ...prev,
+          safetyTriggered: true,
+          safetyText: safety.sourceText,
+          autoStartPlayback: false,
+          quickStart: false,
+          step: 'safety',
+        };
+        sessionRef.current = safetySession;
+        persistGuestProgressFromSession(safetySession);
+        setSession(safetySession);
+        return false;
+      }
       sessionRef.current = {
         ...prev,
-        consent: { ...prev.consent, sessionProcessing: true },
         checkIn: {
           ...createBlankCheckIn(),
           ...fields,
@@ -404,7 +433,7 @@ export function useSession() {
       setSession(sessionRef.current);
       return startNow(true);
     },
-    [startNow],
+    [startNow, cancelGeneration],
   );
 
   const clearAutoStartPlayback = useCallback(() => {

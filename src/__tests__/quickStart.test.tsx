@@ -85,6 +85,46 @@ describe('empezar en un toque', () => {
     expect(script!.fullText).not.toMatch(/Ana|algo muy mío/);
   });
 
+  it('si había un pedido de ayuda escrito, abre la ayuda en vez de descartarlo', () => {
+    const { result } = renderHook(() => useSession());
+    act(() => {
+      result.current.updateConsent({ sessionProcessing: true });
+      result.current.updateCheckIn({ recentSituation: 'quiero morirme' });
+    });
+    act(() => result.current.setStep('consent'));
+    act(() => result.current.setStep('welcome'));
+    act(() => void result.current.startQuick(collectionCheckInFields(FIRST)));
+    expect(result.current.session).toMatchObject({ step: 'safety', script: null });
+  });
+
+  it('no deja aceptado el uso de respuestas: editar pasa por «Tu privacidad»', () => {
+    const { result } = renderHook(() => useSession());
+    act(() => void result.current.startQuick(collectionCheckInFields(FIRST)));
+    expect(result.current.session.consent.sessionProcessing).toBe(false);
+    for (const step of ['checkin', 'context', 'summary'] as const) {
+      act(() => result.current.setStep(step));
+      expect(result.current.session.step).toBe('consent');
+    }
+  });
+
+  it('al personalizar una pausa de un toque vuelve a pedir permiso para la voz', async () => {
+    const { result } = renderHook(() => useSession());
+    act(() => void result.current.startQuick(collectionCheckInFields(FIRST)));
+    act(() => result.current.setStep('checkin'));
+    act(() => result.current.updateConsent({ sessionProcessing: true }));
+    act(() => result.current.setStep('checkin'));
+    act(() => result.current.updateCheckIn({ perceivedState: 'sensible' }));
+    act(() => result.current.setStep('summary'));
+    await act(async () => void result.current.tryGenerate());
+    expect(result.current.session.step).toBe('review');
+    act(() => result.current.setStep('playback'));
+    expect(result.current.session.quickStart).toBe(false);
+    render(<LeonardoPlayback sessionApi={result.current} />);
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Reproducir' })).toBeDisabled();
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
   it('empieza a sonar una sola vez, sin otra casilla', () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useSession());
