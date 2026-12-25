@@ -1,6 +1,7 @@
 import { getLeonardoTtsEndpoint } from './leonardoVoice';
 import type { CheckInData, ConsentState, SessionState, VoiceVariant } from '../types';
 import { createManualDiarySources } from './contextSources';
+import { giftFromSearch } from './giftPause';
 import { loadPreferences } from './preferencesStorage';
 import { loadGuestProgress, sanitizeGuestStep } from './guestProgressStorage';
 
@@ -118,7 +119,11 @@ export function createInitialSession(): SessionState {
     selectedPrice: null,
     wouldRepeat: null,
   };
-  return applyGuestProgress(base);
+  const session = applyGuestProgress(base);
+  // Quien abre un regalo tiene que verlo, no un formulario que dejó a medias.
+  return giftFromSearch(window.location.search)
+    ? { ...session, step: 'welcome', consent: base.consent }
+    : session;
 }
 
 export function isConsentValid(consent: ConsentState): boolean {

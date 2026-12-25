@@ -1879,3 +1879,28 @@ fieldset.field {
   align-items: center;
   min-height: var(--touch-target);
 }
+
+.gift-pause {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin: 0 0 24px;
+}
+
+.gift-pause h3,
+.gift-pause p {
+  margin: 0;
+}
+
+.gift-pause [role='status']:empty {
+  display: none;
+}
+
+.gift-pause-link {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 1rem;
+  width: 100%;
+}
