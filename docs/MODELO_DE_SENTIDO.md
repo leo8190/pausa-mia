@@ -15,6 +15,8 @@ pertenezco a este mundo»). Sólo corre si se configura
   máquina, abrió a los 6 segundos la primera vez y a los 3 la segunda, y la página llegó a
   561 MB (595 en una Mac más lenta). Sin probar en teléfonos físicos: el simulador no tiene su
   límite de memoria.
+- **Si el teléfono cierra la página:** mientras trabaja deja una marca en el dispositivo, sin nada
+  de lo escrito. Si al volver a abrir la app sigue ahí, no se usa por 7 días.
 - **Si falla:** reintenta una vez por minuto, hasta tres. Sólo usa archivos con la huella esperada.
   Necesita `DecompressionStream` (Safari 16.4 o más nuevo); si falta, no corre.
 - **Antes de prender la IA:** hoy espera hasta 4 segundos la respuesta del modelo; si no llega o el
@@ -30,7 +32,7 @@ modelo de mentira con la misma forma y peso.
 ## Archivos
 
 La web los toma de la versión `modelo-de-sentido-v3` del repositorio, comprueba las huellas y los
-publica en `/modelo`, en el mismo sitio. Con «ahorro de datos» no se bajan, pero si ya
+publica en `/modelo`, en el mismo sitio. Si eso falla, publica sin el modelo y deja un aviso. Con «ahorro de datos» no se bajan, pero si ya
 estaban guardados se usan. Con 1 GB de memoria o menos no corre (Safari no informa la memoria).
 Para apagarlo, quitar `VITE_MEANING_MODEL_URL` de la publicación. La base es `multilingual-e5-base`
 (licencia MIT): la versión tiene que incluir ese aviso.

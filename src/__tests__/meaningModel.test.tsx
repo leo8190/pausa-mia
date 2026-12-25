@@ -310,6 +310,51 @@ describe('en la app', () => {
     expect(result.current.session.step).toBe('safety');
   });
 
+  describe('si el teléfono cerró la página mientras el modelo trabajaba', () => {
+    async function reopenApp(crashedAgo: number) {
+      localStorage.setItem('mam-meaning-working', String(Date.now() - crashedAgo));
+      vi.resetModules();
+      client = await import('../lib/meaningClient');
+      ({ useSession } = await import('../hooks/useSession'));
+    }
+    const DAY = 24 * 60 * 60 * 1000;
+
+    it('no lo carga otra vez y la ayuda por reglas abre igual', async () => {
+      await reopenApp(DAY);
+      const result = write('quiero morirme');
+      act(() => result.current.setStep('summary'));
+      await tick();
+      expect(result.current.session.step).toBe('safety');
+      expect(FakeWorker.all).toHaveLength(0);
+    });
+
+    it('a los 7 días vuelve a probar', async () => {
+      await reopenApp(8 * DAY);
+      expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    });
+  });
+
+  it('deja la marca sólo mientras trabaja, y no si la persona se va', async () => {
+    const mark = () => localStorage.getItem('mam-meaning-working');
+    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    expect(mark()).toBeNull();
+    FakeWorker.autoReply = false;
+    void client.findDangerByMeaning([PHRASE]);
+    expect(mark()).toMatch(/^\d+$/);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(mark()).toBeNull();
+  });
+
+  it('al empezar la pausa devuelve la memoria, después de contestar', async () => {
+    FakeWorker.autoReply = false;
+    const answer = client.findDangerByMeaning([PHRASE]);
+    client.releaseMeaningModel();
+    expect(FakeWorker.all[0].terminate).not.toHaveBeenCalled();
+    await finishDownload();
+    expect(await answer).toBe(PHRASE);
+    expect(FakeWorker.all[0].terminate).toHaveBeenCalled();
+  });
+
   it('sin uso cierra el worker y libera la memoria', async () => {
     vi.useFakeTimers();
     expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);

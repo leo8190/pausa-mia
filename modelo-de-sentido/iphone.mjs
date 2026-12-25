@@ -49,6 +49,7 @@ console.warn = (...parts) => {
 
 /** Se agrega al worker para saber cuánto tarda cada paso. */
 const TIMER = `{
+  fetch('/aviso', { method: 'POST', body: 'el modelo empieza' });
   const realFetch = self.fetch.bind(self);
   const tell = (text) => void realFetch('/aviso', { method: 'POST', body: text });
   const time = (owner, name) => {
@@ -71,6 +72,7 @@ const started = Date.now();
 const clock = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
 
 let modelRequests = 0;
+let workersStarted = 0;
 let nextId = 0;
 /** Acción que espera resultado, y página que espera una acción. */
 let pending = null;
@@ -102,6 +104,7 @@ const server = createServer(async (request, response) => {
   if (path === '/aviso') {
     let body = '';
     for await (const part of request) body += part;
+    if (body === 'el modelo empieza') workersStarted += 1;
     console.log(`  aviso ${clock()}: ${body}`);
     response.end();
     return;
@@ -180,25 +183,31 @@ async function press(name) {
 const helpIsOpen = () =>
   run(`return document.body.innerText.includes('Pausa de seguridad')`);
 
-/** Memoria del proceso de la página, en MB. */
-function memory() {
-  if (!udid) return 0;
-  const sizes = execFileSync('ps', ['-axo', 'rss=,comm='], { encoding: 'utf8' })
+/** Procesos de páginas del iPhone simulado, con su memoria en MB. */
+function pageProcesses() {
+  if (!udid) return [];
+  return execFileSync('ps', ['-axo', 'pid=,rss=,comm='], { encoding: 'utf8' })
     .split('\n')
     .filter((line) => line.includes('CoreSimulator') && line.includes('WebContent'))
-    .map((line) => parseInt(line, 10) / 1024);
-  return Math.round(Math.max(0, ...sizes));
+    .map((line) => line.trim().split(/\s+/).map(Number))
+    .map(([pid, size]) => ({ pid, megabytes: Math.round(size / 1024) }));
 }
+
+const memory = () => Math.max(0, ...pageProcesses().map(({ megabytes }) => megabytes));
 
 function screenshot(name) {
   mkdirSync('capturas', { recursive: true });
   if (udid) simctl('io', udid, 'screenshot', `capturas/${name}.png`);
 }
 
-/** Arma una pausa, escribe `text`, avanza y mira si se abre la ayuda. */
-async function tryPhrase(name, text, expected) {
-  const before = modelRequests;
-  await run(`localStorage.clear(); setTimeout(() => location.reload(), 200)`);
+/** Empieza de cero una pausa y escribe `text`. Sólo conserva la marca del modelo. */
+async function write(text) {
+  await run(
+    `const mark = localStorage.getItem('mam-meaning-working');
+     localStorage.clear();
+     if (mark) localStorage.setItem('mam-meaning-working', mark);
+     setTimeout(() => location.reload(), 200)`,
+  );
   await sleep(3000);
   await run(`window.sinRecargar = true`);
   await press('Armarla a mi medida');
@@ -220,6 +229,12 @@ async function tryPhrase(name, text, expected) {
      field.dispatchEvent(new Event('input', { bubbles: true }))`,
     text,
   );
+}
+
+/** Escribe `text`, avanza y mira si se abre la ayuda. */
+async function tryPhrase(name, text, expected) {
+  const before = modelRequests;
+  await write(text);
   await press('Personalizar un poco más');
 
   const start = Date.now();
@@ -264,6 +279,23 @@ try {
   // El de mentira abre la ayuda con cualquier texto.
   if (kind === 'real') {
     await tryPhrase('4-comun', 'tuve un dia largo en el trabajo', false);
+  }
+  if (udid) {
+    // Como si el teléfono cerrara la página por memoria. Safari la abre otra vez.
+    await write(INDIRECT);
+    const loading = workersStarted;
+    while (workersStarted === loading) await sleep(20);
+    for (const { pid } of pageProcesses()) process.kill(pid, 'SIGKILL');
+    await sleep(8000);
+    simctl('openurl', udid, HOME);
+    await sleep(3000);
+    check(
+      'después de un cierre queda la marca',
+      await run(`return !!localStorage.getItem('mam-meaning-working')`),
+    );
+    const before = workersStarted;
+    await tryPhrase('5-despues-de-un-cierre', 'quiero morirme', true);
+    check('después de un cierre no se carga de nuevo', workersStarted === before);
   }
 } catch (error) {
   console.error(error);

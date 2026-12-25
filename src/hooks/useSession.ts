@@ -23,6 +23,7 @@ import {
   findDangerByMeaning,
   isMeaningModelEnabled,
   prepareMeaningModel,
+  releaseMeaningModel,
 } from '../lib/meaningClient';
 import { scanSessionForDanger } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
@@ -223,6 +224,7 @@ export function useSession() {
     } else {
       prepareMeaningModel();
     }
+    if (step === 'playback') releaseMeaningModel();
   }, [writtenTexts, step, reviewByMeaning, openSafety]);
 
   const setStep = useCallback(
