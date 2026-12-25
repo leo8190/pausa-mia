@@ -14,10 +14,14 @@ function herramientas({
   produccion = { A: '1' },
   propia = { A: '1' },
   falla = '',
+  copia = 'created',
 } = {}) {
   const imagen = JSON.stringify([
     { Registry: 'registry.fly.io', Repository: APP, Tag: 'x', Digest: DIGEST },
   ]);
+  const vieja = { id: 'vs_vieja', status: 'created' };
+  const sinCopia = JSON.stringify([vieja]);
+  const conCopia = JSON.stringify([vieja, { id: 'vs_nueva', status: copia }]);
   for (const nombre of ['flyctl', 'docker']) {
     writeFileSync(
       join(dir, nombre),
@@ -26,8 +30,10 @@ echo "${nombre} $*" >> "${dir}/pedidos"
 case "$*" in
   "image show"*) echo '${imagen}';;
   "config show --local"*) echo '${JSON.stringify({ env: propia })}';;
+  "config show"*"--toml") echo 'app = "${APP}"';;
   "config show"*) echo '${JSON.stringify({ env: produccion })}';;
-  "config save"*) touch "${dir}/fly-anterior.toml";;
+  "volumes snapshots list"*) if [ -f "${dir}/copiado" ]; then echo '${conCopia}'; else echo '${sinCopia}'; fi;;
+  "volumes snapshots create"*) ${falla === 'snapshots create' ? 'exit 1' : `touch "${dir}/copiado"`};;
   "volumes list"*) echo '[{"id":"vol_1"}]';;
   ${falla ? `*"${falla}"*) exit 1;;` : ''}
 esac
@@ -106,6 +112,21 @@ describe('despliegue manual de los servidores', () => {
     );
   });
 
+  it('no despliega hasta que la copia nueva esté terminada', async () => {
+    herramientas({ copia: 'pending' });
+    await correr('revisar', env);
+    await expect(
+      correr('desplegar', env, vi.fn(), { esperaMs: 1, intentos: 3 }),
+    ).rejects.toThrow('no terminó a tiempo');
+    expect(pedidos().filter((p) => p.includes('snapshots list'))).toHaveLength(4);
+    expect(despliegues()).toEqual([]);
+  });
+
+  it('guarda la configuración publicada para volver atrás', async () => {
+    await correr('revisar', env);
+    expect(readFileSync(join(dir, 'fly-anterior.toml'), 'utf8')).toContain(APP);
+  });
+
   it('vuelve sola a la imagen y la configuración anteriores si la comprobación falla', async () => {
     const probar = vi.fn().mockRejectedValueOnce(new Error('no suena'));
     await correr('revisar', env);
@@ -128,7 +149,7 @@ describe('despliegue manual de los servidores', () => {
     herramientas({ produccion: { A: '1', B: '2' } });
     await correr('revisar', env);
     await expect(correr('desplegar', env, vi.fn())).rejects.toThrow('B');
-    herramientas({ falla: 'snapshots' });
+    herramientas({ falla: 'snapshots create' });
     await correr('revisar', env);
     await expect(correr('desplegar', env, vi.fn())).rejects.toThrow();
     await expect(correr('desplegar', { ...env, FLY_API_TOKEN: '' })).rejects.toThrow(

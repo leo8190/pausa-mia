@@ -35,7 +35,7 @@ jobs:
     name: ${{ inputs.accion }} ${{ inputs.servidor }}
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     environment: fly
     env:
       SERVIDOR: ${{ inputs.servidor }}

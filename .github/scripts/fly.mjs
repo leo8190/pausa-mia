@@ -4,7 +4,7 @@
  * escriben valores de configuración, sólo nombres.
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -79,13 +79,41 @@ function resumen(texto) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${texto}\n\n`);
 }
 const mostrar = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
-const leer = (...args) =>
-  JSON.parse(
-    execFileSync('flyctl', args, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }),
-  );
+function leerTexto(...args) {
+  const texto = execFileSync('flyctl', args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  if (!texto.trim()) throw new Error('Fly no respondió nada. No cambié nada.');
+  return texto;
+}
+const leer = (...args) => JSON.parse(leerTexto(...args));
+const pausa = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
+/** Fly sólo agenda la copia: se espera a que figure una nueva y terminada. */
+export async function copiarDatos(
+  app,
+  volumen,
+  { esperaMs = 10_000, intentos = 60 } = {},
+) {
+  const copias = () =>
+    leer('volumes', 'snapshots', 'list', volumen, '--app', app, '--json') ?? [];
+  const previas = new Set(copias().map(({ id }) => id));
+  mostrar('flyctl', ['volumes', 'snapshots', 'create', volumen, '--app', app]);
+  for (let i = 0; i < intentos; i++) {
+    const nueva = copias().find(
+      ({ id, status }) => id && !previas.has(id) && status === 'created',
+    );
+    if (nueva) {
+      resumen(
+        `Copia de los datos terminada: \`${nueva.id}\` (volumen \`${volumen}\`).`,
+      );
+      return nueva.id;
+    }
+    await pausa(esperaMs);
+  }
+  throw new Error('La copia de los datos no terminó a tiempo. No desplegué.');
+}
 
 async function pedir(url, init = {}) {
   return fetch(url, {
@@ -154,7 +182,7 @@ async function comprobar(servidor, intentos = 8, esperaMs = 10_000) {
     } catch (error) {
       if (i >= intentos) throw error;
       console.log(`Intento ${i}: ${error.message}. Pruebo de nuevo.`);
-      await new Promise((listo) => setTimeout(listo, esperaMs));
+      await pausa(esperaMs);
     }
   }
 }
@@ -173,7 +201,12 @@ function publicar(app, config, imagen) {
   ]);
 }
 
-export async function correr(accion, env = process.env, probar = comprobar) {
+export async function correr(
+  accion,
+  env = process.env,
+  probar = comprobar,
+  copia = {},
+) {
   const servidor = env.SERVIDOR;
   const datos = Object.hasOwn(SERVIDORES, servidor ?? '') ? SERVIDORES[servidor] : null;
   if (!datos) throw new Error('Servidor desconocido.');
@@ -190,17 +223,7 @@ export async function correr(accion, env = process.env, probar = comprobar) {
     const publicada = leer('config', 'show', '--app', app);
     const propia = leer('config', 'show', '--local', '--config', config);
     const cambios = compararVariables(publicada.env, propia.env);
-    mostrar('flyctl', [
-      'config',
-      'save',
-      '--app',
-      app,
-      '--config',
-      configAnterior,
-      '--yes',
-    ]);
-    if (!existsSync(configAnterior))
-      throw new Error('No pude guardar la configuración anterior. No cambié nada.');
+    writeFileSync(configAnterior, leerTexto('config', 'show', '--app', app, '--toml'));
     writeFileSync(estado, JSON.stringify({ anterior, cambios }));
     const lista = (nombres) => nombres.join(', ') || 'ninguna';
     resumen(
@@ -247,8 +270,7 @@ export async function correr(accion, env = process.env, probar = comprobar) {
   const volumenes = leer('volumes', 'list', '--app', app, '--json');
   if (!volumenes.length)
     throw new Error('No encontré el volumen de datos. No desplegué.');
-  for (const { id } of volumenes)
-    mostrar('flyctl', ['volumes', 'snapshots', 'create', id, '--app', app]);
+  for (const { id } of volumenes) await copiarDatos(app, id, copia);
   try {
     publicar(app, config, nueva);
     await probar(servidor);
