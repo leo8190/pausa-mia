@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,md,html}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{json,md,html}\"",
+    "sync:safety": "node server/syncSafety.mjs",
     "server": "node server/index.mjs",
     "dev:full": "node server/index.mjs & vite"
   },

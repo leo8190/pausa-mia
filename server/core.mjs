@@ -11,6 +11,7 @@ import {
   hasAutonomyOption,
   validateUsedDetailsAllowlist,
 } from './scriptPrivacy.mjs';
+import { scanTextForDanger } from './safety/safetyDetector.mjs';
 
 export const MAX_BODY_BYTES = 16 * 1024;
 export const REQUEST_TIMEOUT_MS = 25000;
@@ -178,6 +179,13 @@ export function validateRequestBody(parsed) {
   }
 
   return [...issues, ...validatePayload(parsed.payload)];
+}
+
+/** Texto de peligro en cualquier dato que mandó la persona, uno por uno. */
+export function hasDangerText({ personal, context }) {
+  return [...personal, ...context]
+    .flatMap(({ label, value }) => [label, value])
+    .some((text) => scanTextForDanger(text).triggered);
 }
 
 export function validatePayload(payload) {
@@ -599,6 +607,11 @@ export function createAiServerHandler(options = {}) {
         }
 
         const payload = parsed.payload;
+        // Antes del límite de pedidos y de cualquier IA: la ayuda no se frena ni se cobra.
+        if (hasDangerText(payload)) {
+          sendError(res, 409, 'SAFETY_PAUSE');
+          return;
+        }
         if (generateScript) {
           if (limiter && !limiter.allow(getClient(req))) {
             sendError(res, 429, 'AI_LIMIT_REACHED');

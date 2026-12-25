@@ -78,9 +78,10 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 2. En la app: pedir a la dirección del servidor, esperar el arranque en frío, usarlo en
    «Empezar ahora», mandar los temas a evitar y abrir la pantalla de ayuda con el error
    `SAFETY_PAUSE`. Hoy la app trata cualquier error como «usar el motor local».
-3. En el servidor: revisar el texto libre con un detector propio **antes** de llamar a la
-   IA, con las mismas frases que la corrección de `safetyDetector` de la app. Hoy el
-   servidor depende sólo de que el modelo marque `enPeligro`.
+3. En el servidor: publicar la revisión del texto libre, que ya está hecha. Usa el mismo
+   detector que la app (`server/safety/`, copia de `src/lib/`) antes del límite de pedidos
+   y de llamar a la IA. Si `src/lib/safety*.ts` cambia, correr `npm run sync:safety`; una
+   prueba falla si la copia quedó vieja.
 4. Voz de Leonardo: reproducir mientras se genera y subir el cupo, o respaldo grabado.
 5. Permiso y política de privacidad que nombren a Anthropic (hoy dice «sin IA»).
 6. En Fly: `AI_SCRIPT_ENGINE=claude`, `ANTHROPIC_API_KEY` como secreto y
