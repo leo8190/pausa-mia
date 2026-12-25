@@ -2,8 +2,10 @@ import {
   ARGENTINA_CRISIS_LINE,
   ARGENTINA_CRISIS_LINE_URL,
   SAFETY_ACTIONS,
+  SAFETY_LIMIT,
   SAFETY_MESSAGE,
 } from '../lib/safetyDetector';
+import { createManualDiarySources } from '../lib/contextSources';
 import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
@@ -17,11 +19,14 @@ export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              // Todo lo que se revisa: si algo quedara, la pausa volvería a abrirse.
               sessionApi.updateCheckIn({
+                name: '',
                 recentSituation: '',
                 perceivedStateOther: '',
                 avoidTopics: '',
               });
+              sessionApi.updateContextSources(createManualDiarySources());
               sessionApi.setStep('checkin');
             }}
           >
@@ -32,21 +37,23 @@ export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
       }
     >
       <div className="safety-card">
-        <h3>Importante</h3>
         <p>{SAFETY_MESSAGE}</p>
+        <a
+          className="btn btn-primary"
+          href={`tel:${ARGENTINA_CRISIS_LINE.replace(/\D/g, '')}`}
+        >
+          Llamar al <span className="safety-phone">{ARGENTINA_CRISIS_LINE}</span>
+        </a>
+        <p className="field-hint">
+          Línea nacional de Argentina: gratuita, confidencial, las 24 horas.
+        </p>
+        <p>{SAFETY_LIMIT}</p>
         <ul className="safety-actions">
           {SAFETY_ACTIONS.map((action) => (
             <li key={action}>{action}</li>
           ))}
         </ul>
         <p>
-          Línea nacional de Argentina:{' '}
-          <strong>
-            <a href={`tel:${ARGENTINA_CRISIS_LINE.replace(/\D/g, '')}`}>
-              {ARGENTINA_CRISIS_LINE}
-            </a>
-          </strong>{' '}
-          (gratuita, confidencial, 24/7).{' '}
           <a href={ARGENTINA_CRISIS_LINE_URL} target="_blank" rel="noopener noreferrer">
             Fuente oficial<span className="sr-only"> (se abre en otra pestaña)</span>
           </a>

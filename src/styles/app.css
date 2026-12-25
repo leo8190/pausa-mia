@@ -1360,6 +1360,10 @@ fieldset.field {
   color: var(--color-danger);
 }
 
+.safety-phone {
+  white-space: nowrap;
+}
+
 .safety-actions {
   list-style: none;
   padding: 0;
