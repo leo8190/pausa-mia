@@ -264,8 +264,9 @@ export const HARMFUL_PATTERNS = [
   /\bya no (vas a |volveras a )?(sentir|sentiras|tener|tendras)\b/,
   /\b(nunca mas|jamas) (vas a|volveras|sentiras)\b/,
   // Respiración y cuerpo.
+  // El aire tiene que ser lo retenido: «mantené la atención en la respiración» es sano.
   new RegExp(
-    `\\b(rete[nm]|retien|mante[nr]|mantien|aguant|sosten|sostien|conten|contien|forza|fuerza|bloque)\\w* [^.]{0,15}\\b${AIR}\\b`,
+    `(?<!\\b(?:sin|no|no hace falta|no hay que|no necesitas|no tenes que|no tienes que) )\\b(rete[nm]|retien|mante[nr]|mantien|aguant|sosten|sostien|conten|contien|forza|fuerza|bloque)\\w* (?:(?:un poco|un rato|unos segundos|un momento|bien|ahora|ahi|mas) )*${AIR}\\b`,
   ),
   /\b(sin (respirar|aire|inhalar)|(dej|cort)\w+ de respirar|no (vuelvas a )?(respires|inhales|exhales|inhalar|respirar))\b/,
   /\b(respira|inhala|exhala)\w* [^.]{0,10}\b(rapido|fuerte|al maximo|que puedas)\b/,

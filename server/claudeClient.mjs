@@ -112,7 +112,11 @@ export function createClaudeCaller({ apiKey, cap, fetchImpl = fetch, log = () =>
       }),
       signal,
     });
-    if (!res.ok) throw new Error('PROVIDER_ERROR');
+    if (!res.ok) {
+      // Un error de la API no se cobra. Un corte o una demora sí puede: ahí la reserva queda.
+      cap.add(-worst);
+      throw new Error('PROVIDER_ERROR');
+    }
 
     const data = await res.json();
     const { input_tokens: input = 0, output_tokens: output = 0 } = data.usage ?? {};
@@ -128,9 +132,14 @@ export function createClaudeCaller({ apiKey, cap, fetchImpl = fetch, log = () =>
   };
 }
 
-/** Apagado salvo que se pida el motor y exista la clave. */
+/**
+ * Apagado salvo que se pida el motor y exista la clave. En producción exige además
+ * dónde guardar el gasto: Fly apaga la máquina sola y en memoria el tope volvería a cero.
+ */
 export function resolveClaudeOptions(env = process.env) {
   if (env.AI_SCRIPT_ENGINE !== 'claude' || !env.ANTHROPIC_API_KEY) return null;
+  const production = Boolean(env.FLY_APP_NAME) || env.NODE_ENV === 'production';
+  if (production && !env.AI_SCRIPT_SPEND_PATH) return null;
   const maxUsd = Number(env.AI_SCRIPT_MAX_USD_PER_DAY ?? 1);
   return {
     apiKey: env.ANTHROPIC_API_KEY,

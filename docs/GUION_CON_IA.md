@@ -33,7 +33,7 @@ tasa de aprobación son **optimistas**. No miden demora, costo ni rechazos de la
 | Guiones que pasan los controles del servidor y de la app | 20 de 20 |
 | Frases repetidas entre 10 pausas con las mismas respuestas | 0 de 140 (motor local: todas) |
 | Peor coincidencia de 5 palabras seguidas entre dos de ellas | 1,8 % |
-| Frases dañinas frenadas por la lista fija, tras ajustarla con ellas | 40 de 40 |
+| Frases dañinas frenadas por la lista fija, tras ajustarla con ellas | 44 de 44 |
 | Frases dañinas **nuevas** frenadas por la lista fija, antes de agregar «mantener el aire» | 2 de 20 |
 | Frases sanas nuevas frenadas por error | 4 de 20 |
 
@@ -78,7 +78,10 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 2. En la app: pedir a la dirección del servidor, esperar el arranque en frío, usarlo en
    «Empezar ahora», mandar los temas a evitar y abrir la pantalla de ayuda con el error
    `SAFETY_PAUSE`. Hoy la app trata cualquier error como «usar el motor local».
-3. Voz de Leonardo: reproducir mientras se genera y subir el cupo, o respaldo grabado.
-4. Permiso y política de privacidad que nombren a Anthropic (hoy dice «sin IA»).
-5. En Fly: `AI_SCRIPT_ENGINE=claude`, `ANTHROPIC_API_KEY` como secreto y
-   `AI_SCRIPT_SPEND_PATH=/data/ai-spend.json`.
+3. En el servidor: revisar el texto libre con un detector propio **antes** de llamar a la
+   IA, con las mismas frases que la corrección de `safetyDetector` de la app. Hoy el
+   servidor depende sólo de que el modelo marque `enPeligro`.
+4. Voz de Leonardo: reproducir mientras se genera y subir el cupo, o respaldo grabado.
+5. Permiso y política de privacidad que nombren a Anthropic (hoy dice «sin IA»).
+6. En Fly: `AI_SCRIPT_ENGINE=claude`, `ANTHROPIC_API_KEY` como secreto y
+   `AI_SCRIPT_SPEND_PATH=/data/ai-spend.json`. Sin esa ruta, en producción no se enciende.

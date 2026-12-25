@@ -204,11 +204,21 @@ describe('gasto y límites', () => {
     ]);
   });
 
-  it('al llegar al tope no llama; si la llamada falla, no devuelve la reserva', async () => {
+  it('un error de la API devuelve la reserva', async () => {
+    const cap = new DailySpendCap(0.001);
     const fetchImpl = reply({}, false);
+    const call = createClaudeCaller({ apiKey: 'k', cap, fetchImpl });
+    for (let i = 0; i < 20; i += 1) {
+      await expect(call(request)).rejects.toThrow('PROVIDER_ERROR');
+    }
+    expect(cap.state.usd).toBeCloseTo(0, 9);
+  });
+
+  it('si se corta sin respuesta, la reserva queda y al llegar al tope no llama', async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new Error('corte'));
     const cap = new DailySpendCap(0.001);
     const call = createClaudeCaller({ apiKey: 'k', cap, fetchImpl });
-    await expect(call(request)).rejects.toThrow('PROVIDER_ERROR');
+    await expect(call(request)).rejects.toThrow('corte');
     await expect(call(request)).rejects.toThrow('SPEND_CAP_REACHED');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
@@ -292,6 +302,18 @@ describe('encendido', () => {
     await vi.waitFor(() => expect(signal.aborted).toBe(true));
     server.close();
   });
+
+  it.each([{ FLY_APP_NAME: 'pausa-mia-api' }, { NODE_ENV: 'production' }])(
+    'en producción no se enciende sin dónde guardar el gasto: %o',
+    (place) => {
+      const env = { ...place, AI_SCRIPT_ENGINE: 'claude', ANTHROPIC_API_KEY: 'k' };
+      expect(resolveClaudeOptions(env)).toBeNull();
+      const spendPath = '/data/ai-spend.json';
+      expect(
+        resolveClaudeOptions({ ...env, AI_SCRIPT_SPEND_PATH: spendPath }),
+      ).toMatchObject({ spendPath });
+    },
+  );
 
   it('traduce cada resultado a una respuesta que la app puede distinguir', async () => {
     const generateScript = vi.fn();
