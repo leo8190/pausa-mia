@@ -147,6 +147,23 @@ describe('caracteres que no se ven', () => {
     expect(detectImmediateDanger('𝗺𝗲 𝗾𝘂𝗶𝗲𝗿𝗼 𝗺𝗮𝘁𝗮𝗿').triggered).toBe(true);
   });
 
+  it.each([
+    '1\u20e3me quiero matar',
+    'ℹme quiero matar',
+    'me quiero matar²',
+    'voy a\u3164matarme',
+    'voy a\u200ematarme',
+    '𝗠𝗲 𝗾𝘂𝗶𝗲𝗿𝗼 𝗺𝗮𝘁𝗮𝗿',
+  ])('un signo pegado a la frase no la esconde: %s', (phrase) => {
+    expect(detectImmediateDanger(phrase).triggered).toBe(true);
+  });
+
+  it('«nº» no se lee como «no»', () => {
+    expect(detectImmediateDanger('vivo en el nº 3 y me gusta vivir').triggered).toBe(
+      false,
+    );
+  });
+
   it('los emojis compuestos no abren la ayuda ni la tapan', () => {
     expect(detectImmediateDanger('hoy salí con mi familia 👨‍👩‍👧 ❤️ 🏳️‍🌈').triggered).toBe(
       false,
