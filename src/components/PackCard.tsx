@@ -22,7 +22,7 @@ interface PackCardProps {
   sessionApi: SessionApi;
   /**
    * closing: cualquiera, al terminar una pausa. home: quien compró o está pagando.
-   * form: quien tiene pausas y llegó al formulario sin elegir usar una.
+   * form: quien tiene pausas y llegó al formulario sin elegir usarlas.
    */
   place: 'closing' | 'home' | 'form';
 }

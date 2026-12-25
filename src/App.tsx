@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { AppStep } from './types';
 import { useSession } from './hooks/useSession';
 import { WelcomeStep } from './components/WelcomeStep';
 import { ConsentStep } from './components/ConsentStep';
@@ -19,6 +20,9 @@ import { StepProgress } from './components/StepProgress';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { prefetchPlaybackStep } from './lib/playbackChunk';
 import { PlaybackLoader } from './components/PlaybackLoader';
+
+/** Recargar a mitad de camino vuelve acá sin recordar que se usaba una pausa comprada. */
+const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
 
 function App() {
   const sessionApi = useSession();
@@ -59,7 +63,7 @@ function App() {
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />
         {step === 'welcome' && <PackCard sessionApi={sessionApi} place="home" />}
-        {step === 'checkin' && !sessionApi.session.useAiEngine && (
+        {RESUMABLE_STEPS.has(step) && !sessionApi.session.useAiEngine && (
           <PackCard sessionApi={sessionApi} place="form" />
         )}
         {step === 'welcome' && <WelcomeStep sessionApi={sessionApi} />}

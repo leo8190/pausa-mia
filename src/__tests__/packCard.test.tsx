@@ -14,6 +14,7 @@ import {
   savePackCode,
 } from '../lib/pack';
 import { createAiProvider, ScriptSafetyPauseError } from '../lib/scriptProvider';
+import { saveGuestProgress } from '../lib/guestProgressStorage';
 import { createInitialSession } from '../lib/session';
 
 const CODE = 'PAUSA-ABCD-EFGH-JKMN';
@@ -111,6 +112,25 @@ describe('PackCard', () => {
     render(<PackCard sessionApi={api()} place="closing" />);
     expect(await screen.findByText(/probás una escrita/i)).toBeInTheDocument();
     expect(getPackCode()).toBeNull();
+  });
+  it('al recargar a mitad de camino, vuelve a ofrecer la pausa comprada', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('paid', 5, 5);
+    saveGuestProgress({
+      duration: 3,
+      voiceVariant: 'es-AR',
+      intention: 'calmar-ritmo',
+      style: 'respiracion-natural',
+      moment: 'ahora',
+      experience: 'basica',
+      step: 'summary',
+      meditationCompleted: true,
+      meditationCount: 1,
+    });
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Tu resumen' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /crear una pausa/i }));
+    expect(screen.getByRole('heading', { name: 'Tu privacidad' })).toBeInTheDocument();
   });
   it('en la portada, quien no compró no ve nada del paquete', async () => {
     render(<App />);

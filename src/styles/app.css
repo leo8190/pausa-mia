@@ -2393,6 +2393,10 @@ fieldset.field {
   padding-left: 1.2rem;
 }
 
+.pack-card > .collapsible-details {
+  margin: var(--space-xs) 0 0;
+}
+
 .pack-card input {
   width: 100%;
   margin: var(--space-3xs) 0 var(--space-2xs);
