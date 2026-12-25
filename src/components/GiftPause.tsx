@@ -35,7 +35,7 @@ export function GiftPause({ sessionApi }: { sessionApi: SessionApi }) {
   }
 
   return (
-    <section className="gift-pause" aria-labelledby={`${id}-title`}>
+    <section className="closing-offer" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>¿A quién le vendría bien parar un rato?</h3>
       <p id={`${id}-help`} className="field-hint">
         Le mandás «{gift.title}», de {giftMinutes(gift)}. El enlace no lleva tu nombre

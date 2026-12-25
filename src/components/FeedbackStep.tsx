@@ -11,6 +11,7 @@ import { SoftAccountNudge } from './SoftAccountNudge';
 import { packsEnabled } from '../lib/pack';
 import { GiftPause } from './GiftPause';
 import { PackCard } from './PackCard';
+import { ReminderCard } from './ReminderCard';
 
 function shouldOfferSoftAccountNudge(): boolean {
   if (isSoftAccountNudgeDismissed()) return false;
@@ -90,6 +91,8 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
           </button>
         </div>
       </div>
+
+      <ReminderCard sessionApi={sessionApi} />
 
       <GiftPause sessionApi={sessionApi} />
 
