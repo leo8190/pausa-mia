@@ -29,6 +29,7 @@ function api() {
       checkIn: { ...createBlankCheckIn(), voiceVariant: 'leonardo' },
       script: { segments: [{ text: 'Texto elegido.', pauseAfterMs: 1000 }] },
       autoStartPlayback: true,
+      quickStart: false,
     },
     clearAutoStartPlayback: vi.fn(),
     setStep: vi.fn(),

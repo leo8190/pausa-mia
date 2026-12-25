@@ -271,6 +271,12 @@
   padding: 0;
 }
 
+/* Recibe el foco por código para lectores de pantalla; no es un control. */
+.step-card h2[tabindex='-1']:focus {
+  outline: none;
+  box-shadow: none;
+}
+
 .step-card--welcome h2 {
   padding: var(--card-pad-y) var(--card-pad-x) 0;
   margin-bottom: 0.45rem;
@@ -335,74 +341,6 @@
   min-width: min(100%, 140px);
 }
 
-/* ---------- Welcome hero ---------- */
-
-.welcome-hero {
-  position: relative;
-  margin: 0 0 var(--space-md);
-  padding: 1.35rem 1.15rem 1.2rem;
-  border-radius: var(--radius-md);
-  background:
-    radial-gradient(
-      ellipse 80% 90% at 12% 20%,
-      rgba(47, 92, 79, 0.16),
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse 70% 80% at 90% 10%,
-      rgba(138, 155, 110, 0.2),
-      transparent 50%
-    ),
-    linear-gradient(160deg, #f7faf8 0%, #eef4f0 100%);
-  border: 1px solid var(--color-border);
-  overflow: hidden;
-}
-
-.welcome-hero::after {
-  content: '';
-  position: absolute;
-  right: -18%;
-  bottom: -45%;
-  width: 58%;
-  height: 120%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(47, 92, 79, 0.1), transparent 68%);
-  pointer-events: none;
-}
-
-.welcome-hero-kicker {
-  position: relative;
-  z-index: 1;
-  margin: 0 0 0.45rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-primary);
-}
-
-.welcome-hero-benefit {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.15rem, 1rem + 0.8vw, 1.4rem);
-  line-height: 1.3;
-  color: var(--color-primary-darker);
-  letter-spacing: -0.015em;
-  max-width: 28ch;
-}
-
-.welcome-browser-line {
-  position: relative;
-  z-index: 1;
-  margin: 0.55rem 0 0;
-  max-width: 34ch;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--color-text-muted);
-}
-
 .welcome-habit {
   position: relative;
   z-index: 1;
@@ -430,48 +368,6 @@
   font-size: 0.86rem;
   line-height: 1.45;
   color: var(--color-text-muted);
-}
-
-.welcome-signals {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.55rem;
-}
-
-.welcome-signal {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-xs);
-}
-
-.welcome-signal-mark {
-  flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  margin-top: 0.4rem;
-  border-radius: 50%;
-  background: var(--color-primary);
-  box-shadow: 0 0 0 4px var(--color-primary-soft);
-}
-
-.welcome-signal p {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  line-height: 1.45;
-}
-
-.welcome-signal strong {
-  color: var(--color-text);
-  font-weight: 650;
 }
 
 .welcome-packs {
@@ -562,25 +458,6 @@
 
 .welcome-plans-support {
   font-size: 0.88rem;
-}
-
-.welcome-legal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding-top: var(--space-xs);
-  border-top: 1px solid var(--color-border);
-}
-
-.welcome-legal p {
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  line-height: 1.45;
-}
-
-.welcome-legal strong {
-  color: var(--color-text);
-  font-weight: 650;
 }
 
 /* ---------- Quién hace esto (trust strip) ---------- */
@@ -2243,15 +2120,6 @@ fieldset.field {
     border-radius: var(--radius-md);
   }
 
-  .welcome-hero {
-    padding: 1.1rem 0.95rem;
-    margin-bottom: var(--space-sm);
-  }
-
-  .welcome-signal {
-    padding: 0.65rem 0.8rem;
-  }
-
   .step-card--welcome .step-actions {
     margin-top: var(--space-xs);
   }
@@ -2275,9 +2143,6 @@ fieldset.field {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .welcome-signals {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (min-width: 640px) {
@@ -2312,20 +2177,6 @@ fieldset.field {
   .radio-group,
   .checkbox-group {
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  }
-
-  .welcome-signals {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .welcome-signal {
-    flex-direction: column;
-    gap: 0.55rem;
-    min-height: 100%;
-  }
-
-  .welcome-signal-mark {
-    margin-top: 0;
   }
 
   .player-controls .btn {
@@ -2369,9 +2220,6 @@ fieldset.field {
     padding: 2.5rem 2.75rem;
   }
 
-  .welcome-hero {
-    padding: 1.75rem 1.5rem;
-  }
 }
 
 @media (max-width: 639px) {
