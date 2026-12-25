@@ -25,6 +25,11 @@ interface ImportMetaEnv {
   readonly VITE_ARGENTINE_TTS_ENDPOINT?: string;
   /** Con 'true' la web muestra el paquete de pausas (docs/PAQUETE.md). */
   readonly VITE_PACKS_ENABLED?: string;
+  /**
+   * Carpeta con el modelo que revisa el sentido de lo escrito, en el dispositivo
+   * (ver `docs/MODELO_DE_SENTIDO.md`). Vacío por defecto: apagado.
+   */
+  readonly VITE_MEANING_MODEL_URL?: string;
 }
 
 interface ImportMeta {

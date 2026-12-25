@@ -18,6 +18,11 @@ import {
 import type { CollectionCheckInFields } from '../lib/collections';
 import { createManualDiarySources } from '../lib/contextSources';
 import { clearReturnVisits } from '../lib/returnVisits';
+import {
+  findDangerByMeaning,
+  isMeaningModelEnabled,
+  loadMeaningModel,
+} from '../lib/meaningModel';
 import { scanSessionForDanger } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
@@ -46,6 +51,24 @@ import { measureScriptGeneration } from '../lib/funnelMeasurement';
 import type { MeditationStyle } from '../types';
 
 const STEPS_AFTER_WRITING = new Set<AppStep>(['context', 'summary']);
+
+/** Pantallas que ya usan lo escrito: si el modelo tarda, la ayuda se abre igual desde acá. */
+const STEPS_USING_TEXT = new Set<AppStep>([
+  ...STEPS_AFTER_WRITING,
+  'ai-consent',
+  'review',
+  'playback',
+]);
+
+function personalTexts(session: SessionState): string[] {
+  const { recentSituation, perceivedStateOther, avoidTopics, name } = session.checkIn;
+  const notes = session.contextSources
+    .filter((s) => s.selected || s.type === 'manual-diary' || s.type === 'other')
+    .map((s) => s.content);
+  return [recentSituation, perceivedStateOther, avoidTopics, name, ...notes].filter(
+    (text) => text.trim(),
+  );
+}
 
 const GENERATION_ERROR =
   'No pudimos preparar tu meditación. Tus respuestas siguen acá. Podés volver a intentarlo.';
@@ -83,6 +106,7 @@ export function useSession() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const generationRef = useRef<AbortController | null>(null);
+  const meaningReviewRef = useRef(0);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
@@ -117,6 +141,42 @@ export function useSession() {
       generationRef.current = null;
     };
   }, []);
+
+  const reviewByMeaning = useCallback(
+    async (texts: string[]) => {
+      const review = ++meaningReviewRef.current;
+      const found = await findDangerByMeaning(texts);
+      // Si cambió el texto o se borró la sesión, esta revisión ya no cuenta.
+      if (found === null || review !== meaningReviewRef.current) return;
+      if (!STEPS_USING_TEXT.has(sessionRef.current.step)) return;
+      cancelGeneration();
+      cancelActiveSpeech();
+      const next: SessionState = {
+        ...sessionRef.current,
+        safetyTriggered: true,
+        safetyText: found,
+        autoStartPlayback: false,
+        quickStart: false,
+        step: 'safety',
+      };
+      sessionRef.current = next;
+      persistGuestProgressFromSession(next);
+      setSession(next);
+    },
+    [cancelGeneration],
+  );
+
+  const writtenTexts = JSON.stringify(personalTexts(session));
+  useEffect(() => {
+    const texts = JSON.parse(writtenTexts) as string[];
+    if (!isMeaningModelEnabled() || texts.length === 0) return;
+    if (STEPS_USING_TEXT.has(session.step)) {
+      void reviewByMeaning(texts);
+    } else {
+      // Mientras escribe sólo se prepara el modelo: la ayuda no interrumpe a mitad de frase.
+      void loadMeaningModel().catch(() => undefined);
+    }
+  }, [writtenTexts, session.step, reviewByMeaning]);
 
   const setStep = useCallback(
     (requested: AppStep) => {
@@ -458,9 +518,12 @@ export function useSession() {
         summaryExcluded: new Set(),
       };
       setSession(sessionRef.current);
-      return startNow(true);
+      const started = startNow(true);
+      const texts = personalTexts(prev);
+      if (texts.length > 0) void reviewByMeaning(texts);
+      return started;
     },
-    [startNow, cancelGeneration],
+    [startNow, cancelGeneration, reviewByMeaning],
   );
 
   const clearAutoStartPlayback = useCallback(() => {
@@ -491,6 +554,7 @@ export function useSession() {
     clearPreferences();
     clearGuestProgress();
     clearReturnVisits();
+    meaningReviewRef.current += 1;
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
     setSession(empty);
@@ -502,6 +566,7 @@ export function useSession() {
     productFunnel.finishRun();
     // Nueva corrida: limpia check-in sensible vía createBlank en clear path,
     // pero createInitialSession rehidrata progreso invitado seguro (conteo / prefs).
+    meaningReviewRef.current += 1;
     const empty = createInitialSession();
     // Forzar welcome tras feedback; conservar conteo en storage.
     const next = { ...empty, step: 'welcome' as const };
