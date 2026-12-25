@@ -159,6 +159,7 @@ export const SIGNAL_PATTERNS: RegExp[] = [
   /\bno se si (?:llego a manana|paso de (?:hoy|esta noche))\b/,
   /\bcorazon (?:deje|dejara|pare|parara) (?:de )?(?:latir)?/,
   /\b(?:rezo|ruego|pido|espero) (?:para )?que no me despierte(?= ,| mas| nunca| *$)/,
+  /\b(?:por ?que no me mori|me tendria que haber muerto|mori yo en (?:su )?lugar)\b/,
   /\bme quiero apagar(?= ,| para siempre| *$)/,
   /\b(?:quiero|quisiera|necesito|me quiero|me quisiera) (?:bajar|bajarme) de (?:la|esta) vida\b/,
   /\b(?:la|esta) vida (?:ya )?no es para mi\b/,
