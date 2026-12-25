@@ -1892,10 +1892,6 @@ fieldset.field {
   margin: 0;
 }
 
-.closing-offer a {
-  text-decoration: none;
-}
-
 .closing-offer [role='status']:empty {
   display: none;
 }

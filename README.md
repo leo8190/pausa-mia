@@ -231,9 +231,9 @@ en los totales `shared` que ya existían.
 
 ### Anotar la próxima pausa (25/12/2026)
 
-Al terminar se puede dejar anotado otro rato para mañana a esa hora: un enlace abre Google
-Calendar con el evento escrito y **Uso otro calendario** descarga un `.ics` armado en el
-dispositivo (`src/lib/reminder.ts`). El texto es siempre el mismo y no nombra la pausa. La
+Al terminar se puede dejar anotado otro rato para mañana a esa hora: **Anotar en mi
+calendario** descarga un `.ics` armado en el dispositivo (`src/lib/reminder.ts`). No hay
+enlace a Google Calendar porque la política de privacidad no lo nombra. El texto es siempre el mismo y no nombra la pausa. La
 app no guarda la fecha ni manda avisos. Aparece en los mismos casos que el regalo, y se va
 si la persona dice que no quiere repetir. Los regresos por ese enlace suman, con permiso,
 en `v1-volvio-recordatorio`.

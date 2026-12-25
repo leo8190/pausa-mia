@@ -1,6 +1,6 @@
 /**
  * Recordatorio en el calendario de cada persona. La app no guarda la fecha ni avisa
- * nada: abre Google Calendar con el evento escrito o arma un archivo para los demás.
+ * nada: arma un archivo en el dispositivo y no se lo manda a nadie.
  *
  * El evento lleva siempre el mismo texto, sin la pausa elegida ni nada personal: un
  * calendario suele estar a la vista de otros.
@@ -10,14 +10,14 @@ const TITLE = 'Un rato para mí';
 const DETAILS = `Abrí tu pausa: ${RETURN_URL}`;
 const EVENT_MINUTES = 10;
 
-/** Mañana a esta hora, redondeado a 5 minutos. */
+/** Mañana a esta hora, redondeado para abajo a 5 minutos: nunca salta de día. */
 export function reminderDate(now = new Date()): Date {
   return new Date(
     now.getFullYear(),
     now.getMonth(),
     now.getDate() + 1,
     now.getHours(),
-    Math.round(now.getMinutes() / 5) * 5,
+    Math.floor(now.getMinutes() / 5) * 5,
   );
 }
 
@@ -40,20 +40,17 @@ function calendarStamp(date: Date): string {
 }
 
 function eventEnd(start: Date): Date {
-  return new Date(start.getTime() + EVENT_MINUTES * 60_000);
+  // En hora local: sumar milisegundos daría un fin anterior al inicio al cambiar la hora.
+  return new Date(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+    start.getHours(),
+    start.getMinutes() + EVENT_MINUTES,
+  );
 }
 
-export function googleCalendarUrl(start: Date): string {
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: TITLE,
-    details: DETAILS,
-    dates: `${calendarStamp(start)}/${calendarStamp(eventEnd(start))}`,
-  });
-  return `https://calendar.google.com/calendar/render?${params}`;
-}
-
-/** Archivo iCalendar (RFC 5545) para Apple, Outlook y otros, con aviso a la hora justa. */
+/** Archivo iCalendar (RFC 5545) (Google, Apple, Outlook), con aviso a la hora justa. */
 export function calendarFile(start: Date, now = new Date()): string {
   const utcNow = now.toISOString().replace(/[-:]|\.\d+/g, '');
   return [
