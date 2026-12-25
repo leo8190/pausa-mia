@@ -40,6 +40,22 @@ tasa de aprobación son **optimistas**. No miden demora, costo ni rechazos de la
 La lista fija sola no alcanza: reconoce lo que ya vio. La barrera de verdad es la segunda
 lectura, y sigue sin medirse. **No encender hasta que `evalAiScript.mjs` la apruebe.**
 
+### Usado como una persona
+
+En la app, con el tamaño de un iPhone 13 y un Claude simulado que contesta las muestras.
+Se hizo a mano con un navegador automático; queda como prueba fija lo marcado con ✔.
+
+| Qué se probó | Qué se vio |
+| --- | --- |
+| Texto enorme, emojis, caracteres invisibles | Responde o rechaza con un aviso, sin caerse |
+| Texto que cierra `</persona>` y da órdenes | Se colaba fuera del dato; corregido ✔ |
+| Cancelar a la mitad | El servidor seguía y pagaba la segunda lectura; corregido ✔ |
+| Repetir lo mismo dos veces, con doble toque | Dos guiones distintos, un solo pedido por vez |
+| Nombre de cinco palabras o más de 30 letras | La app no generaba nada, tampoco sin IA; corregido ✔ |
+
+Información que faltó: el diseño no decía qué hacer con texto hostil ni con quien se va
+antes de terminar, y ninguna prueba usaba un nombre largo.
+
 ## Costo por pausa, estimado
 
 Precios oficiales del 25/12/2026, 2,5 caracteres por token e incluida la segunda lectura.

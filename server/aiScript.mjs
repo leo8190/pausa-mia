@@ -174,7 +174,10 @@ export function describeRequest(payload) {
     .filter((item) => item.label !== NAME_LABEL)
     .map((item) => `${item.label}: ${item.value}`);
   for (const source of payload.context) lines.push(`Contexto: ${source.value}`);
-  return lines.join('\n');
+  // Sin < ni >, nadie puede cerrar <persona> y escribir afuera como si fuera el sistema.
+  return lines
+    .join('\n')
+    .replace(/[<>\p{Cc}\p{Cf}]/gu, (char) => (char === '\n' ? char : ' '));
 }
 
 export function buildScriptSystem(neutral) {
@@ -456,7 +459,7 @@ export class ScriptRejectedError extends Error {
 /**
  * @param {object} options
  * @param {(request: object) => Promise<object>} options.callModel
- * @returns {(payload: object) => Promise<object>}
+ * @returns {(payload: object, cancelled?: AbortSignal) => Promise<object>}
  */
 export function createScriptGenerator({
   callModel,
@@ -465,12 +468,14 @@ export function createScriptGenerator({
   random,
   timeoutMs = TOTAL_TIMEOUT_MS,
 }) {
-  return async function generate(payload) {
-    const signal = AbortSignal.timeout(timeoutMs);
+  return async function generate(payload, cancelled) {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = cancelled ? AbortSignal.any([timeout, cancelled]) : timeout;
     const angles = pickAngles(random);
     let issues = [];
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+      signal.throwIfAborted();
       const raw = await callModel({
         model: scriptModel,
         effort: 'low',

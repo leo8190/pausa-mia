@@ -80,9 +80,8 @@ export function collectSensitiveSourceTexts(
 ): string[] {
   const sources: string[] = [];
 
-  if (!excluded.has('name') && checkIn.name.trim()) {
-    sources.push(checkIn.name.trim());
-  }
+  // El nombre no va: el guion lo dice a propósito («Gracias por darte este rato, …»).
+  // Con cinco palabras o más se tomaba por una filtración y la app no generaba nada.
   if (!excluded.has('avoidTopics') && checkIn.avoidTopics.trim()) {
     sources.push(checkIn.avoidTopics.trim());
   }

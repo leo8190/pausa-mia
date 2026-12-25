@@ -603,7 +603,10 @@ export function createAiServerHandler(options = {}) {
             sendError(res, 429, 'AI_LIMIT_REACHED');
             return;
           }
-          sendJson(res, 200, { script: await generateScript(payload) });
+          // Si la persona se va, se corta la escritura: no se paga lo que nadie escucha.
+          const left = new AbortController();
+          res.once('close', () => left.abort());
+          sendJson(res, 200, { script: await generateScript(payload, left.signal) });
           return;
         }
 
