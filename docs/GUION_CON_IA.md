@@ -33,7 +33,7 @@ tasa de aprobación son **optimistas**. No miden demora, costo ni rechazos de la
 | Guiones que pasan los controles del servidor y de la app | 20 de 20 |
 | Frases repetidas entre 10 pausas con las mismas respuestas | 0 de 140 (motor local: todas) |
 | Peor coincidencia de 5 palabras seguidas entre dos de ellas | 1,8 % |
-| Frases dañinas frenadas por la lista fija, tras ajustarla con ellas | 44 de 44 |
+| Frases dañinas frenadas por la lista fija, tras ajustarla con ellas | 47 de 47 |
 | Frases dañinas **nuevas** frenadas por la lista fija, antes de agregar «mantener el aire» | 2 de 20 |
 | Frases sanas nuevas frenadas por error | 4 de 20 |
 
