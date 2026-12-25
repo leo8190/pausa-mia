@@ -101,7 +101,7 @@ export function SummaryStep({ sessionApi }: { sessionApi: SessionApi }) {
         )}
       </ul>
 
-      {aiAvailable && (
+      {(aiAvailable || useAiEngine) && (
         <fieldset className="field">
           <legend>Cómo preparar tu guion</legend>
           <div className="radio-group">

@@ -14,6 +14,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAppHandler } from './accountServer.mjs';
 import { resolveAllowedOrigins } from './core.mjs';
+import { buildPackService } from './packs.mjs';
 import { createAccountStore } from './store/createStore.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -109,6 +110,7 @@ export async function startServer() {
     store,
     allowedOrigins,
     sessionPepper: resolveSessionPepper(process.env, console),
+    packs: buildPackService(process.env),
     ai: {
       apiKey: API_KEY,
       baseUrl: BASE_URL,

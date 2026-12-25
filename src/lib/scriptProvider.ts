@@ -15,12 +15,29 @@ import {
 } from './scriptEngine';
 import { collectSensitiveSourceTexts } from './sensitiveOverlap';
 import { scanTextForDanger } from './safetyDetector';
+import {
+  clearPackVoice,
+  finishPackUse,
+  getPackCode,
+  packRequestHeaders,
+  packsEnabled,
+  activatePackVoice,
+} from './pack';
+import { buildAccountApiUrl } from './accountApiUrl';
 import { getPracticeConflicts } from './practiceCoherence';
 
 export class AiTransmissionConsentError extends Error {
   constructor() {
     super('Se requiere consentimiento de transmisión a IA activo.');
     this.name = 'AiTransmissionConsentError';
+  }
+}
+
+/** El servidor vio señales de peligro: se abre la ayuda, nunca otro guion. */
+export class ScriptSafetyPauseError extends Error {
+  constructor() {
+    super('SAFETY_PAUSE');
+    this.name = 'ScriptSafetyPauseError';
   }
 }
 
@@ -74,7 +91,10 @@ export class AiScriptProvider implements ScriptProvider {
   readonly engine: ScriptEngineType = 'ai';
   private readonly apiUrl: string;
 
-  constructor(apiUrl = '/api/generate-script') {
+  constructor(
+    apiUrl = '/api/generate-script',
+    private readonly packCode: string | null = null,
+  ) {
     this.apiUrl = apiUrl;
   }
 
@@ -121,11 +141,18 @@ export class AiScriptProvider implements ScriptProvider {
     try {
       const res = await fetch(this.apiUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.packCode ? packRequestHeaders(this.packCode) : {}),
+        },
         body: serializeAiTransmissionPayload(payload),
         signal: request.signal,
       });
 
+      if (res.status === 409) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (body?.error === 'SAFETY_PAUSE') throw new ScriptSafetyPauseError();
+      }
       if (!res.ok) throw new Error(`AI server error: ${res.status}`);
 
       const data = (await res.json()) as { script: GeneratedScript };
@@ -149,13 +176,19 @@ export class AiScriptProvider implements ScriptProvider {
         throw new Error('AI_RESPONSE_QUALITY_FAILED');
       }
 
+      if (this.packCode) {
+        finishPackUse();
+        activatePackVoice(this.packCode);
+      }
       return {
         script: { ...data.script, engine: 'ai' },
         engine: 'ai',
       };
-    } catch {
+    } catch (error) {
       // Retirar permiso o salir cancela; un fallo de red sí conserva el fallback.
       checkCancellation(context.signal);
+      if (error instanceof ScriptSafetyPauseError) throw error;
+      clearPackVoice();
       const local = new LocalScriptProvider();
       const result = await local.generate(context);
       return { ...result, fallbackUsed: true };
@@ -171,5 +204,8 @@ export function createLocalProvider(): ScriptProvider {
 }
 
 export function createAiProvider(): ScriptProvider {
-  return new AiScriptProvider();
+  const code = packsEnabled() ? getPackCode() : null;
+  return code
+    ? new AiScriptProvider(buildAccountApiUrl('/api/generate-script'), code)
+    : new AiScriptProvider();
 }

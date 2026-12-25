@@ -27,7 +27,9 @@ import {
   isVoiceAccessConfigured,
   issueVoiceAccessToken,
   issueGuestVoiceAccessToken,
+  issuePackVoiceAccessToken,
 } from './voiceAccess.mjs';
+import { PACK_CREDITS, PackError } from './packs.mjs';
 import { revokeGoogleAccountsBeforeDeletion } from './accountDeletion.mjs';
 import {
   hashVisitorId,
@@ -66,7 +68,10 @@ function setCorsHeaders(req, res, allowedOrigins, credentials = true) {
     }
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, X-Pausa-Pack, X-Pausa-Use',
+  );
 }
 
 function sendJson(res, status, body, cookie = null) {
@@ -138,6 +143,66 @@ function getConfiguredScopesFromConsents(store, userId, provider) {
   return [...new Set(normalizeScopes(mergedScopes))];
 }
 
+function sendPackError(res, error) {
+  if (error instanceof PackError) sendError(res, error.status, error.message);
+  else if (error instanceof Error && error.message === 'BODY_INVALID')
+    sendError(res, 400, 'BODY_INVALID');
+  else if (error instanceof Error && error.message === 'BODY_TOO_LARGE')
+    sendError(res, 413, 'BODY_TOO_LARGE');
+  else {
+    // Sólo el código de error: nunca el token ni los datos del pago.
+    console.error('[packs] falló el pedido');
+    sendError(res, 502, 'PACK_UNAVAILABLE');
+  }
+}
+
+async function handlePackRequest(req, res, pathname, packs, allowedOrigins) {
+  const origin = req.headers.origin;
+  setCorsHeaders(req, res, allowedOrigins, false);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!getCorsAllowOrigin(origin, allowedOrigins, false)) {
+    sendError(res, 403, 'ORIGIN_NOT_ALLOWED');
+    return;
+  }
+  if (req.method === 'OPTIONS') {
+    sendNoContent(res);
+    return;
+  }
+  const available = Boolean(packs?.sellsTo(origin));
+  if (req.method === 'GET' && pathname === '/api/pack/offer') {
+    sendJson(
+      res,
+      200,
+      available
+        ? { enabled: true, priceArs: packs.priceArs, credits: PACK_CREDITS }
+        : { enabled: false },
+    );
+    return;
+  }
+  if (req.method !== 'POST') {
+    sendError(res, 404, 'NOT_FOUND');
+    return;
+  }
+  if (!available) {
+    sendError(res, 403, 'PACK_NOT_AVAILABLE');
+    return;
+  }
+  try {
+    const { code } = (await readJsonBody(req)) ?? {};
+    if (pathname === '/api/pack/trial') {
+      sendJson(res, 201, { code: packs.startTrial() });
+    } else if (pathname === '/api/pack/checkout') {
+      sendJson(res, 201, await packs.startCheckout(origin, code));
+    } else if (pathname === '/api/pack/status') {
+      sendJson(res, 200, await packs.status(code));
+    } else {
+      sendError(res, 404, 'NOT_FOUND');
+    }
+  } catch (error) {
+    sendPackError(res, error);
+  }
+}
+
 export function createAppHandler(options = {}) {
   const allowedOrigins = options.allowedOrigins ?? ALLOWED_ORIGINS;
   const aiHandler = createAiServerHandler({
@@ -164,6 +229,9 @@ export function createAppHandler(options = {}) {
     provider === 'google_calendar' || provider === 'google_drive';
   const isProviderConfigured = (provider) =>
     isGoogleProvider(provider) ? googleOAuth.isProviderConfigured(provider) : false;
+  // Sin motor de IA no hay nada que entregar, así que tampoco se vende.
+  const packs =
+    options.ai?.generateScript || options.ai?.apiKey ? (options.packs ?? null) : null;
   const recentFunnelStarts = [];
 
   return async function appHandler(req, res) {
@@ -247,6 +315,40 @@ export function createAppHandler(options = {}) {
         }
       }
       return;
+    }
+
+    if (pathname.startsWith('/api/pack/')) {
+      await handlePackRequest(req, res, pathname, packs, allowedOrigins);
+      return;
+    }
+
+    if (packs && pathname === '/api/generate-script') {
+      if (req.method === 'OPTIONS') {
+        setCorsHeaders(req, res, allowedOrigins, false);
+        const allowed = getCorsAllowOrigin(req.headers.origin, allowedOrigins, false);
+        res.writeHead(allowed ? 204 : 403);
+        res.end();
+        return;
+      }
+      if (
+        req.method === 'POST' &&
+        getCorsAllowOrigin(req.headers.origin, allowedOrigins, false)
+      ) {
+        let use;
+        try {
+          use = packs.reserve(req.headers['x-pausa-pack'], req.headers['x-pausa-use']);
+        } catch (error) {
+          setCorsHeaders(req, res, allowedOrigins, false);
+          sendPackError(res, error);
+          return;
+        }
+        // Se descuenta sólo un guion entregado entero. Una falla, una cancelación o
+        // la pantalla de ayuda no gastan nada.
+        res.once('close', () => {
+          if (res.statusCode === 200 && res.writableFinished) use.deliver();
+          else use.release();
+        });
+      }
     }
 
     // Contador first-party: CORS allowlist (sin cookies). Count permite sin Origin (ops).
@@ -483,6 +585,18 @@ export function createAppHandler(options = {}) {
         return;
       }
       res.setHeader('Cache-Control', 'no-store');
+      if (packs && req.headers['x-pausa-pack']) {
+        let subject = null;
+        try {
+          subject = packs.voiceSubject(req.headers['x-pausa-pack']);
+        } catch {
+          // Un código que no sirve deja a la persona con el acceso de siempre.
+        }
+        if (subject) {
+          sendJson(res, 200, issuePackVoiceAccessToken(subject, voiceAccessSecret));
+          return;
+        }
+      }
       if (!auth.ok) {
         if (
           !req.headers.origin ||

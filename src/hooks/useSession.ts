@@ -14,6 +14,7 @@ import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
   createAiProvider,
   createLocalProvider,
+  ScriptSafetyPauseError,
   type ScriptProvider,
 } from '../lib/scriptProvider';
 import { savePreferences, clearPreferences } from '../lib/preferencesStorage';
@@ -30,7 +31,6 @@ import type { MeditationStyle } from '../types';
 
 const GENERATION_ERROR =
   'No pudimos preparar tu meditación. Tus respuestas siguen acá. Podés volver a intentarlo.';
-
 
 function persistGuestProgressFromSession(
   session: ReturnType<typeof createInitialSession>,
@@ -64,6 +64,9 @@ export function useSession() {
   const generationRef = useRef<AbortController | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
+  const safetySeen = useRef(false);
+  if (session.step === 'safety') safetySeen.current = true;
 
   const cancelGeneration = useCallback(() => {
     generationRef.current?.abort();
@@ -247,8 +250,17 @@ export function useSession() {
           return next;
         });
         return true;
-      } catch {
+      } catch (error) {
         if (generationRef.current !== request || request.signal.aborted) return false;
+        if (error instanceof ScriptSafetyPauseError) {
+          setSession((s) => ({
+            ...s,
+            safetyTriggered: true,
+            safetyText: '',
+            step: 'safety',
+          }));
+          return false;
+        }
         observe('script_error', measureScriptGeneration(generationStarted));
         setGenerationError(GENERATION_ERROR);
         return false;
@@ -267,7 +279,8 @@ export function useSession() {
     const prev = sessionRef.current;
     if (!prev.consent.sessionProcessing) return false;
 
-    if (prev.useAiEngine && prev.aiAvailable) {
+    // Sólo se puede elegir cuando la app lo ofreció (motor propio o paquete).
+    if (prev.useAiEngine) {
       setSession((s) => ({ ...s, step: 'ai-consent' }));
       return true;
     }
@@ -422,6 +435,7 @@ export function useSession() {
     session,
     isGenerating,
     generationError,
+    safetySeen: safetySeen.current,
     setStep,
     updateConsent,
     updateCheckIn,

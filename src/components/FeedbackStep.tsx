@@ -3,6 +3,8 @@ import { PRICE_OPTIONS, type PriceOption } from '../types';
 import type { SessionApi } from '../hooks/useSession';
 import { productFunnel } from '../lib/productFunnel';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
+import { PackCard } from './PackCard';
+import { packsEnabled } from '../lib/pack';
 import { BetaComments } from './BetaComments';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { isSoftAccountNudgeDismissed } from '../lib/softAccountNudgeStorage';
@@ -87,42 +89,47 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
         </div>
       </div>
 
+      <PackCard sessionApi={sessionApi} />
+
       {shouldOfferSoftAccountNudge() && (
         <SoftAccountNudge locale={sessionApi.session.checkIn.voiceVariant} />
       )}
 
       <BetaComments />
 
-      <details className="collapsible-details">
-        <summary>Ayudanos a pensar futuras opciones</summary>
-        <fieldset className="field">
-          <legend>¿Cuál opción elegirías?</legend>
-          <p className="field-hint">Es una encuesta opcional. No se cobra nada.</p>
-          <div className="price-options">
-            {(Object.keys(PRICE_OPTIONS) as PriceOption[]).map((key) => {
-              const opt = PRICE_OPTIONS[key];
-              return (
-                <label
-                  key={key}
-                  className={`price-option${selectedPrice === key ? ' selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="price"
-                    checked={selectedPrice === key}
-                    onChange={() => sessionApi.setSelectedPrice(key)}
-                  />
-                  <span className="price-option-body">
-                    <span className="price-amount">{opt.amount}</span>
-                    <span className="price-label"> — {opt.label}</span>
-                    <span className="field-hint">{opt.description}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      </details>
+      {/* La encuesta de precios confunde al lado de un precio real. */}
+      {!packsEnabled() && (
+        <details className="collapsible-details">
+          <summary>Ayudanos a pensar futuras opciones</summary>
+          <fieldset className="field">
+            <legend>¿Cuál opción elegirías?</legend>
+            <p className="field-hint">Es una encuesta opcional. No se cobra nada.</p>
+            <div className="price-options">
+              {(Object.keys(PRICE_OPTIONS) as PriceOption[]).map((key) => {
+                const opt = PRICE_OPTIONS[key];
+                return (
+                  <label
+                    key={key}
+                    className={`price-option${selectedPrice === key ? ' selected' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="price"
+                      checked={selectedPrice === key}
+                      onChange={() => sessionApi.setSelectedPrice(key)}
+                    />
+                    <span className="price-option-body">
+                      <span className="price-amount">{opt.amount}</span>
+                      <span className="price-label"> — {opt.label}</span>
+                      <span className="field-hint">{opt.description}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        </details>
+      )}
     </StepLayout>
   );
 }
