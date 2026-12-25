@@ -5,6 +5,7 @@ import {
   SAFETY_LIMIT,
   SAFETY_MESSAGE,
 } from '../lib/safetyDetector';
+import { CRISIS_LINES } from '../lib/crisisLines';
 import { createManualDiarySources } from '../lib/contextSources';
 import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
@@ -47,6 +48,31 @@ export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
         <p className="field-hint">
           Línea nacional de Argentina: gratuita, confidencial, las 24 horas.
         </p>
+        <details className="crisis-lines">
+          <summary>Estoy en otro país</summary>
+          <ul>
+            {CRISIS_LINES.map(({ country, phone, dial, note, source }) => (
+              <li key={country}>
+                <a className="crisis-line-call" href={`tel:${dial}`}>
+                  {country}: <span className="safety-phone">{phone}</span>
+                </a>
+                <span className="field-hint">
+                  {note}{' '}
+                  <a href={source} target="_blank" rel="noopener noreferrer">
+                    Fuente
+                    <span className="sr-only">
+                      {' '}
+                      de la línea de {country} (se abre en otra pestaña)
+                    </span>
+                  </a>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="field-hint">
+            Si tu país no está, llamá al servicio de emergencias local.
+          </p>
+        </details>
         <p>{SAFETY_LIMIT}</p>
         <ul className="safety-actions">
           {SAFETY_ACTIONS.map((action) => (
