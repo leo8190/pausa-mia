@@ -2,6 +2,10 @@ import { buildAccountApiUrl } from './accountApiUrl';
 
 /** Único dato del paquete en el dispositivo. Va aparte: borrar la sesión no lo toca. */
 export const PACK_KEY = 'mam-pack';
+/** Dura lo que la pestaña. No dice por qué: sólo que en esta visita no se ofrece nada. */
+const NO_OFFERS_KEY = 'mam-no-offers';
+/** Igual que en server/packs.mjs. */
+const MAX_DELIVERIES_PER_USE = 3;
 const TIMEOUT_MS = 12_000;
 const CODE_PATTERN = /^PAUSA(-[2-9A-Z]{4}){3}$/;
 
@@ -34,8 +38,10 @@ export function packsEnabled(): boolean {
 
 interface StoredPack {
   code: string;
-  /** Intento en curso: repetirlo no descuenta otra pausa. */
+  /** Pausa sin escuchar todavía: repetirla no descuenta otra. */
   useId?: string;
+  /** Veces que ya llegó el guion de esa pausa. */
+  deliveries?: number;
 }
 
 // Copia en memoria, por si el navegador no deja guardar.
@@ -83,15 +89,49 @@ export function removePackCode(): void {
 
 export function packRequestHeaders(code: string): Record<string, string> {
   const stored = read();
-  const useId = (stored?.code === code && stored.useId) || crypto.randomUUID();
-  write({ code, useId });
+  const current: StoredPack =
+    stored?.code === code && stored.useId
+      ? stored
+      : { code, useId: crypto.randomUUID() };
+  const useId = current.useId!;
+  write(current);
   return { 'X-Pausa-Pack': code, 'X-Pausa-Use': useId };
 }
 
-/** El guion llegó y sirve: el próximo pedido ya es otra pausa. */
+/** El guion llegó. Si se pierde antes de escucharlo, se puede volver a crear. */
+export function markPackDelivery(): void {
+  const stored = read();
+  if (stored) write({ ...stored, deliveries: (stored.deliveries ?? 0) + 1 });
+}
+
+export function hasUnheardPackPause(): boolean {
+  const deliveries = read()?.deliveries ?? 0;
+  return deliveries > 0 && deliveries < MAX_DELIVERIES_PER_USE;
+}
+
+/** Ya se escuchó, o no admite más intentos: el próximo pedido es otra pausa. */
 export function finishPackUse(): void {
   const stored = read();
   if (stored) write({ code: stored.code });
+}
+
+let noOffers = false;
+
+export function stopPackOffers(): void {
+  try {
+    sessionStorage.setItem(NO_OFFERS_KEY, '1');
+  } catch {
+    // Queda en memoria hasta cerrar la página.
+    noOffers = true;
+  }
+}
+
+export function packOffersStopped(): boolean {
+  try {
+    return noOffers || sessionStorage.getItem(NO_OFFERS_KEY) === '1';
+  } catch {
+    return noOffers;
+  }
 }
 
 let voiceCode: string | null = null;

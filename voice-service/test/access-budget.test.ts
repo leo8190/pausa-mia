@@ -57,19 +57,45 @@ describe('Leonardo access tokens', () => {
 describe('Leonardo daily character budget', () => {
   it('lo gratuito no toca la parte de quien pagó, ni después de reiniciar', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'pausa-budget-')), 'budget.json');
+    const PACK = { subject: 'pack_abcdefgh', maxChars: 100 };
     const open = () => new DailyCharBudget(100, file, () => NOW, 60);
     let budget = open();
     assert.equal(budget.availableChars(), 40);
     assert.equal(budget.reserve(41).ok, false);
-    assert.equal(budget.reserve(30, undefined, true).ok, true);
+    assert.equal(budget.reserve(30, undefined, PACK).ok, true);
     // Lo que gasta quien pagó sale de su parte, no de la gratuita.
     assert.equal(budget.availableChars(), 40);
     assert.equal(budget.reserve(40).ok, true);
     budget = open();
     assert.equal(budget.reserve(1).ok, false);
-    assert.equal(budget.reserve(31, undefined, true).ok, false);
-    assert.equal(budget.reserve(30, undefined, true).ok, true);
-    assert.equal(budget.reserve(1, undefined, true).ok, false);
+    assert.equal(budget.reserve(31, undefined, PACK).ok, false);
+    assert.equal(budget.reserve(30, undefined, PACK).ok, true);
+    assert.equal(budget.reserve(1, undefined, PACK).ok, false);
+  });
+
+  it('ningún paquete ni regalo gasta más que su parte del día', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'pausa-budget-')), 'budget.json');
+    let now = NOW;
+    const open = () => new DailyCharBudget(100, file, () => now, 60);
+    const one = { subject: 'pack_aaaaaaaa', maxChars: 30 };
+    const other = { subject: 'pack_bbbbbbbb', maxChars: 30 };
+    const gift = { subject: 'gift_aaaaaaaa', maxChars: 15 };
+    assert.equal(open().reserve(30, undefined, one).ok, true);
+    // El tope sobrevive a un reinicio y no toca el de otro comprador.
+    const budget = open();
+    assert.equal(budget.reserve(1, undefined, one).ok, false);
+    assert.equal(budget.reserve(30, undefined, other).ok, true);
+    assert.equal(budget.reserve(15, undefined, gift).ok, true);
+    assert.equal(budget.reserve(1, undefined, gift).ok, false);
+    assert.equal(budget.availableChars(), 25);
+    now += 24 * 3600 * 1000;
+    assert.equal(budget.reserve(30, undefined, one).ok, true);
+  });
+
+  it('con un contador de paquete dañado no genera voz', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'pausa-budget-')), 'budget.json');
+    writeFileSync(file, '{"day":"2026-10-07","usedChars":5,"packChars":{"x":5}}');
+    assert.equal(new DailyCharBudget(100, file, () => NOW).reserve(1).ok, false);
   });
 
   it('reserves until the ceiling and resets on the next UTC day', () => {
@@ -133,6 +159,8 @@ describe('Leonardo endpoint auth and spend control (offline fake HTTP only)', ()
       LEONARDO_ACCESS_SECRET: SECRET,
       LEONARDO_DAILY_CHAR_BUDGET: budgetChars,
       LEONARDO_PACK_RESERVED_CHARS: reservedChars,
+      LEONARDO_PACK_DAILY_CHAR_BUDGET: budgetChars,
+      LEONARDO_GIFT_DAILY_CHAR_BUDGET: budgetChars,
       ARG_TTS_BACKEND: 'mock',
       ARG_ALLOWED_ORIGINS: 'https://localhost',
       ARG_REQUIRE_ORIGIN: 'true',

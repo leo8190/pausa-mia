@@ -18,6 +18,7 @@ import { scanTextForDanger } from './safetyDetector';
 import {
   clearPackVoice,
   finishPackUse,
+  markPackDelivery,
   getPackCode,
   packRequestHeaders,
   packsEnabled,
@@ -139,20 +140,33 @@ export class AiScriptProvider implements ScriptProvider {
     context.signal?.addEventListener('abort', cancel, { once: true });
     const timeout = setTimeout(cancel, 30000);
     try {
-      const res = await fetch(this.apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(this.packCode ? packRequestHeaders(this.packCode) : {}),
-        },
-        body: serializeAiTransmissionPayload(payload),
-        signal: request.signal,
-      });
+      const send = () =>
+        fetch(this.apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(this.packCode ? packRequestHeaders(this.packCode) : {}),
+          },
+          body: serializeAiTransmissionPayload(payload),
+          signal: request.signal,
+        });
+      const conflict = async (response: Response) => {
+        if (response.status !== 409) return null;
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        return body?.error ?? null;
+      };
 
-      if (res.status === 409) {
-        const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        if (body?.error === 'SAFETY_PAUSE') throw new ScriptSafetyPauseError();
+      let res = await send();
+      let reason = await conflict(res);
+      if (this.packCode && reason === 'PACK_USE_SPENT') {
+        // Esa pausa ya se repitió todo lo posible: se usa otra, una sola vez.
+        finishPackUse();
+        res = await send();
+        reason = await conflict(res);
       }
+      if (reason === 'SAFETY_PAUSE') throw new ScriptSafetyPauseError();
       if (!res.ok) throw new Error(`AI server error: ${res.status}`);
 
       const data = (await res.json()) as { script: GeneratedScript };
@@ -177,7 +191,7 @@ export class AiScriptProvider implements ScriptProvider {
       }
 
       if (this.packCode) {
-        finishPackUse();
+        markPackDelivery();
         activatePackVoice(this.packCode);
       }
       return {

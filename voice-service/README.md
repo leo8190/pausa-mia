@@ -10,10 +10,10 @@ en Git; la imagen Docker lo descarga en el build.
 
 ## Endpoints
 
-| Método | Ruta       | Respuesta                                      |
-| ------ | ---------- | ---------------------------------------------- |
-| GET    | `/health`  | JSON `{ ok, backend, maxTextChars }`           |
-| POST   | `/v1/tts`  | Cuerpo JSON `{ "text": "..." }` → `audio/wav`  |
+| Método | Ruta      | Respuesta                                     |
+| ------ | --------- | --------------------------------------------- |
+| GET    | `/health` | JSON `{ ok, backend, maxTextChars }`          |
+| POST   | `/v1/tts` | Cuerpo JSON `{ "text": "..." }` → `audio/wav` |
 
 Errores: JSON `{ "error", "code" }` con 4xx/5xx.
 
@@ -174,7 +174,7 @@ El adaptador separado conserva `/v1/tts` de Piper y agrega:
   `generationVerified`. Es sólo una lectura local; no genera audio ni consume
   HeyGen. No informa la clave ni el texto de una sesión.
 - `POST /v1/leonardo/tts`: `{ "text": "…", "voiceId":
-  "db2a543de8bd431899957059671861b4", "deliverySpeed": 0.85 }`, con
+"db2a543de8bd431899957059671861b4", "deliverySpeed": 0.85 }`, con
   `X-Pausa-Voice-Consent: session`. Rechaza otra identidad, velocidad, campos
   adicionales o más de 800 caracteres. Devuelve WAV/MP3 según los bytes reales,
   con las cabeceras `X-Pausa-Voice-Provider`, `X-Pausa-Voice-Id` y
@@ -192,7 +192,9 @@ proveedor puede cobrarlas.
 
 `LEONARDO_PACK_RESERVED_CHARS` aparta una parte del tope global para quien compró un
 paquete: invitados, cuentas y pausas de regalo no la pueden usar. Sin esa variable no se
-aparta nada.
+aparta nada. `LEONARDO_PACK_DAILY_CHAR_BUDGET` y `LEONARDO_GIFT_DAILY_CHAR_BUDGET` son el
+tope diario de cada paquete y de cada regalo; sin ellas, un paquete o un regalo no genera
+voz nueva.
 
 El token de invitado se ata a un identificador HMAC de conexión y día. En Fly se usa
 sólo `Fly-Client-IP`; fuera de Fly se ignoran los encabezados reenviados

@@ -22,11 +22,15 @@ flowchart LR
 
 - El navegador nunca decide si algo está pago: el servidor le pregunta a Mercado Pago por
   esa orden, y exige aprobado, en pesos, por el total y sin devolución.
+- Antes de cobrar otra vez se consulta el pago anterior; si no se puede consultar, no se
+  cobra. Una orden sin pagar se borra a los 30 días y sólo si Mercado Pago confirma que
+  nadie la pagó. El enlace de pago vence a los 3 días.
 - El código se guarda antes de ir a pagar, así cerrar la pestaña no pierde la compra.
 - Una pausa se descuenta sólo si el guion salió entero. Repetir el mismo intento no gasta
-  otra (hasta 3 entregas).
-- Una devolución hecha en Mercado Pago anula el paquete en la siguiente consulta, a más
-  tardar a las 24 horas.
+  otra (hasta 3 entregas), y se puede repetir hasta escucharla, también tras recargar.
+- Una devolución o un contracargo anula el paquete. Se revisa al usarlo, como mucho una vez
+  por día. Que un pago no aparezca en la búsqueda no lo anula: Mercado Pago sólo muestra los
+  últimos 12 meses.
 - El registro guarda hash del código, orden, precio, fechas y usos. Nada personal.
 
 ## Cuántas pausas de regalo
@@ -36,6 +40,9 @@ regalo de 5 minutos cuesta US$ 0,07 y diez, US$ 0,72. Con el precio propuesto de
 quedan unos US$ 2,4 por paquete, antes de impuestos: cada venta paga unos 33 regalos. O sea,
 el margen se sostiene si compra al menos 1 de cada 33 personas que prueban. Con 100 por día
 se podían ir US$ 7 diarios sin ninguna venta. Si más gente compra, se puede subir.
+
+Cada conexión puede pedir 2 regalos por día y empezar 10 compras por hora, para que un
+script no deje a todos sin nada. La dirección se usa en memoria y no se guarda.
 
 Los regalos usan la voz de la parte gratuita, nunca la apartada para quien pagó. Si no hay
 más regalos, la app lo dice y las pausas de siempre siguen igual.
@@ -53,8 +60,10 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
    incluida la revisión del texto libre en el servidor.
 2. En `voice-service/fly.toml`, subir `LEONARDO_DAILY_CHAR_BUDGET` de 3.000 a 12.000 letras
    por día y sumar `LEONARDO_PACK_RESERVED_CHARS` con 8.500. Una pausa nueva de 5 minutos
-   usa unas 1.700, así que lo apartado alcanza para un paquete entero en un día. Quedan
-   3.500 para lo gratuito. Costo máximo estimado: US$ 0,18 a 0,35 por día. Desplegar la
+   usa unas 1.700. Quedan 3.500 para lo gratuito. Sumar también `LEONARDO_PACK_DAILY_CHAR_BUDGET` con 4.250 (cada
+   paquete, unas 2 pausas de 5 minutos por día: así alcanza para dos compradores) y
+   `LEONARDO_GIFT_DAILY_CHAR_BUDGET` con 1.800 (cada regalo). Pasado el tope sigue con otra
+   voz. Costo máximo estimado: US$ 0,18 a 0,35 por día. Desplegar la
    voz antes que la venta.
 3. Actualizar la política de privacidad: nombra a Mercado Pago y deja de decir «sin
    inteligencia artificial».

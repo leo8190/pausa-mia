@@ -21,8 +21,8 @@ import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { prefetchPlaybackStep } from './lib/playbackChunk';
 import { PlaybackLoader } from './components/PlaybackLoader';
 
-/** Recargar a mitad de camino vuelve acá sin recordar que se usaba una pausa comprada. */
-const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
+/** Recargar vuelve acá sin recordar que se usaba una pausa del paquete. El resumen trae la suya. */
+const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context']);
 
 function App() {
   const sessionApi = useSession();

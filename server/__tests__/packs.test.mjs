@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,8 @@ const IPHONE = 'capacitor://localhost';
 const RETURN_URL = `${WEB}/pausa-mia/`;
 const SECRET = 'x'.repeat(40);
 const PRICE = 4900;
+const DAY = 86_400_000;
+const PAID = [{ id: '1', state: 'ok' }];
 
 let dir;
 let clock;
@@ -27,7 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function makeService(payments = {}) {
+function makeService(payments = {}, options = {}) {
   return createPackService({
     priceArs: PRICE,
     returnUrls: [RETURN_URL],
@@ -35,9 +37,10 @@ function makeService(payments = {}) {
     now: () => clock,
     payments: {
       createCheckout: vi.fn(async () => 'https://www.mercadopago.com.ar/checkout/x'),
-      countPaid: vi.fn(async () => 1),
+      findPayments: vi.fn(async () => PAID),
       ...payments,
     },
+    ...options,
   });
 }
 
@@ -70,28 +73,53 @@ describe('configuración', () => {
 describe('Mercado Pago', () => {
   const order = { orderId: 'orden-1', priceArs: PRICE };
   const payment = {
+    id: 123,
     external_reference: 'orden-1',
     status: 'approved',
     currency_id: 'ARS',
     transaction_amount: PRICE,
     transaction_amount_refunded: 0,
   };
-  const paidWith = (results) =>
-    createMercadoPago('t', async () => Response.json({ results })).countPaid(order);
+  const statesOf = async (results) =>
+    (
+      await createMercadoPago('t', async () => Response.json({ results })).findPayments(
+        order,
+      )
+    ).map(({ state }) => state);
 
-  it('sólo cuenta pagos completos, en pesos, de esta orden y no devueltos', async () => {
-    expect(await paidWith([payment])).toBe(1);
-    expect(await paidWith([{ ...payment, transaction_amount: '4900.00' }])).toBe(1);
-    for (const change of [
-      { status: 'pending' },
-      { status: 'rejected' },
-      { status: 'refunded' },
-      { currency_id: 'USD' },
-      { transaction_amount: 1 },
-      { transaction_amount_refunded: PRICE },
-      { external_reference: 'otra' },
+  it('sólo da por bueno un pago completo, en pesos, de esta orden y no devuelto', async () => {
+    expect(await statesOf([payment])).toEqual(['ok']);
+    expect(await statesOf([{ ...payment, transaction_amount: '4900.00' }])).toEqual([
+      'ok',
+    ]);
+    for (const [change, state] of [
+      [{ status: 'pending' }, 'open'],
+      [{ status: 'in_mediation' }, 'open'],
+      [{ currency_id: 'USD' }, 'open'],
+      [{ transaction_amount: 1 }, 'open'],
+      [{ status: 'rejected' }, 'none'],
+      [{ status: 'cancelled' }, 'none'],
+      [{ status: 'refunded' }, 'void'],
+      [{ status: 'charged_back' }, 'void'],
+      [{ transaction_amount_refunded: PRICE }, 'void'],
     ])
-      expect(await paidWith([{ ...payment, ...change }])).toBe(0);
+      expect(await statesOf([{ ...payment, ...change }])).toEqual([state]);
+    expect(await statesOf([{ ...payment, external_reference: 'otra' }])).toEqual([]);
+  });
+  it('busca en todo el año y el enlace de pago vence', async () => {
+    const send = vi.fn(async () =>
+      Response.json({ results: [], init_point: 'https://www.mercadopago.com.ar/x' }),
+    );
+    const mercadoPago = createMercadoPago('t', send);
+    await mercadoPago.findPayments(order);
+    expect(send.mock.calls[0][0]).toContain('begin_date=NOW-364DAYS');
+    await mercadoPago.createCheckout({ ...order, returnUrl: RETURN_URL });
+    const { expires, expiration_date_to: until } = JSON.parse(
+      send.mock.calls[1][1].body,
+    );
+    expect(expires).toBe(true);
+    expect(until).toMatch(/-03:00$/);
+    expect(Math.round((Date.parse(until) - Date.now()) / DAY)).toBe(3);
   });
   it('no manda a la persona a un sitio que no sea Mercado Pago', async () => {
     const create = (init_point) =>
@@ -107,57 +135,59 @@ describe('Mercado Pago', () => {
 
 describe('pausas del paquete', () => {
   it('sin pago no hay pausas; con pago son exactamente 5', async () => {
-    const countPaid = vi.fn(async () => 0);
-    const service = makeService({ countPaid });
+    const findPayments = vi.fn(async () => []);
+    const service = makeService({ findPayments });
     const { code } = await service.startCheckout(WEB);
     expect(await service.status(code)).toMatchObject({ paid: false, remaining: 0 });
-    expect(() => service.reserve(code, randomUUID())).toThrow('PACK_EMPTY');
-    countPaid.mockResolvedValue(1);
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
+    findPayments.mockResolvedValue(PAID);
     clock += 5_000;
     expect(await service.status(code)).toMatchObject({ paid: true, remaining: 5 });
-    for (let i = 0; i < 5; i += 1) service.reserve(code, randomUUID()).deliver();
-    expect(() => service.reserve(code, randomUUID())).toThrow('PACK_EMPTY');
+    for (let i = 0; i < 5; i += 1)
+      (await service.reserve(code, randomUUID())).deliver();
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
   });
-  it('dos pedidos a la vez no gastan más de lo que hay', () => {
+  it('dos pedidos a la vez no gastan más de lo que hay', async () => {
     const service = makeService();
     const code = service.startTrial();
-    const first = service.reserve(code, randomUUID());
-    expect(() => service.reserve(code, randomUUID())).toThrow('PACK_EMPTY');
+    const first = await service.reserve(code, randomUUID());
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
     first.release();
-    service.reserve(code, randomUUID()).deliver();
-    expect(() => service.reserve(code, randomUUID())).toThrow('PACK_EMPTY');
+    (await service.reserve(code, randomUUID())).deliver();
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
   });
   it('repetir el mismo intento no descuenta otra, hasta 3 veces', async () => {
     const service = makeService();
     const { code } = await service.startCheckout(WEB);
     await service.status(code);
     const use = randomUUID();
-    for (let i = 0; i < 3; i += 1) service.reserve(code, use).deliver();
+    for (let i = 0; i < 3; i += 1) (await service.reserve(code, use)).deliver();
     expect((await service.status(code)).remaining).toBe(4);
-    expect(() => service.reserve(code, use)).toThrow('PACK_USE_SPENT');
+    await expect(service.reserve(code, use)).rejects.toThrow('PACK_USE_SPENT');
   });
   it('conserva las pausas al reiniciar y no guarda el código', async () => {
     const service = makeService();
     const { code } = await service.startCheckout(WEB);
     await service.status(code);
-    service.reserve(code, randomUUID()).deliver();
-    service.reserve(code, randomUUID());
+    (await service.reserve(code, randomUUID())).deliver();
+    await service.reserve(code, randomUUID());
     expect(await makeService().status(code)).toMatchObject({ remaining: 4 });
     expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toContain(code);
   });
   it('una devolución anula el paquete y una caída de Mercado Pago no', async () => {
-    const countPaid = vi.fn(async () => 1);
-    const service = makeService({ countPaid });
+    const findPayments = vi.fn(async () => PAID);
+    const service = makeService({ findPayments });
     const { code } = await service.startCheckout(WEB);
     await service.status(code);
     clock += 86_400_001;
-    countPaid.mockRejectedValueOnce(new Error('caído'));
+    findPayments.mockRejectedValueOnce(new Error('caído'));
     expect((await service.status(code)).remaining).toBe(5);
-    countPaid.mockResolvedValue(0);
+    clock += 60_001;
+    findPayments.mockResolvedValue([{ id: '1', state: 'void' }]);
     expect((await service.status(code)).remaining).toBe(0);
   });
   it('reintentar un pago conserva el código', async () => {
-    const service = makeService({ countPaid: async () => 0 });
+    const service = makeService({ findPayments: async () => [] });
     const { code } = await service.startCheckout(WEB);
     expect((await service.startCheckout(WEB, code)).code).toBe(code);
     expect((await service.startCheckout(WEB, service.startTrial())).code).not.toBe(
@@ -165,15 +195,155 @@ describe('pausas del paquete', () => {
     );
   });
   it('si el pago anterior ya entró, no cobra dos veces', async () => {
-    const countPaid = vi.fn(async () => 0);
-    const service = makeService({ countPaid });
+    const findPayments = vi.fn(async () => []);
+    const service = makeService({ findPayments });
     const { code } = await service.startCheckout(WEB);
-    countPaid.mockResolvedValue(1);
+    findPayments.mockResolvedValue(PAID);
     expect(await service.startCheckout(WEB, code)).toEqual({ code, checkoutUrl: null });
+  });
+  it('quien pagó y vuelve a los 31 días conserva su compra', async () => {
+    const findPayments = vi.fn(async () => []);
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    clock += 31 * DAY;
+    findPayments.mockRejectedValue(new Error('caído'));
+    await service.startCheckout(WEB);
+    await vi.waitFor(() => expect(findPayments).toHaveBeenCalledTimes(1));
+    // Consulta fallida: la orden sigue.
+    await expect(service.status(code)).rejects.toThrow('PAYMENT_CHECK_FAILED');
+    findPayments.mockClear();
+    clock += 2 * DAY;
+    findPayments.mockResolvedValue(PAID);
+    await service.startCheckout(WEB);
+    await vi.waitFor(() => expect(findPayments).toHaveBeenCalledOnce());
+    expect(await service.status(code)).toMatchObject({ remaining: 5 });
+  });
+  it('una orden vieja se borra sólo si nadie la pagó', async () => {
+    const findPayments = vi.fn(async () => [{ id: '9', state: 'open' }]);
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    clock += 31 * DAY;
+    await service.startCheckout(WEB);
+    await vi.waitFor(() => expect(findPayments).toHaveBeenCalled());
+    await expect(service.status(code)).resolves.toMatchObject({ paid: false });
+    clock += 2 * DAY;
+    findPayments.mockResolvedValue([{ id: '9', state: 'none' }]);
+    await service.startCheckout(WEB);
+    await vi.waitFor(() =>
+      expect(service.status(code)).rejects.toThrow('PACK_NOT_FOUND'),
+    );
+  });
+  it('si cambió el precio, consulta antes de cobrar y respeta el enlace viejo', async () => {
+    const findPayments = vi.fn(async () => []);
+    const createCheckout = vi.fn(async () => 'https://www.mercadopago.com.ar/x');
+    const payments = { findPayments, createCheckout };
+    const { code } = await makeService(payments).startCheckout(WEB);
+    const dearer = makeService(payments, { priceArs: 7900 });
+    expect((await dearer.startCheckout(WEB, code)).code).toBe(code);
+    expect(createCheckout.mock.lastCall[0].priceArs).toBe(7900);
+    await dearer.status(code);
+    expect(findPayments.mock.lastCall[0].priceArs).toBe(PRICE);
+    findPayments.mockResolvedValue(PAID);
+    expect(await dearer.startCheckout(WEB, code)).toEqual({ code, checkoutUrl: null });
+    expect(createCheckout).toHaveBeenCalledTimes(2);
+  });
+  it('si no puede consultar el pago anterior, no cobra otra vez', async () => {
+    const findPayments = vi.fn(async () => []);
+    const createCheckout = vi.fn(async () => 'https://www.mercadopago.com.ar/x');
+    const service = makeService({ findPayments, createCheckout });
+    const { code } = await service.startCheckout(WEB);
+    findPayments.mockRejectedValue(new Error('caído'));
+    await expect(service.startCheckout(WEB, code)).rejects.toThrow(
+      'PAYMENT_CHECK_FAILED',
+    );
+    expect(createCheckout).toHaveBeenCalledOnce();
+  });
+  it('tras una devolución, la compra nueva trae 5 pausas y otro código', async () => {
+    const findPayments = vi.fn(async () => PAID);
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    await service.status(code);
+    for (let i = 0; i < 3; i += 1)
+      (await service.reserve(code, randomUUID())).deliver();
+    findPayments.mockResolvedValue([{ id: '1', state: 'void' }]);
+    const again = await service.startCheckout(WEB, code);
+    expect(again.code).not.toBe(code);
+    // Devuelto no es «esperando el pago».
+    expect(await service.status(code)).toMatchObject({ paid: true, remaining: 0 });
+    findPayments.mockResolvedValue([{ id: '2', state: 'ok' }]);
+    expect(await service.status(again.code)).toMatchObject({ remaining: 5 });
+  });
+  it('un pago que ya no aparece en la búsqueda no es una devolución', async () => {
+    const findPayments = vi.fn(async () => PAID);
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    await service.status(code);
+    clock += 400 * DAY;
+    findPayments.mockResolvedValue([]);
+    expect(await service.status(code)).toMatchObject({ remaining: 5 });
+    expect(findPayments).toHaveBeenCalledTimes(2);
+  });
+  it('dos consultas a la vez comparten la respuesta', async () => {
+    const answers = [];
+    const findPayments = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    const first = service.status(code);
+    clock += 5_000;
+    const second = service.status(code);
+    expect(answers).toHaveLength(1);
+    answers[0](PAID);
+    expect((await first).remaining).toBe(5);
+    expect((await second).remaining).toBe(5);
+  });
+  it('usar una pausa revisa la devolución una vez por día', async () => {
+    const findPayments = vi.fn(async () => PAID);
+    const service = makeService({ findPayments });
+    const { code } = await service.startCheckout(WEB);
+    (await service.reserve(code, randomUUID())).deliver();
+    findPayments.mockResolvedValue([{ id: '1', state: 'void' }]);
+    (await service.reserve(code, randomUUID())).deliver();
+    clock += DAY + 1;
+    await expect(service.reserve(code, randomUUID())).rejects.toThrow('PACK_EMPTY');
+  });
+  it('si el disco falla al entregar, no se cae, descuenta igual y reintenta', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const logger = { error: vi.fn() };
+      const service = makeService({}, { logger });
+      const code = service.startTrial();
+      const use = await service.reserve(code, randomUUID());
+      const blocked = join(dir, 'packs.json.tmp');
+      mkdirSync(blocked);
+      expect(() => use.deliver()).not.toThrow();
+      expect((await service.status(code)).remaining).toBe(0);
+      expect(logger.error.mock.calls.flat().join()).not.toContain(code);
+      // Tampoco entrega un código que no pudo guardar.
+      expect(() => service.startTrial()).toThrow();
+      rmSync(blocked, { recursive: true });
+      vi.advanceTimersByTime(30_000);
+      expect((await makeService().status(code)).remaining).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('una sola conexión no agota los regalos ni las compras de todos', async () => {
+    const service = makeService();
+    const home = '2800:810:1:2';
+    service.startTrial(`${home}::1`);
+    service.startTrial(`${home}:9:9:9:9`);
+    expect(() => service.startTrial(`${home}::3`)).toThrow('TRIALS_EXHAUSTED');
+    expect(service.startTrial('200.1.1.1')).toMatch(/^PAUSA-/);
+    for (let i = 0; i < 10; i += 1) await service.startCheckout(WEB, null, '200.1.1.1');
+    await expect(service.startCheckout(WEB, null, '200.1.1.1')).rejects.toThrow(
+      'PACK_RATE_LIMIT',
+    );
+    await service.startCheckout(WEB, null, '200.1.1.2');
+    expect(readFileSync(join(dir, 'packs.json'), 'utf-8')).not.toMatch(/200\.1|2800/);
   });
   it('limita las pausas de regalo por día', () => {
     const service = makeService();
-    for (let i = 0; i < 10; i += 1) service.startTrial();
+    for (let i = 0; i < 10; i += 1) service.startTrial(`10.0.0.${i}`);
     expect(() => service.startTrial()).toThrow('TRIALS_EXHAUSTED');
     clock += 86_400_001;
     expect(service.startTrial()).toMatch(/^PAUSA-/);
@@ -253,6 +423,26 @@ describe('por HTTP', () => {
       }),
     );
   });
+  it('si la persona se va mientras se confirma el pago, no se llama a la IA', async () => {
+    const release = vi.fn();
+    let confirm;
+    const reserve = vi.fn(() => new Promise((resolve) => (confirm = resolve)));
+    await start({ packs: { ...makeService(), reserve } });
+    const leave = new AbortController();
+    const request = fetch(`${url}/api/generate-script`, {
+      method: 'POST',
+      headers: { Origin: WEB },
+      body: '{}',
+      signal: leave.signal,
+    }).catch(() => null);
+    await vi.waitFor(() => expect(reserve).toHaveBeenCalled());
+    leave.abort();
+    await request;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    confirm({ release, deliver: vi.fn() });
+    await vi.waitFor(() => expect(release).toHaveBeenCalled());
+    expect(generateScript).not.toHaveBeenCalled();
+  });
   it('sin código o con uno inventado no llega a la IA', async () => {
     await start();
     expect((await post('/api/generate-script')).status).toBe(404);
@@ -268,13 +458,13 @@ describe('por HTTP', () => {
     const voice = async () =>
       (await post('/api/account/voice-token', {}, { 'X-Pausa-Pack': code })).json();
     expect((await voice()).guest).toBe(true);
-    packs.reserve(code, randomUUID()).deliver();
+    (await packs.reserve(code, randomUUID())).deliver();
     const gift = await voice();
     expect(gift.guest).toBeUndefined();
     expect(gift.token).toContain('.gift_');
     code = (await packs.startCheckout(WEB)).code;
     await packs.status(code);
-    packs.reserve(code, randomUUID()).deliver();
+    (await packs.reserve(code, randomUUID())).deliver();
     const { token } = await voice();
     expect(token).toContain('.pack_');
     expect(token).not.toContain(code);

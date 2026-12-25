@@ -1,11 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import App from '../App';
 import { PackCard } from '../components/PackCard';
-import type { SessionApi } from '../hooks/useSession';
+import { SummaryStep } from '../components/SummaryStep';
+import { useSession, type SessionApi } from '../hooks/useSession';
+import { generateScript } from '../lib/scriptEngine';
 import {
   PACK_KEY,
   clearPackVoice,
+  finishPackUse,
   formatArs,
   getPackCode,
   packRequestHeaders,
@@ -32,6 +42,7 @@ const api = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   removePackCode();
   vi.stubEnv('VITE_PACKS_ENABLED', 'true');
   routes = {
@@ -151,6 +162,53 @@ describe('PackCard', () => {
   });
 });
 
+describe('visita', () => {
+  const progress = {
+    duration: 3 as const,
+    voiceVariant: 'es-AR' as const,
+    intention: 'calmar-ritmo' as const,
+    style: 'respiracion-natural' as const,
+    moment: 'ahora' as const,
+    experience: 'basica' as const,
+    meditationCompleted: true,
+    meditationCount: 1,
+  };
+  it('después de la ayuda, recargar no vuelve a ofrecer nada', async () => {
+    saveGuestProgress({ ...progress, step: 'summary' });
+    savePackCode(CODE);
+    routes.status = packStatus('paid', 5, 5);
+    const { result, unmount } = renderHook(() => useSession());
+    act(() => result.current.setStep('safety'));
+    expect(result.current.safetySeen).toBe(true);
+    unmount();
+    expect(renderHook(() => useSession()).result.current.safetySeen).toBe(true);
+    expect(Object.values(sessionStorage)).not.toContain('safety');
+  });
+  it('con el paquete apagado no guarda nada de la ayuda', () => {
+    vi.stubEnv('VITE_PACKS_ENABLED', '');
+    const { result } = renderHook(() => useSession());
+    act(() => result.current.setStep('safety'));
+    expect(sessionStorage).toHaveLength(0);
+  });
+  it('con una de regalo se puede ir y volver entre las dos opciones', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 1);
+    saveGuestProgress({ ...progress, step: 'summary' });
+    const { result } = renderHook(() => useSession());
+    act(() => result.current.setUseAiEngine(true));
+    const view = render(<SummaryStep sessionApi={result.current} />);
+    act(() => result.current.setUseAiEngine(false));
+    view.rerender(<SummaryStep sessionApi={result.current} />);
+    expect(screen.getByLabelText(/con ayuda de inteligencia/i)).toBeInTheDocument();
+    view.unmount();
+    // Tras recargar, la de regalo se vuelve a ofrecer en el resumen.
+    render(<SummaryStep sessionApi={result.current} />);
+    expect(
+      await screen.findByRole('button', { name: 'Crear una pausa nueva' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('uso de una pausa', () => {
   const context = {
     checkIn: {
@@ -173,6 +231,44 @@ describe('uso de una pausa', () => {
     const { useId } = JSON.parse(localStorage.getItem(PACK_KEY)!);
     expect(packRequestHeaders(CODE)['X-Pausa-Use']).toBe(useId);
     expect(packVoiceHeaders()).toEqual({});
+  });
+  const script = generateScript(context.checkIn, new Set(), {
+    sessionProcessing: true,
+    contextSources: [],
+  });
+  const usesSent = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).endsWith('generate-script'))
+      .map(([, init]) => (init!.headers as Record<string, string>)['X-Pausa-Use']);
+
+  it('si se pierde antes de escucharla, repetirla no gasta otra', async () => {
+    savePackCode(CODE);
+    routes['generate-script'] = () => reply({ script });
+    routes.status = packStatus('trial', 1, 0);
+    expect((await createAiProvider().generate(context)).engine).toBe('ai');
+    render(<PackCard sessionApi={api()} place="form" />);
+    expect(
+      await screen.findByRole('button', { name: 'Volver a crearla' }),
+    ).toBeInTheDocument();
+    await createAiProvider().generate(context);
+    finishPackUse();
+    await createAiProvider().generate(context);
+    const [first, second, third] = usesSent();
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+  it('agotados los intentos de una pausa, usa otra una sola vez', async () => {
+    savePackCode(CODE);
+    let calls = 0;
+    routes['generate-script'] = () =>
+      (calls += 1) === 1 ? reply({ error: 'PACK_USE_SPENT' }, 409) : reply({ script });
+    expect((await createAiProvider().generate(context)).engine).toBe('ai');
+    expect(new Set(usesSent()).size).toBe(2);
+    routes['generate-script'] = () => reply({ error: 'PACK_USE_SPENT' }, 409);
+    vi.mocked(fetch).mockClear();
+    expect((await createAiProvider().generate(context)).fallbackUsed).toBe(true);
+    expect(usesSent()).toHaveLength(2);
   });
   it('si el servidor ve peligro, no entrega otro guion', async () => {
     savePackCode(CODE);

@@ -159,7 +159,7 @@ function sendPackError(res, error) {
   }
 }
 
-async function handlePackRequest(req, res, pathname, packs, allowedOrigins) {
+async function handlePackRequest(req, res, pathname, packs, allowedOrigins, clientIp) {
   const origin = req.headers.origin;
   setCorsHeaders(req, res, allowedOrigins, false);
   res.setHeader('Cache-Control', 'no-store');
@@ -193,9 +193,9 @@ async function handlePackRequest(req, res, pathname, packs, allowedOrigins) {
   try {
     const { code } = (await readJsonBody(req)) ?? {};
     if (pathname === '/api/pack/trial') {
-      sendJson(res, 201, { code: packs.startTrial() });
+      sendJson(res, 201, { code: packs.startTrial(clientIp) });
     } else if (pathname === '/api/pack/checkout') {
-      sendJson(res, 201, await packs.startCheckout(origin, code));
+      sendJson(res, 201, await packs.startCheckout(origin, code, clientIp));
     } else if (pathname === '/api/pack/status') {
       sendJson(res, 200, await packs.status(code));
     } else {
@@ -223,6 +223,8 @@ export function createAppHandler(options = {}) {
     options.voiceGuestsEnabled ?? process.env.LEONARDO_GUESTS_ENABLED === 'true';
   const voiceTrustFlyProxy =
     options.voiceTrustFlyProxy ?? process.env.FLY_APP_NAME === 'pausa-mia-api';
+  const clientIpOf = (req) =>
+    voiceTrustFlyProxy ? req.headers['fly-client-ip'] : req.socket.remoteAddress;
 
   if (!store) {
     throw new Error('STORE_REQUIRED');
@@ -328,7 +330,14 @@ export function createAppHandler(options = {}) {
     }
 
     if (pathname.startsWith('/api/pack/')) {
-      await handlePackRequest(req, res, pathname, packs, allowedOrigins);
+      await handlePackRequest(
+        req,
+        res,
+        pathname,
+        packs,
+        allowedOrigins,
+        clientIpOf(req),
+      );
       return;
     }
 
@@ -344,20 +353,30 @@ export function createAppHandler(options = {}) {
         req.method === 'POST' &&
         getCorsAllowOrigin(req.headers.origin, allowedOrigins, false)
       ) {
+        // Se descuenta sólo un guion entregado entero. Una falla, una cancelación o
+        // la pantalla de ayuda no gastan nada.
         let use;
+        let closed = false;
+        res.once('close', () => {
+          closed = true;
+          if (res.statusCode === 200 && res.writableFinished) use?.deliver();
+          else use?.release();
+        });
         try {
-          use = packs.reserve(req.headers['x-pausa-pack'], req.headers['x-pausa-use']);
+          use = await packs.reserve(
+            req.headers['x-pausa-pack'],
+            req.headers['x-pausa-use'],
+          );
         } catch (error) {
           setCorsHeaders(req, res, allowedOrigins, false);
           sendPackError(res, error);
           return;
         }
-        // Se descuenta sólo un guion entregado entero. Una falla, una cancelación o
-        // la pantalla de ayuda no gastan nada.
-        res.once('close', () => {
-          if (res.statusCode === 200 && res.writableFinished) use.deliver();
-          else use.release();
-        });
+        // Se fue mientras confirmábamos el pago: no se le pide nada a la IA.
+        if (closed) {
+          use.release();
+          return;
+        }
       }
     }
 
@@ -615,10 +634,7 @@ export function createAppHandler(options = {}) {
           sendError(res, 403, 'ORIGIN_NOT_ALLOWED');
           return;
         }
-        const clientIp = voiceTrustFlyProxy
-          ? req.headers['fly-client-ip']
-          : req.socket.remoteAddress;
-        const access = issueGuestVoiceAccessToken(clientIp, voiceAccessSecret);
+        const access = issueGuestVoiceAccessToken(clientIpOf(req), voiceAccessSecret);
         if (!access) {
           sendError(res, 403, 'GUEST_CONNECTION_REQUIRED');
           return;

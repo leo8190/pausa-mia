@@ -300,8 +300,12 @@ async function handleRequest(
         isGuest
           ? { subject, maxChars: config.leonardoGuestDailyCharBudget }
           : undefined,
-        // Sólo la API de cuentas firma «pack_», y sólo para un paquete pago.
-        subject.startsWith('pack_'),
+        // Sólo la API de cuentas firma estos dos, y «pack_» sólo para un paquete pago.
+        subject.startsWith('pack_')
+          ? { subject, maxChars: config.leonardoPackDailyCharBudget }
+          : subject.startsWith('gift_')
+            ? { subject, maxChars: config.leonardoGiftDailyCharBudget }
+            : undefined,
       );
       if (!budget.ok) {
         res.setHeader('Retry-After', String(budget.retryAfterSeconds));

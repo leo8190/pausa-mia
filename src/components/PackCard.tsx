@@ -6,6 +6,7 @@ import {
   fetchPackStatus,
   formatArs,
   getPackCode,
+  hasUnheardPackPause,
   normalizePackCode,
   packsEnabled,
   removePackCode,
@@ -22,7 +23,7 @@ interface PackCardProps {
   sessionApi: SessionApi;
   /**
    * closing: cualquiera, al terminar una pausa. home: quien compró o está pagando.
-   * form: quien tiene pausas y llegó al formulario sin elegir usarlas.
+   * form: quien tiene pausas, de regalo o compradas, y no eligió usarlas.
    */
   place: 'closing' | 'home' | 'form';
 }
@@ -148,10 +149,11 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   const code = getPackCode();
   const isPaidPack = status?.kind === 'paid';
   if (!loaded || (!offer && !message)) return null;
-  if (place !== 'closing' && !isPaidPack && !message) return null;
+  if (place === 'home' && !isPaidPack && !message) return null;
 
   const pending = isPaidPack && !status.paid;
-  const canCreate = (status?.remaining ?? 0) > 0;
+  const unheard = (status?.credits ?? 0) > 0 && hasUnheardPackPause();
+  const canCreate = unheard || (status?.remaining ?? 0) > 0;
   if (place === 'form' && !canCreate) return null;
   const buyButton = offer && (
     <>
@@ -191,14 +193,17 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
       ) : canCreate ? (
         <>
           <h3 id="pack-title">
-            {!isPaidPack
-              ? 'Tenés una pausa escrita para vos, de regalo'
-              : status.remaining === 1
-                ? 'Te queda 1 pausa escrita para vos'
-                : `Te quedan ${status.remaining} pausas escritas para vos`}
+            {unheard
+              ? 'Tu última pausa quedó sin escuchar'
+              : !isPaidPack
+                ? 'Tenés una pausa escrita para vos, de regalo'
+                : status.remaining === 1
+                  ? 'Te queda 1 pausa escrita para vos'
+                  : `Te quedan ${status?.remaining} pausas escritas para vos`}
           </h3>
+          {unheard && <p>Podés volver a crearla sin gastar otra.</p>}
           <button type="button" className="btn btn-primary" onClick={createPause}>
-            Crear una pausa nueva
+            {unheard ? 'Volver a crearla' : 'Crear una pausa nueva'}
           </button>
         </>
       ) : status ? (

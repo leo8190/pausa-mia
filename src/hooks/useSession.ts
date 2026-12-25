@@ -27,6 +27,12 @@ import {
   ScriptSafetyPauseError,
   type ScriptProvider,
 } from '../lib/scriptProvider';
+import {
+  finishPackUse,
+  packOffersStopped,
+  packsEnabled,
+  stopPackOffers,
+} from '../lib/pack';
 import { savePreferences, clearPreferences } from '../lib/preferencesStorage';
 import {
   clearGuestProgress,
@@ -80,8 +86,15 @@ export function useSession() {
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
-  const safetySeen = useRef(false);
+  // Sobrevive a una recarga; con el paquete apagado no guarda nada.
+  const safetySeen = useRef(packsEnabled() && packOffersStopped());
   if (session.step === 'safety') safetySeen.current = true;
+  useEffect(() => {
+    if (!packsEnabled()) return;
+    if (session.step === 'safety') stopPackOffers();
+    // Recién escuchada deja de poder repetirse sin gastar otra.
+    if (session.step === 'feedback' && session.script?.engine === 'ai') finishPackUse();
+  }, [session.step, session.script]);
 
   const cancelGeneration = useCallback(() => {
     generationRef.current?.abort();

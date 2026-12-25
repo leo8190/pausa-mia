@@ -10,6 +10,9 @@ export interface VoiceServiceConfig {
   leonardoDailyCharBudget: number;
   /** Part of that ceiling that only buyers of a pack can use. */
   leonardoPackReservedChars: number;
+  /** Daily ceiling for each paid pack and each gift. Unset: no generated voice for them. */
+  leonardoPackDailyCharBudget: number;
+  leonardoGiftDailyCharBudget: number;
   /** Optional persistent counter path (e.g. on a volume) so restarts do not reset it. */
   leonardoBudgetFile?: string;
   /** Explicit opt-in; guests share the existing global paid budget. */
@@ -81,6 +84,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): VoiceServiceCo
     leonardoAccessSecret: env.LEONARDO_ACCESS_SECRET,
     leonardoDailyCharBudget: parseNonNegativeInt(env.LEONARDO_DAILY_CHAR_BUDGET),
     leonardoPackReservedChars: parseNonNegativeInt(env.LEONARDO_PACK_RESERVED_CHARS),
+    leonardoPackDailyCharBudget: parseNonNegativeInt(
+      env.LEONARDO_PACK_DAILY_CHAR_BUDGET,
+    ),
+    leonardoGiftDailyCharBudget: parseNonNegativeInt(
+      env.LEONARDO_GIFT_DAILY_CHAR_BUDGET,
+    ),
     leonardoBudgetFile: env.LEONARDO_BUDGET_FILE?.trim() || undefined,
     leonardoGuestsEnabled: parseBoolean(env.LEONARDO_GUESTS_ENABLED, false),
     leonardoGuestDailyCharBudget: Math.min(

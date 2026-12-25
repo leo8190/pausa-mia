@@ -15,6 +15,7 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
+import { isIP } from 'node:net';
 import { dirname } from 'node:path';
 
 export const PACK_CREDITS = 5;
@@ -23,9 +24,17 @@ export const MAX_DELIVERIES_PER_USE = 3;
 const DAY_MS = 86_400_000;
 /** Un regalo cuesta hasta unos US$ 0,07 (5 min): 10 son US$ 0,72 por día. Ver docs/PAQUETE.md. */
 const TRIALS_PER_DAY = 10;
-const CHECKOUTS_PER_MINUTE = 20;
+/** Por conexión: que una sola persona o un script no dejen a todos sin regalo. */
+const TRIALS_PER_CLIENT = 2;
+const CHECKOUTS_PER_MINUTE = 60;
+const CHECKOUTS_PER_CLIENT_HOUR = 10;
 const PENDING_DAYS = 30;
+/** El enlace de pago vence mucho antes de que se borre una orden sin pagar. */
+const CHECKOUT_EXPIRES_DAYS = 3;
+const PRUNE_BATCH = 5;
 const PAYMENT_CHECK_MS = 3_000;
+const PAYMENT_RETRY_MS = 60_000;
+const SAVE_RETRY_MS = 30_000;
 const MP_API = 'https://api.mercadopago.com';
 const MP_TIMEOUT_MS = 8_000;
 /** Sin letras ni números que se confundan al copiar el código a mano. */
@@ -63,6 +72,36 @@ function newCode() {
   const block = () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
   return `PAUSA-${block()}-${block()}-${block()}`;
+}
+
+/** Una casa con IPv6 cambia de dirección dentro del mismo bloque /64. */
+function clientKey(ip) {
+  const address = String(ip ?? '').replace(/^::ffff:/i, '');
+  if (isIP(address) !== 6) return address;
+  const head = address.toLowerCase().split('::')[0].split(':').filter(Boolean);
+  return [...head, '0', '0', '0', '0'].slice(0, 4).join(':');
+}
+
+/** Mercado Pago pide la fecha con diferencia horaria; se usa la de Argentina. */
+const argentinaDate = (ms) =>
+  new Date(ms - 3 * 3_600_000).toISOString().replace('Z', '-03:00');
+
+/**
+ * ok: completo y vigente. void: devuelto o desconocido por el banco. none: no se
+ * cobró. open: todo lo demás (en proceso, en disputa); no da ni quita pausas.
+ */
+function paymentState(payment, priceArs) {
+  if (
+    ['refunded', 'charged_back'].includes(payment.status) ||
+    Number(payment.transaction_amount_refunded) > 0
+  )
+    return 'void';
+  if (['rejected', 'cancelled'].includes(payment.status)) return 'none';
+  return payment.status === 'approved' &&
+    payment.currency_id === 'ARS' &&
+    Number(payment.transaction_amount) >= priceArs
+    ? 'ok'
+    : 'open';
 }
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -105,6 +144,10 @@ export function createMercadoPago(accessToken, fetchImpl = fetch) {
             failure: back.href,
           },
           auto_return: 'approved',
+          expires: true,
+          expiration_date_to: argentinaDate(
+            Date.now() + CHECKOUT_EXPIRES_DAYS * DAY_MS,
+          ),
           // Efectivo y cajero tardan días en acreditarse.
           payment_methods: {
             excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }],
@@ -120,23 +163,25 @@ export function createMercadoPago(accessToken, fetchImpl = fetch) {
         throw new Error('MERCADOPAGO_URL_INVALID');
       return url.href;
     },
-    /** Cuántos pagos completos y no devueltos tiene la orden. */
-    async countPaid({ orderId, priceArs }) {
+    /** Pagos de la orden, con su estado. La búsqueda sólo llega a los últimos 12 meses. */
+    async findPayments({ orderId, priceArs }) {
       const query = new URLSearchParams({
         external_reference: orderId,
         sort: 'date_created',
         criteria: 'desc',
+        range: 'date_created',
+        // Sin fechas, Mercado Pago busca sólo en los últimos 3 meses.
+        begin_date: 'NOW-364DAYS',
+        end_date: 'NOW',
       });
       const { results } = await call(`/v1/payments/search?${query}`);
       if (!Array.isArray(results)) throw new Error('MERCADOPAGO_RESPONSE_INVALID');
-      return results.filter(
-        (payment) =>
-          payment.external_reference === orderId &&
-          payment.status === 'approved' &&
-          payment.currency_id === 'ARS' &&
-          Number(payment.transaction_amount) >= priceArs &&
-          !(Number(payment.transaction_amount_refunded) > 0),
-      ).length;
+      return results
+        .filter((payment) => payment.external_reference === orderId && payment.id)
+        .map((payment) => ({
+          id: String(payment.id),
+          state: paymentState(payment, priceArs),
+        }));
     },
   };
 }
@@ -165,12 +210,19 @@ export function createPackService({
   ledgerPath,
   payments,
   now = Date.now,
+  logger = console,
 }) {
   const ledger = openLedger(ledgerPath);
   /** Entregas en curso, por paquete. Si el proceso se cae, no queda nada descontado. */
   const inFlight = new Map();
-  const lastCheck = new Map();
+  const nextCheck = new Map();
+  const checksRunning = new Map();
+  const pruneChecked = new Map();
+  let pruning = false;
+  let saveRetry = null;
+  // Conexiones: sólo en memoria, nunca en el registro.
   let recentCheckouts = [];
+  let recentTrials = [];
 
   const activeUses = (codeHash) => inFlight.get(codeHash) ?? new Map();
 
@@ -188,25 +240,107 @@ export function createPackService({
     return { codeHash, pack };
   }
 
+  /** Si el disco falla, lo que ya pasó sigue en memoria y se vuelve a intentar. */
+  function persist() {
+    try {
+      ledger.save();
+    } catch {
+      logger.error('[packs] no se pudo guardar el registro: se reintenta');
+      saveRetry ??= setTimeout(() => {
+        saveRetry = null;
+        persist();
+      }, SAVE_RETRY_MS).unref();
+    }
+  }
+
+  /** Un código que no quedó guardado no se entrega: nadie paga por algo que se pierde. */
   function add(pack) {
     const code = newCode();
     ledger.packs[hash(code)] = { createdAt: now(), uses: {}, credits: 0, ...pack };
-    ledger.save();
+    try {
+      ledger.save();
+    } catch (error) {
+      delete ledger.packs[hash(code)];
+      throw error;
+    }
     return code;
   }
 
-  async function refreshPayment(codeHash, pack) {
-    if (pack.kind !== 'paid') return;
-    const every = pack.credits > 0 ? DAY_MS : PAYMENT_CHECK_MS;
-    if (now() - (lastCheck.get(codeHash) ?? -Infinity) < every) return;
-    lastCheck.set(codeHash, now());
-    const paid = await payments.countPaid(pack);
-    const credits = paid * PACK_CREDITS;
-    if (credits !== pack.credits) {
-      pack.credits = credits;
-      if (credits > 0) pack.hadCredits = true;
-      ledger.save();
+  const hadPayment = (pack) => Object.keys(pack.payments).length > 0;
+
+  async function checkPayment(codeHash, pack) {
+    let found;
+    try {
+      found = await payments.findPayments(pack);
+    } catch (error) {
+      if (pack.credits > 0) nextCheck.set(codeHash, now() + PAYMENT_RETRY_MS);
+      throw error;
     }
+    // Un pago que ya no aparece no es una devolución: conserva sus pausas.
+    let changed = false;
+    for (const { id, state } of found) {
+      if (state !== 'ok' && !(state === 'void' && pack.payments[id])) continue;
+      if (pack.payments[id] === state) continue;
+      pack.payments[id] = state;
+      changed = true;
+    }
+    if (changed) {
+      const valid = Object.values(pack.payments).filter((state) => state === 'ok');
+      pack.credits = valid.length * PACK_CREDITS;
+      persist();
+    }
+    nextCheck.set(codeHash, now() + (pack.credits > 0 ? DAY_MS : PAYMENT_CHECK_MS));
+    return found;
+  }
+
+  /** Una sola consulta a la vez por paquete: dos respuestas no se pueden cruzar. */
+  async function refreshPayment(codeHash, pack, force = false) {
+    if (pack.kind !== 'paid') return;
+    if (!checksRunning.has(codeHash)) {
+      if (!force && now() < (nextCheck.get(codeHash) ?? -Infinity)) return;
+      const check = checkPayment(codeHash, pack).finally(() =>
+        checksRunning.delete(codeHash),
+      );
+      checksRunning.set(codeHash, check);
+    }
+    return checksRunning.get(codeHash);
+  }
+
+  /** Con pausas a favor, una falla de Mercado Pago no frena a quien ya pagó. */
+  async function refreshOrKeep(codeHash, pack) {
+    try {
+      await refreshPayment(codeHash, pack);
+    } catch {
+      if (pack.credits === 0) throw new PackError('PAYMENT_CHECK_FAILED', 502);
+    }
+  }
+
+  const isAbandoned = (pack) =>
+    pack.kind === 'paid' &&
+    !hadPayment(pack) &&
+    now() - pack.checkoutAt > PENDING_DAYS * DAY_MS;
+
+  /** Borra órdenes viejas sólo si Mercado Pago confirma que nadie las pagó. */
+  async function pruneAbandoned() {
+    if (pruning) return;
+    pruning = true;
+    const old = Object.entries(ledger.packs)
+      .filter(
+        ([codeHash, pack]) =>
+          isAbandoned(pack) && now() - (pruneChecked.get(codeHash) ?? 0) > DAY_MS,
+      )
+      .slice(0, PRUNE_BATCH);
+    for (const [codeHash, pack] of old) {
+      pruneChecked.set(codeHash, now());
+      const found = await refreshPayment(codeHash, pack, true).catch(() => null);
+      if (!found?.every(({ state }) => state === 'none') || !isAbandoned(pack))
+        continue;
+      delete ledger.packs[codeHash];
+      nextCheck.delete(codeHash);
+      pruneChecked.delete(codeHash);
+      persist();
+    }
+    pruning = false;
   }
 
   function returnUrlFor(origin) {
@@ -218,75 +352,92 @@ export function createPackService({
     /** Las apps de iPhone y Android quedan afuera: sus tiendas exigen su propio cobro. */
     sellsTo: (origin) => Boolean(returnUrlFor(origin)),
 
-    startTrial() {
+    startTrial(clientIp) {
+      const client = clientKey(clientIp);
+      recentTrials = recentTrials.filter(({ at }) => now() - at < DAY_MS);
       const today = Object.values(ledger.packs).filter(
         (pack) => pack.kind === 'trial' && now() - pack.createdAt < DAY_MS,
       );
-      if (today.length >= TRIALS_PER_DAY) throw new PackError('TRIALS_EXHAUSTED', 429);
-      return add({ kind: 'trial', credits: 1 });
+      const own = recentTrials.filter((trial) => trial.client === client);
+      if (today.length >= TRIALS_PER_DAY || own.length >= TRIALS_PER_CLIENT)
+        throw new PackError('TRIALS_EXHAUSTED', 429);
+      const code = add({ kind: 'trial', credits: 1 });
+      recentTrials.push({ client, at: now() });
+      return code;
     },
 
-    async startCheckout(origin, existingCode) {
+    async startCheckout(origin, existingCode, clientIp) {
       const returnUrl = returnUrlFor(origin);
       if (!returnUrl) throw new PackError('PACK_NOT_AVAILABLE', 403);
-      recentCheckouts = recentCheckouts.filter((at) => now() - at < 60_000);
-      if (recentCheckouts.length >= CHECKOUTS_PER_MINUTE)
+      const client = clientKey(clientIp);
+      recentCheckouts = recentCheckouts.filter(({ at }) => now() - at < 3_600_000);
+      const lastMinute = recentCheckouts.filter(({ at }) => now() - at < 60_000);
+      const own = recentCheckouts.filter((checkout) => checkout.client === client);
+      if (
+        lastMinute.length >= CHECKOUTS_PER_MINUTE ||
+        own.length >= CHECKOUTS_PER_CLIENT_HOUR
+      )
         throw new PackError('PACK_RATE_LIMIT', 429);
-      recentCheckouts.push(now());
+      recentCheckouts.push({ client, at: now() });
 
-      for (const [codeHash, pack] of Object.entries(ledger.packs)) {
-        const abandoned =
-          pack.kind === 'paid' && pack.credits === 0 && !pack.hadCredits;
-        if (abandoned && now() - pack.createdAt > PENDING_DAYS * DAY_MS)
-          delete ledger.packs[codeHash];
+      let code = normalizePackCode(existingCode);
+      let pack = code && ledger.packs[hash(code)];
+      if (pack?.kind === 'paid') {
+        // También evita que la limpieza la borre mientras tanto.
+        pack.checkoutAt = now();
+        // Si el pago anterior ya entró, no se le cobra de nuevo. Ante la duda, tampoco.
+        try {
+          await refreshPayment(hash(code), pack, true);
+        } catch {
+          throw new PackError('PAYMENT_CHECK_FAILED', 502);
+        }
+        if (remaining(hash(code), pack) > 0) return { code, checkoutUrl: null };
       }
+      void pruneAbandoned();
 
       // Volver a intentar el mismo pago conserva el código que la persona ya tiene.
-      let code = null;
-      let pack = null;
-      const normalized = normalizePackCode(existingCode);
-      const existing = normalized && ledger.packs[hash(normalized)];
-      if (
-        existing?.kind === 'paid' &&
-        existing.credits === 0 &&
-        existing.priceArs === priceArs
-      ) {
-        code = normalized;
-        pack = existing;
-        // Si ese pago ya entró, no se le cobra de nuevo.
-        lastCheck.delete(hash(code));
-        await refreshPayment(hash(code), pack);
-        if (pack.credits > 0) return { code, checkoutUrl: null };
+      // Un paquete que ya tuvo un pago, gastado o devuelto, no se mezcla con otro.
+      if (pack?.kind === 'paid' && !hadPayment(pack)) {
+        // Un enlace anterior, con otro precio, sigue valiendo.
+        pack.priceArs = Math.min(pack.priceArs, priceArs);
+        ledger.save();
       } else {
-        code = add({ kind: 'paid', orderId: randomUUID(), priceArs });
+        code = add({
+          kind: 'paid',
+          orderId: randomUUID(),
+          priceArs,
+          payments: {},
+          checkoutAt: now(),
+        });
         pack = ledger.packs[hash(code)];
       }
-      const checkoutUrl = await payments.createCheckout({ ...pack, returnUrl });
+      const { orderId } = pack;
+      const checkoutUrl = await payments.createCheckout({
+        orderId,
+        priceArs,
+        returnUrl,
+      });
       return { code, checkoutUrl };
     },
 
     async status(code) {
       const { codeHash, pack } = find(code);
-      try {
-        await refreshPayment(codeHash, pack);
-      } catch {
-        // Con pausas a favor, una falla de Mercado Pago no frena a quien ya pagó.
-        lastCheck.delete(codeHash);
-        if (pack.credits === 0) throw new PackError('PAYMENT_CHECK_FAILED', 502);
-      }
+      await refreshOrKeep(codeHash, pack);
       return {
         kind: pack.kind,
-        paid: pack.kind === 'trial' || pack.credits > 0,
+        // Un paquete devuelto ya tuvo su pago: no hay nada que esperar.
+        paid: pack.kind === 'trial' || hadPayment(pack),
         credits: pack.credits,
         remaining: remaining(codeHash, pack),
       };
     },
 
     /** Aparta una pausa. Se descuenta recién con deliver(); si no, release(). */
-    reserve(code, useId) {
+    async reserve(code, useId) {
       const { codeHash, pack } = find(code);
       if (typeof useId !== 'string' || !USE_PATTERN.test(useId))
         throw new PackError('PACK_USE_INVALID', 400);
+      await refreshOrKeep(codeHash, pack);
       const uses = activeUses(codeHash);
       if (uses.has(useId)) throw new PackError('PACK_USE_IN_PROGRESS', 409);
       const previous = pack.uses[useId];
@@ -309,7 +460,7 @@ export function createPackService({
         deliver() {
           if (!release()) return;
           pack.uses[useId] = { count: (previous?.count ?? 0) + 1, at: now() };
-          ledger.save();
+          persist();
         },
       };
     },
@@ -335,6 +486,7 @@ export function buildPackService(env = process.env, logger = console) {
     return createPackService({
       ...options,
       payments: createMercadoPago(options.accessToken),
+      logger,
     });
   } catch {
     logger.error('[packs] registro ilegible: paquete apagado');

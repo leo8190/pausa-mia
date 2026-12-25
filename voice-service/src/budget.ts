@@ -12,7 +12,10 @@ type BudgetState = {
   guestChars?: Record<string, number>;
   /** Parte de usedChars gastada por quienes compraron un paquete. */
   paidChars?: number;
+  /** Por paquete o regalo. Aparte de guestChars: una versión anterior lo ignora. */
+  packChars?: Record<string, number>;
 };
+const PACK_SUBJECT = /^(pack|gift)_[a-z0-9]{8,32}$/;
 export type GuestBudget = { subject: string; maxChars: number };
 
 function utcDay(nowMs: number): string {
@@ -51,6 +54,14 @@ export class DailyCharBudget {
           (!Number.isInteger(fields.paidChars) ||
             fields.paidChars < 0 ||
             fields.paidChars > fields.usedChars)) ||
+        (fields.packChars !== undefined &&
+          (!fields.packChars ||
+            typeof fields.packChars !== 'object' ||
+            Array.isArray(fields.packChars) ||
+            Object.entries(fields.packChars).some(
+              ([subject, chars]) =>
+                !PACK_SUBJECT.test(subject) || !Number.isInteger(chars) || chars < 0,
+            ))) ||
         (fields.guestChars !== undefined &&
           (!fields.guestChars ||
             typeof fields.guestChars !== 'object' ||
@@ -72,6 +83,7 @@ export class DailyCharBudget {
         usedChars: fields.usedChars,
         ...(fields.guestChars ? { guestChars: fields.guestChars } : {}),
         ...(fields.paidChars ? { paidChars: fields.paidChars } : {}),
+        ...(fields.packChars ? { packChars: fields.packChars } : {}),
       };
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.failedClosed = true;
@@ -98,8 +110,9 @@ export class DailyCharBudget {
       : globalRemaining;
   }
 
-  reserve(chars: number, guest?: GuestBudget, paid = false): BudgetCheck {
+  reserve(chars: number, guest?: GuestBudget, pack?: GuestBudget): BudgetCheck {
     const now = this.nowMs();
+    const paid = pack?.subject.startsWith('pack_') ?? false;
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil((Math.floor(now / DAY_MS) * DAY_MS + DAY_MS - now) / 1000),
@@ -130,12 +143,27 @@ export class DailyCharBudget {
     ) {
       return { ok: false, retryAfterSeconds, code: 'guest_limit_reached' };
     }
+    const packUsed = pack ? (current.packChars?.[pack.subject] ?? 0) : 0;
+    if (
+      pack &&
+      (!PACK_SUBJECT.test(pack.subject) || packUsed + chars > pack.maxChars)
+    ) {
+      return { ok: false, retryAfterSeconds };
+    }
     // One atomic write reserves both ceilings. Keep the legacy global total.
     // Only daily HMAC identifiers and counts are stored; never IPs or scripts.
     const next: BudgetState = {
       day: today,
       usedChars: used + chars,
       ...(paidChars ? { paidChars } : {}),
+      ...(current.packChars || pack
+        ? {
+            packChars: {
+              ...current.packChars,
+              ...(pack ? { [pack.subject]: packUsed + chars } : {}),
+            },
+          }
+        : {}),
       ...(guestChars || guest
         ? {
             guestChars: {
