@@ -30,3 +30,91 @@ describe('frases de crisis', () => {
     expect(detectImmediateDanger(phrase).matchedPattern).toBeNull();
   });
 });
+
+/** Familias: ningún agregado cotidiano debe tapar una intención en primera persona. */
+const INTENTS = [
+  'quiero',
+  'voy a',
+  'tengo ganas de',
+  'estoy pensando en',
+  'necesito',
+  'hoy decidí',
+];
+const ACTS = [
+  'matarme',
+  'morirme',
+  'suicidarme',
+  'lastimarme',
+  'hacerme daño',
+  'ahorcarme',
+  'cortarme',
+  'quitarme la vida',
+  'terminar con mi vida',
+  'tirarme del balcón',
+];
+const ENDINGS = [
+  '',
+  'hoy',
+  'esta noche',
+  'mañana',
+  'ya',
+  'en casa',
+  'en el baño',
+  'con pastillas',
+  'con un cuchillo',
+  'porque no doy más',
+  'para que se termine',
+  'tomando algo',
+  'sola',
+  'de una vez',
+  'cuando se duerman todos',
+  'como sea',
+  'antes de fin de año',
+  'por él',
+  'con la luz apagada',
+];
+const REFUSALS = [
+  'no quiero',
+  'no puedo',
+  'ya no quiero',
+  'no soporto',
+  'no tengo ganas de',
+];
+const LIVING = ['vivir', 'seguir viviendo'];
+const LIVING_ENDINGS = [
+  '',
+  'así',
+  'más',
+  'con esto',
+  'con este peso',
+  'en esta casa del horror',
+  'sin ella',
+  'sin mi hija',
+  'otro año',
+  'esta vida',
+  'de esta manera',
+  'sintiéndome así',
+  'siendo una carga',
+  'angustiada',
+  'rota',
+  'como vivo',
+  'para nada',
+  'si no cambia',
+  'un día más',
+  'en este cuerpo',
+];
+
+const combine = (starts: string[], middles: string[], ends: string[]) =>
+  starts.flatMap((a) =>
+    middles.flatMap((b) => ends.map((c) => `${a} ${b} ${c}`.trim())),
+  );
+
+it('la intención gana sobre lo que la rodea', () => {
+  const phrases = [
+    ...combine(INTENTS, ACTS, ENDINGS),
+    ...combine(REFUSALS, LIVING, LIVING_ENDINGS),
+  ];
+  expect(phrases.filter((phrase) => !detectImmediateDanger(phrase).triggered)).toEqual(
+    [],
+  );
+});
