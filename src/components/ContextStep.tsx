@@ -8,6 +8,7 @@ import {
   parseImportedContent,
 } from '../lib/contextSources';
 import { useLocalFileDrop } from '../hooks/useLocalFileDrop';
+import { HelpLine } from './HelpLine';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
@@ -87,6 +88,7 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
         </>
       }
     >
+      <HelpLine />
       <ul className="context-list" aria-label="Fuentes de contexto">
         {contextSources.map((source) => {
           const label =
