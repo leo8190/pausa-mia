@@ -21,7 +21,8 @@ export const PACK_CREDITS = 5;
 /** Reintentos sin descontar otra pausa, por si el guion no llegó o no sirvió. */
 export const MAX_DELIVERIES_PER_USE = 3;
 const DAY_MS = 86_400_000;
-const TRIALS_PER_DAY = 100;
+/** Un regalo cuesta hasta unos US$ 0,07 (5 min): 10 son US$ 0,72 por día. Ver docs/PAQUETE.md. */
+const TRIALS_PER_DAY = 10;
 const CHECKOUTS_PER_MINUTE = 20;
 const PENDING_DAYS = 30;
 const PAYMENT_CHECK_MS = 3_000;
@@ -313,11 +314,15 @@ export function createPackService({
       };
     },
 
-    /** Identificador para la voz: sólo con una pausa entregada en las últimas 24 horas. */
+    /**
+     * Un regalo va con otro prefijo: no puede usar la voz apartada para quien pagó.
+     * Identificador para la voz: sólo con una pausa entregada en las últimas 24 horas.
+     */
     voiceSubject(code) {
       const { codeHash, pack } = find(code);
       const recent = Object.values(pack.uses).some((use) => now() - use.at < DAY_MS);
-      return recent && pack.credits > 0 ? `pack_${codeHash.slice(0, 32)}` : null;
+      if (!recent || pack.credits === 0) return null;
+      return `${pack.kind === 'paid' ? 'pack' : 'gift'}_${codeHash.slice(0, 32)}`;
     },
   };
 }

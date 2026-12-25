@@ -85,8 +85,12 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
     setMessage('');
     try {
       await action();
-    } catch {
-      setMessage(CONNECTION_ERROR);
+    } catch (error) {
+      setMessage(
+        error instanceof PackRequestError && error.code === 'TRIALS_EXHAUSTED'
+          ? 'Por hoy se terminaron las pausas de regalo. Mañana hay más.'
+          : CONNECTION_ERROR,
+      );
     } finally {
       setBusy(false);
     }

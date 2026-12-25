@@ -78,6 +78,12 @@ describe('PackCard', () => {
     expect(session.setUseAiEngine).toHaveBeenCalledWith(true);
     expect(getPackCode()).toBe(CODE);
   });
+  it('si no quedan regalos por hoy, lo dice', async () => {
+    routes.trial = () => reply({ error: 'TRIALS_EXHAUSTED' }, 429);
+    render(<PackCard sessionApi={api()} place="closing" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Probar una gratis' }));
+    expect(await screen.findByText(/mañana hay más/i)).toBeInTheDocument();
+  });
   it('tras la de regalo muestra precio y que no es suscripción', async () => {
     savePackCode(CODE);
     routes.status = packStatus('trial', 1, 0);

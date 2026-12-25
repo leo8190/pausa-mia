@@ -8,6 +8,8 @@ export interface VoiceServiceConfig {
   leonardoAccessSecret?: string;
   /** Global paid-character ceiling per UTC day; 0 keeps generation disabled. */
   leonardoDailyCharBudget: number;
+  /** Part of that ceiling that only buyers of a pack can use. */
+  leonardoPackReservedChars: number;
   /** Optional persistent counter path (e.g. on a volume) so restarts do not reset it. */
   leonardoBudgetFile?: string;
   /** Explicit opt-in; guests share the existing global paid budget. */
@@ -78,6 +80,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): VoiceServiceCo
     heygenApiKey: env.HEYGEN_API_KEY,
     leonardoAccessSecret: env.LEONARDO_ACCESS_SECRET,
     leonardoDailyCharBudget: parseNonNegativeInt(env.LEONARDO_DAILY_CHAR_BUDGET),
+    leonardoPackReservedChars: parseNonNegativeInt(env.LEONARDO_PACK_RESERVED_CHARS),
     leonardoBudgetFile: env.LEONARDO_BUDGET_FILE?.trim() || undefined,
     leonardoGuestsEnabled: parseBoolean(env.LEONARDO_GUESTS_ENABLED, false),
     leonardoGuestDailyCharBudget: Math.min(

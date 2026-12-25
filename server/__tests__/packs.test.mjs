@@ -173,7 +173,7 @@ describe('pausas del paquete', () => {
   });
   it('limita las pausas de regalo por día', () => {
     const service = makeService();
-    for (let i = 0; i < 100; i += 1) service.startTrial();
+    for (let i = 0; i < 10; i += 1) service.startTrial();
     expect(() => service.startTrial()).toThrow('TRIALS_EXHAUSTED');
     clock += 86_400_001;
     expect(service.startTrial()).toMatch(/^PAUSA-/);
@@ -264,14 +264,19 @@ describe('por HTTP', () => {
   it('la voz deja el cupo de invitados sólo tras una pausa entregada', async () => {
     const packs = makeService();
     await start({ packs });
-    const code = packs.startTrial();
+    let code = packs.startTrial();
     const voice = async () =>
       (await post('/api/account/voice-token', {}, { 'X-Pausa-Pack': code })).json();
     expect((await voice()).guest).toBe(true);
     packs.reserve(code, randomUUID()).deliver();
-    const access = await voice();
-    expect(access.guest).toBeUndefined();
-    expect(access.token).toContain('.pack_');
-    expect(access.token).not.toContain(code);
+    const gift = await voice();
+    expect(gift.guest).toBeUndefined();
+    expect(gift.token).toContain('.gift_');
+    code = (await packs.startCheckout(WEB)).code;
+    await packs.status(code);
+    packs.reserve(code, randomUUID()).deliver();
+    const { token } = await voice();
+    expect(token).toContain('.pack_');
+    expect(token).not.toContain(code);
   });
 });

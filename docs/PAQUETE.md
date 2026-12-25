@@ -29,6 +29,17 @@ flowchart LR
   tardar a las 24 horas.
 - El registro guarda hash del código, orden, precio, fechas y usos. Nada personal.
 
+## Cuántas pausas de regalo
+
+El tope es de **10 por día**. Con las estimaciones altas de `docs/GUION_CON_IA.md`, un
+regalo de 5 minutos cuesta US$ 0,07 y diez, US$ 0,72. Con el precio propuesto de $4.900
+quedan unos US$ 2,4 por paquete, antes de impuestos: cada venta paga unos 33 regalos. O sea,
+el margen se sostiene si compra al menos 1 de cada 33 personas que prueban. Con 100 por día
+se podían ir US$ 7 diarios sin ninguna venta. Si más gente compra, se puede subir.
+
+Los regalos usan la voz de la parte gratuita, nunca la apartada para quien pagó. Si no hay
+más regalos, la app lo dice y las pausas de siempre siguen igual.
+
 ## Sólo en la web
 
 Apple exige compra dentro de la app para desbloquear contenido digital y no deja poner
@@ -40,8 +51,11 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
 
 1. Publicar la detección de crisis y encender el guion con IA con sus propias condiciones,
    incluida la revisión del texto libre en el servidor.
-2. Subir `LEONARDO_DAILY_CHAR_BUDGET` en `voice-service/fly.toml`. Hoy son 3.000 letras por
-   día para todos, y una pausa nueva de 5 minutos usa unas 1.700: alcanza para una.
+2. En `voice-service/fly.toml`, subir `LEONARDO_DAILY_CHAR_BUDGET` de 3.000 a 12.000 letras
+   por día y sumar `LEONARDO_PACK_RESERVED_CHARS` con 8.500. Una pausa nueva de 5 minutos
+   usa unas 1.700, así que lo apartado alcanza para un paquete entero en un día. Quedan
+   3.500 para lo gratuito. Costo máximo estimado: US$ 0,18 a 0,35 por día. Desplegar la
+   voz antes que la venta.
 3. Actualizar la política de privacidad: nombra a Mercado Pago y deja de decir «sin
    inteligencia artificial».
 4. En Fly, como secreto, `MERCADOPAGO_ACCESS_TOKEN`; y `PACK_PRICE_ARS`,

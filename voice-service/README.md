@@ -190,6 +190,10 @@ para invitados (`LEONARDO_GUEST_DAILY_CHAR_BUDGET`). Renovar el token o recargar
 página no renueva el saldo, y las fallas o cancelaciones no lo devuelven porque el
 proveedor puede cobrarlas.
 
+`LEONARDO_PACK_RESERVED_CHARS` aparta una parte del tope global para quien compró un
+paquete: invitados, cuentas y pausas de regalo no la pueden usar. Sin esa variable no se
+aparta nada.
+
 El token de invitado se ata a un identificador HMAC de conexión y día. En Fly se usa
 sólo `Fly-Client-IP`; fuera de Fly se ignoran los encabezados reenviados
 ([Fly Request headers](https://docs.fly.io/networking/request-headers)). El archivo de

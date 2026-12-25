@@ -10,6 +10,8 @@ type BudgetState = {
   day: string;
   usedChars: number;
   guestChars?: Record<string, number>;
+  /** Parte de usedChars gastada por quienes compraron un paquete. */
+  paidChars?: number;
 };
 export type GuestBudget = { subject: string; maxChars: number };
 
@@ -31,6 +33,8 @@ export class DailyCharBudget {
     private readonly maxCharsPerDay: number,
     private readonly filePath?: string,
     private readonly nowMs: () => number = Date.now,
+    /** Letras del día que el uso gratuito no puede tocar. */
+    private readonly reservedForPaid = 0,
   ) {
     this.state = { day: utcDay(this.nowMs()), usedChars: 0 };
     if (!filePath) return;
@@ -43,6 +47,10 @@ export class DailyCharBudget {
         typeof fields.usedChars !== 'number' ||
         !Number.isInteger(fields.usedChars) ||
         fields.usedChars < 0 ||
+        (fields.paidChars !== undefined &&
+          (!Number.isInteger(fields.paidChars) ||
+            fields.paidChars < 0 ||
+            fields.paidChars > fields.usedChars)) ||
         (fields.guestChars !== undefined &&
           (!fields.guestChars ||
             typeof fields.guestChars !== 'object' ||
@@ -63,17 +71,25 @@ export class DailyCharBudget {
         day: fields.day,
         usedChars: fields.usedChars,
         ...(fields.guestChars ? { guestChars: fields.guestChars } : {}),
+        ...(fields.paidChars ? { paidChars: fields.paidChars } : {}),
       };
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.failedClosed = true;
     }
   }
 
+  private remaining(state: BudgetState, paid: boolean): number {
+    const total = this.maxCharsPerDay - state.usedChars;
+    const freeUsed = state.usedChars - (state.paidChars ?? 0);
+    const free = this.maxCharsPerDay - this.reservedForPaid - freeUsed;
+    return Math.max(0, paid ? total : Math.min(total, free));
+  }
+
   availableChars(guest?: GuestBudget): number {
     if (this.failedClosed || this.maxCharsPerDay <= 0) return 0;
     const today = utcDay(this.nowMs());
     const state = this.state.day === today ? this.state : { day: today, usedChars: 0 };
-    const globalRemaining = Math.max(0, this.maxCharsPerDay - state.usedChars);
+    const globalRemaining = this.remaining(state, false);
     return guest
       ? Math.min(
           globalRemaining,
@@ -82,7 +98,7 @@ export class DailyCharBudget {
       : globalRemaining;
   }
 
-  reserve(chars: number, guest?: GuestBudget): BudgetCheck {
+  reserve(chars: number, guest?: GuestBudget, paid = false): BudgetCheck {
     const now = this.nowMs();
     const retryAfterSeconds = Math.max(
       1,
@@ -97,11 +113,14 @@ export class DailyCharBudget {
       return { ok: false, retryAfterSeconds };
     }
     const today = utcDay(now);
-    const used = this.state.day === today ? this.state.usedChars : 0;
-    if (used + chars > this.maxCharsPerDay) {
+    const current: BudgetState =
+      this.state.day === today ? this.state : { day: today, usedChars: 0 };
+    const used = current.usedChars;
+    if (chars > this.remaining(current, paid)) {
       return { ok: false, retryAfterSeconds };
     }
-    const guestChars = this.state.day === today ? this.state.guestChars : undefined;
+    const guestChars = current.guestChars;
+    const paidChars = (current.paidChars ?? 0) + (paid ? chars : 0);
     const guestUsed = guest ? (guestChars?.[guest.subject] ?? 0) : 0;
     if (
       guest &&
@@ -116,6 +135,7 @@ export class DailyCharBudget {
     const next: BudgetState = {
       day: today,
       usedChars: used + chars,
+      ...(paidChars ? { paidChars } : {}),
       ...(guestChars || guest
         ? {
             guestChars: {
