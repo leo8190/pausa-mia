@@ -58,11 +58,7 @@ jobs:
           xcrun simctl bootstatus "$UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Probar en Safari
-        run: |
-          sudo safaridriver --enable
-          safaridriver -p 4444 &
-          sleep 2
-          node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$UDID" "$KIND"
+        run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$KIND" "$UDID"
       - name: Capturas
         if: always()
         uses: actions/upload-artifact@v4

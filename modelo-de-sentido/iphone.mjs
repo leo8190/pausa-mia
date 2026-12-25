@@ -1,21 +1,21 @@
 /**
  * Prueba la ayuda en Safari de un iPhone simulado, como la usaría una persona.
- *   node modelo-de-sentido/iphone.mjs CARPETA_DEL_SITIO UDID real|doble
- * Necesita `safaridriver -p 4444` andando. Deja capturas en `capturas/`.
+ *   node modelo-de-sentido/iphone.mjs CARPETA_DEL_SITIO real|doble [UDID]
+ * Sirve el sitio y le agrega a la página un ayudante que recibe las acciones de esta prueba.
+ * Sin UDID, abrir a mano http://localhost:4173/pausa-mia/. Deja capturas en `capturas/`.
  */
 import { execFileSync } from 'node:child_process';
 import {
   createReadStream,
   existsSync,
   mkdirSync,
+  readFileSync,
   statSync,
-  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 
-const [site, udid, kind] = process.argv.slice(2);
-const DRIVER = 'http://127.0.0.1:4444';
+const [site, kind, udid] = process.argv.slice(2);
 const HOME = 'http://localhost:4173/pausa-mia/';
 const TEST_LINK = `${HOME}?probar-ayuda`;
 const INDIRECT = 'me gustaria desvanecerme y que nadie se acuerde de mi';
@@ -29,49 +29,90 @@ const TYPES = {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Corre dentro de la página: pide una acción, la hace y devuelve el resultado. */
+const HELPER = `<script>(async () => {
+  for (;;) {
+    try {
+      const { id, script, args } = await (await fetch('/accion')).json();
+      let value;
+      try { value = new Function(script)(...args); } catch (error) { value = 'ERROR ' + error; }
+      await fetch('/resultado', { method: 'POST', body: JSON.stringify({ id, value }) });
+    } catch { await new Promise((resolve) => setTimeout(resolve, 300)); }
+  }
+})()</script>`;
+
 let modelRequests = 0;
-const server = createServer((request, response) => {
+let nextId = 0;
+/** Acción que espera resultado, y página que espera una acción. */
+let pending = null;
+let idlePage = null;
+
+function deliver() {
+  if (!pending || pending.sent || !idlePage) return;
+  pending.sent = true;
+  const { id, script, args } = pending;
+  idlePage.end(JSON.stringify({ id, script, args }));
+  idlePage = null;
+}
+
+const server = createServer(async (request, response) => {
   const path = normalize(new URL(request.url, HOME).pathname);
+  if (path === '/accion') {
+    idlePage = response;
+    response.on('close', () => {
+      if (idlePage === response) idlePage = null;
+    });
+    deliver();
+    return;
+  }
+  if (path === '/resultado') {
+    let body = '';
+    for await (const part of request) body += part;
+    const { id, value } = JSON.parse(body);
+    response.end();
+    if (pending?.id === id) pending.resolve(value);
+    return;
+  }
   const file = join(site, path.endsWith('/') ? `${path}index.html` : path);
   if (path.includes('/modelo/')) modelRequests += 1;
   if (!existsSync(file) || statSync(file).isDirectory()) {
     response.writeHead(404).end();
     return;
   }
+  const type = TYPES[extname(file)] ?? 'application/octet-stream';
+  if (type === 'text/html') {
+    response.writeHead(200, { 'Content-Type': type });
+    response.end(readFileSync(file, 'utf8').replace('<head>', `<head>${HELPER}`));
+    return;
+  }
   response.writeHead(200, {
-    'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+    'Content-Type': type,
     'Content-Length': statSync(file).size,
   });
   createReadStream(file).pipe(response);
 }).listen(4173);
 
-async function driver(method, path, body) {
-  const response = await fetch(DRIVER + path, {
-    method,
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(180_000),
+/** Hace algo en la página y devuelve el resultado. */
+async function run(script, ...args) {
+  const value = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('La página no contesta')), 120_000);
+    pending = {
+      id: (nextId += 1),
+      script,
+      args,
+      resolve: (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+    };
+    deliver();
   });
-  const { value } = await response.json();
-  if (!response.ok) throw new Error(`${path}: ${value?.error} ${value?.message}`);
+  pending = null;
+  if (String(value).startsWith('ERROR ')) throw new Error(value);
   return value;
 }
 
-const { sessionId, capabilities } = await driver('POST', '/session', {
-  capabilities: {
-    alwaysMatch: {
-      browserName: 'Safari',
-      platformName: 'iOS',
-      'safari:useSimulator': true,
-      'safari:deviceUDID': udid,
-    },
-  },
-});
-console.log(
-  `Safari ${capabilities.browserVersion}, iOS ${capabilities['safari:platformVersion']}`,
-);
-const session = `/session/${sessionId}`;
-const run = (script, ...args) =>
-  driver('POST', `${session}/execute/sync`, { script, args });
+const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args]);
 
 async function waitFor(what, script, seconds, ...args) {
   const start = Date.now();
@@ -92,6 +133,7 @@ const helpIsOpen = () =>
 
 /** Memoria del proceso de la página, en MB. */
 function memory() {
+  if (!udid) return 0;
   const sizes = execFileSync('ps', ['-axo', 'rss=,comm='], { encoding: 'utf8' })
     .split('\n')
     .filter((line) => line.includes('CoreSimulator') && line.includes('WebContent'))
@@ -99,18 +141,19 @@ function memory() {
   return Math.round(Math.max(0, ...sizes));
 }
 
-async function screenshot(name) {
+function screenshot(name) {
   mkdirSync('capturas', { recursive: true });
-  const image = await driver('GET', `${session}/screenshot`);
-  writeFileSync(`capturas/${name}.png`, Buffer.from(image, 'base64'));
+  if (udid) simctl('io', udid, 'screenshot', `capturas/${name}.png`);
 }
 
 /** Arma una pausa, escribe `text`, avanza y mira si se abre la ayuda. */
 async function tryPhrase(name, address, text, expected) {
   const before = modelRequests;
-  await driver('POST', `${session}/url`, { url: address });
-  await run(`localStorage.clear(); location.reload()`);
-  await sleep(1500);
+  await run(
+    `localStorage.clear(); setTimeout(() => location.replace(arguments[0]), 200)`,
+    address,
+  );
+  await sleep(3000);
   await run(`window.sinRecargar = true`);
   await press('Armarla a mi medida');
   await waitFor('permiso', `return !!document.querySelector('#consent-session')`, 20);
@@ -125,8 +168,12 @@ async function tryPhrase(name, address, text, expected) {
   ]) {
     await run(`document.getElementById(arguments[0]).click()`, id);
   }
-  const field = await run(`return document.querySelector('#recentSituation')`);
-  await driver('POST', `${session}/element/${Object.values(field)[0]}/value`, { text });
+  await run(
+    `const field = document.querySelector('#recentSituation');
+     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, arguments[0]);
+     field.dispatchEvent(new Event('input', { bubbles: true }))`,
+    text,
+  );
   await press('Personalizar un poco más');
 
   const start = Date.now();
@@ -140,7 +187,7 @@ async function tryPhrase(name, address, text, expected) {
   }
   const seconds = ((Date.now() - start) / 1000).toFixed(1);
   const reloaded = !(await run(`return window.sinRecargar === true`));
-  await screenshot(name);
+  screenshot(name);
   const requests = modelRequests - before;
   console.log(
     `${name}: ayuda ${open ? `sí, a los ${seconds} s` : 'no'}, ` +
@@ -157,6 +204,8 @@ function check(what, ok) {
 }
 
 try {
+  if (udid) simctl('openurl', udid, HOME);
+  console.log(await run('return navigator.userAgent'));
   check(
     'sin el enlace no se baja nada',
     (await tryPhrase('1-sin-enlace', HOME, INDIRECT, false)) === 0,
@@ -174,11 +223,10 @@ try {
     await tryPhrase('5-comun', TEST_LINK, 'tuve un dia largo en el trabajo', false);
   }
 } catch (error) {
-  await screenshot('error').catch(() => undefined);
   console.error(error);
+  screenshot('error');
   process.exitCode = 1;
 } finally {
-  await driver('DELETE', session).catch(() => undefined);
   server.close();
   server.closeAllConnections();
 }
