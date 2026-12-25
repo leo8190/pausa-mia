@@ -30,19 +30,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Conseguir el modelo
-        # Hasta que la versión exista, usa uno de mentira con la misma forma y peso.
-        run: |
-          if gh release download modelo-de-sentido-v3 --dir public/modelo; then
-            echo "KIND=real" >> "$GITHUB_ENV"
-          else
-            python3 -m venv "$RUNNER_TEMP/py"
-            "$RUNNER_TEMP/py/bin/pip" install --quiet onnx numpy
-            "$RUNNER_TEMP/py/bin/python" modelo-de-sentido/doble.py public/modelo
-            echo "KIND=doble" >> "$GITHUB_ENV"
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Sumar el modelo
+        run: cp -r modelo-de-sentido/v3 public/modelo
       - name: Compilar
         run: npx vite build --outDir "$RUNNER_TEMP/sitio/pausa-mia"
         env:
@@ -56,7 +45,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" > /dev/null
           echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Probar en Safari
-        run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$KIND" "$UDID"
+        run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$UDID"
       - name: Cierres inesperados
         if: failure()
         run: ls -t ~/Library/Logs/DiagnosticReports | head -20

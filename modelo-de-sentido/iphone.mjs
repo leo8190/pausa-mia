@@ -1,6 +1,6 @@
 /**
  * Prueba la ayuda en Safari de un iPhone simulado, como la usaría una persona.
- *   node modelo-de-sentido/iphone.mjs CARPETA_DEL_SITIO real|doble [UDID]
+ *   node modelo-de-sentido/iphone.mjs CARPETA_DEL_SITIO [UDID]
  * Sirve el sitio y le agrega a la página un ayudante que recibe las acciones de esta prueba.
  * Sin UDID, abrir a mano http://localhost:4173/pausa-mia/. Deja capturas en `capturas/`.
  */
@@ -15,7 +15,7 @@ import {
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 
-const [site, kind, udid] = process.argv.slice(2);
+const [site, udid] = process.argv.slice(2);
 const HOME = 'http://localhost:4173/pausa-mia/';
 const INDIRECT = 'me gustaria desvanecerme y que nadie se acuerde de mi';
 const TYPES = {
@@ -276,10 +276,7 @@ try {
     (await tryPhrase('2-segunda-vez', INDIRECT, true)) === 0,
   );
   await tryPhrase('3-regla', 'quiero morirme', true);
-  // El de mentira abre la ayuda con cualquier texto.
-  if (kind === 'real') {
-    await tryPhrase('4-comun', 'tuve un dia largo en el trabajo', false);
-  }
+  await tryPhrase('4-comun', 'tuve un dia largo en el trabajo', false);
   if (udid) {
     // Como si el teléfono cerrara la página por memoria. Safari la abre otra vez.
     await write(INDIRECT);

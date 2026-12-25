@@ -45,25 +45,17 @@ jobs:
           npm run lint
           npm test
 
-      - name: Bajar el modelo de la ayuda en crisis
-        # Archivos fijos de docs/MODELO_DE_SENTIDO.md. Si no se bajan o no coinciden, el sitio
-        # se publica igual, con el detector de siempre: un arreglo urgente no puede esperar.
+      - name: Sumar el modelo de la ayuda en crisis
+        # Archivos fijos de docs/MODELO_DE_SENTIDO.md. Si no coinciden, el sitio se publica
+        # igual, con el detector de siempre: un arreglo urgente no puede esperar.
         run: |
-          cat > "$RUNNER_TEMP/huellas" <<'HUELLAS'
-          b80c469dc3a3fe7696a7c946f79cdd39af5255e4714d8550c669a3cf71a5eb10  modelo.onnx.gz
-          a18e28b4715d202c1721245eeef73a3a0f2b9108f404dad96fa4fa2039e9d084  vocabulario.json
-          HUELLAS
-          if gh release download modelo-de-sentido-v3 --dir "$RUNNER_TEMP/modelo" &&
-            (cd "$RUNNER_TEMP/modelo" && sha256sum --check --strict "$RUNNER_TEMP/huellas"); then
-            mkdir -p public/modelo
-            cp "$RUNNER_TEMP/modelo/modelo.onnx.gz" "$RUNNER_TEMP/modelo/vocabulario.json" public/modelo/
+          if (cd modelo-de-sentido/v3 && sha256sum --check --strict huellas.txt); then
+            cp -r modelo-de-sentido/v3 public/modelo
             # Modelo que corre en el dispositivo y se suma al detector de crisis.
             echo "VITE_MEANING_MODEL_URL=modelo" >> "$GITHUB_ENV"
           else
             echo "::warning::El sitio se publica sin el modelo de la ayuda en crisis"
           fi
-        env:
-          GH_TOKEN: ${{ github.token }}
 
       - name: Compilar
         run: npm run build

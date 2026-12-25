@@ -26,18 +26,18 @@ pertenezco a este mundo»). Sólo corre si se configura
 ## Probar en iPhone
 
 `.github/workflows/iphone.yml` corre en cada PR que toca el modelo: usa la web en Safari de un
-iPhone simulado (`iphone.mjs`). Si la versión con los archivos no existe, `doble.py` arma un
-modelo de mentira con la misma forma y peso.
+iPhone simulado (`iphone.mjs`).
 
 ## Archivos
 
-La web los toma de la versión `modelo-de-sentido-v3` del repositorio, comprueba las huellas y los
-publica en `/modelo`, en el mismo sitio. Si eso falla, publica sin el modelo y deja un aviso. Con «ahorro de datos» no se bajan, pero si ya
+Están en `modelo-de-sentido/v3/`, fuera de `public/` para que las apps de iPhone y Android no los
+carguen. Al publicar la web se comprueban las huellas y se copian a `/modelo`, en el mismo sitio. Si
+no coinciden, publica sin el modelo y deja un aviso. Con «ahorro de datos» no se bajan, pero si ya
 estaban guardados se usan. Con 1 GB de memoria o menos no corre (Safari no informa la memoria).
 Para apagarlo, quitar `VITE_MEANING_MODEL_URL` de la publicación. La base es `multilingual-e5-base`
-(licencia MIT): la versión tiene que incluir ese aviso.
+(licencia MIT): el aviso está en `LICENCIA.txt` y tiene que ir con los archivos.
 
-La carpeta de `VITE_MEANING_MODEL_URL` tiene dos archivos, que no van en el repo:
+La carpeta de `VITE_MEANING_MODEL_URL` necesita dos archivos:
 
 | Archivo            | SHA-256                                                            |
 | ------------------ | ------------------------------------------------------------------ |
