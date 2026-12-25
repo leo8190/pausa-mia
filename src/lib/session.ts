@@ -62,6 +62,18 @@ export function createEmptyConsent(): ConsentState {
 }
 
 /** Hasta cuándo se retoma una pausa a medio armar. */
+/**
+ * Si esta carga de la página continúa una visita anterior, no se puede saber si ahí se
+ * abrió la pantalla de ayuda: eso no se guarda. Ante la duda, cuenta como continuación.
+ */
+export function continuesEarlierVisit(): boolean {
+  const navigation = performance.getEntriesByType?.('navigation')?.[0];
+  if ((navigation as PerformanceNavigationTiming | undefined)?.type === 'reload')
+    return true;
+  const guest = loadGuestProgress();
+  return guest !== null && Date.now() - guest.updatedAt < RESUME_WINDOW_MS;
+}
+
 const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /**

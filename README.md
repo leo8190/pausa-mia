@@ -225,7 +225,8 @@ Al terminar, **Regalar una pausa** abre el menú de compartir del teléfono; sin
 copia el mensaje. El enlace (`?pausa=dormir&pm_source=shared`) abre la portada con esa
 pausa lista. Sólo lleva un nombre de la lista cerrada de `src/lib/giftPause.ts`: ni quién
 lo manda ni nada escrito. Una pausa armada a medida no se comparte (se regala «Primera
-vez») y después de la pantalla de ayuda no se ofrece. Quien da permiso al contador suma
+vez») y después de la pantalla de ayuda no se ofrece. Como esa pantalla no deja
+marca guardada, tampoco se ofrece tras recargar ni al volver antes de dos horas. Quien da permiso al contador suma
 en los totales `shared` que ya existían.
 
 ### Contador anónimo de totales, con permiso (13/10/2026)

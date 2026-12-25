@@ -1,13 +1,15 @@
 import { useId, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
+import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { giftFor, giftMinutes, giftText, giftUrl } from '../lib/giftPause';
 
 /** Mandarle una pausa a alguien. La app no la envía: abre el menú del teléfono o copia. */
 export function GiftPause({ sessionApi }: { sessionApi: SessionApi }) {
   const id = useId();
   const [result, setResult] = useState<'idle' | 'copied' | 'manual'>('idle');
-  // Después de la pantalla de ayuda no se le pide nada a la persona.
-  if (sessionApi.safetySeen) return null;
+  // Después de la pantalla de ayuda no se le pide nada a la persona. Sin memoria en el
+  // dispositivo tampoco se puede saber si la vio antes, así que no se ofrece.
+  if (!sessionApi.canOfferGift || !loadGuestProgress()) return null;
 
   const gift = giftFor(sessionApi.session.checkIn);
   const url = giftUrl(gift);

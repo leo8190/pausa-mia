@@ -1,23 +1,40 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import App from '../App';
 import { GiftPause } from '../components/GiftPause';
-import type { SessionApi } from '../hooks/useSession';
+import { useSession, type SessionApi } from '../hooks/useSession';
 import { getCounterSource } from '../lib/anonymousCounter';
 import { COLLECTIONS, RAPIDA_1_MIN } from '../lib/collections';
 import { giftFor, giftFromSearch, giftUrl } from '../lib/giftPause';
-import { clearGuestProgress, saveGuestProgress } from '../lib/guestProgressStorage';
+import {
+  GUEST_PROGRESS_KEY,
+  clearGuestProgress,
+  saveGuestProgress,
+  type GuestProgressInput,
+} from '../lib/guestProgressStorage';
 import { createInitialSession } from '../lib/session';
 
 const PRESETS = [RAPIDA_1_MIN, ...COLLECTIONS];
 const SLEEP = COLLECTIONS.find((preset) => preset.id === 'sueno')!;
 
+const PROGRESS: GuestProgressInput = {
+  duration: 5,
+  voiceVariant: 'es-neutro',
+  intention: 'concentrarse',
+  style: 'atencion-abierta',
+  moment: 'ahora',
+  experience: 'basica',
+  step: 'checkin',
+  meditationCompleted: false,
+  meditationCount: 0,
+};
+
 function api(overrides: object = {}) {
   const session = createInitialSession();
   return {
     session: { ...session, checkIn: { ...session.checkIn, ...SLEEP } },
-    safetySeen: false,
+    canOfferGift: true,
     ...overrides,
   } as unknown as SessionApi;
 }
@@ -58,6 +75,8 @@ describe('enlace de regalo', () => {
 });
 
 describe('regalar al terminar', () => {
+  beforeEach(() => saveGuestProgress(PROGRESS));
+
   it('abre el menú del teléfono sin nada personal', () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { share });
@@ -104,25 +123,69 @@ describe('regalar al terminar', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('después de la pantalla de ayuda no aparece', () => {
-    const { container } = render(<GiftPause sessionApi={api({ safetySeen: true })} />);
+  it('sin memoria en el dispositivo no aparece', () => {
+    clearGuestProgress();
+    const { container } = render(<GiftPause sessionApi={api()} />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('después de la pantalla de ayuda, con la venta apagada', () => {
+  const offered = () => screen.queryByRole('button', { name: 'Regalar una pausa' });
+  /** Escucha una pausa de la portada y llega al cierre. */
+  function finishPause() {
+    const hook = renderHook(() => useSession());
+    act(() => void hook.result.current.startQuick(SLEEP));
+    act(() => hook.result.current.setStep('feedback'));
+    const view = render(<GiftPause sessionApi={hook.result.current} />);
+    const visible = offered() !== null;
+    view.unmount();
+    hook.unmount();
+    return visible;
+  }
+  function openHelp() {
+    const hook = renderHook(() => useSession());
+    act(() => {
+      hook.result.current.updateConsent({ sessionProcessing: true });
+      hook.result.current.updateCheckIn({ recentSituation: 'quiero morirme' });
+    });
+    act(() => hook.result.current.setStep('summary'));
+    expect(hook.result.current.session.step).toBe('safety');
+    expect(hook.result.current.canOfferGift).toBe(false);
+    hook.unmount();
+  }
+
+  it('una visita nueva sí lo ofrece', () => {
+    expect(finishPause()).toBe(true);
+  });
+
+  it('no aparece al recargar una vez, dos veces ni al abrir un regalo', () => {
+    openHelp();
+    expect(finishPause()).toBe(false);
+    expect(finishPause()).toBe(false);
+    window.history.replaceState(null, '', '/?pausa=dormir&pm_source=shared');
+    expect(finishPause()).toBe(false);
+    expect(sessionStorage).toHaveLength(0);
+    expect(localStorage.getItem(GUEST_PROGRESS_KEY)).not.toMatch(/safety/);
+  });
+
+  it('una recarga no lo ofrece aunque no haya progreso guardado', () => {
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { type: 'reload' } as unknown as PerformanceEntry,
+    ]);
+    expect(finishPause()).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('al volver otro día se ofrece de nuevo', () => {
+    saveGuestProgress({ ...PROGRESS, updatedAt: Date.now() - 24 * 60 * 60 * 1000 });
+    expect(finishPause()).toBe(true);
   });
 });
 
 describe('recibir un regalo', () => {
   it('se ve aunque haya un formulario a medias, y se va al avanzar', () => {
-    saveGuestProgress({
-      duration: 5,
-      voiceVariant: 'es-neutro',
-      intention: 'concentrarse',
-      style: 'atencion-abierta',
-      moment: 'ahora',
-      experience: 'basica',
-      step: 'checkin',
-      meditationCompleted: false,
-      meditationCount: 0,
-    });
+    saveGuestProgress(PROGRESS);
     window.history.replaceState(null, '', '/?pausa=dormir&pm_source=shared');
     render(<App />);
     expect(
