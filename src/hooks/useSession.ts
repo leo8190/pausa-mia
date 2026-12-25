@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import {
   applyStartNowDefaults,
+  continuesEarlierVisit,
   createBlankCheckIn,
   clearSession,
   createInitialSession,
@@ -116,6 +117,8 @@ const PERSONAL_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
 
 export function useSession() {
   const [session, setSession] = useState(createInitialSession);
+  // Se mira una sola vez, antes de que esta visita guarde su propio progreso.
+  const [freshVisit] = useState(() => !continuesEarlierVisit());
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const generationRef = useRef<AbortController | null>(null);
@@ -627,6 +630,7 @@ export function useSession() {
     isGenerating,
     generationError,
     safetySeen: safetySeen.current,
+    canOfferGift: freshVisit && !safetySeen.current,
     setStep,
     updateConsent,
     updateCheckIn,

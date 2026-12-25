@@ -7,9 +7,7 @@ const EMAIL = 'leonardo23322@gmail.com';
 describe('WhoMakesThis trust strip', () => {
   it('renders the heading Quién hace esto', () => {
     render(<WhoMakesThis />);
-    expect(
-      screen.getByRole('heading', { name: /^quién hace esto$/i }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: /^quién hace esto$/i })).toBeVisible();
   });
 
   it('shows a short indie/beta mission in Spanish', () => {
@@ -40,6 +38,8 @@ describe('WhoMakesThis trust strip', () => {
   it('does not mention empleo, carreras, hiring or jobs', () => {
     const { container } = render(<WhoMakesThis />);
     const text = (container.textContent ?? '').toLowerCase();
-    expect(text).not.toMatch(/empleo|carreras?|hiring|jobs?|vacantes?|trabajar con nosotros/);
+    expect(text).not.toMatch(
+      /empleo|carreras?|hiring|jobs?|vacantes?|trabajar con nosotros/,
+    );
   });
 });

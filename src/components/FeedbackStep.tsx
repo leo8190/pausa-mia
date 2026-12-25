@@ -9,6 +9,7 @@ import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { isSoftAccountNudgeDismissed } from '../lib/softAccountNudgeStorage';
 import { SoftAccountNudge } from './SoftAccountNudge';
 import { packsEnabled } from '../lib/pack';
+import { GiftPause } from './GiftPause';
 import { PackCard } from './PackCard';
 
 function shouldOfferSoftAccountNudge(): boolean {
@@ -89,6 +90,8 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
           </button>
         </div>
       </div>
+
+      <GiftPause sessionApi={sessionApi} />
 
       <div className="field">
         <CounterConsentOption idPrefix="feedback" includeCurrent />

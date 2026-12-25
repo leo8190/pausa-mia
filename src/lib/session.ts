@@ -1,6 +1,7 @@
 import { getLeonardoTtsEndpoint } from './leonardoVoice';
 import type { CheckInData, ConsentState, SessionState, VoiceVariant } from '../types';
 import { createManualDiarySources } from './contextSources';
+import { giftFromSearch } from './giftPause';
 import { loadPreferences } from './preferencesStorage';
 import { loadGuestProgress, sanitizeGuestStep } from './guestProgressStorage';
 
@@ -61,6 +62,18 @@ export function createEmptyConsent(): ConsentState {
 }
 
 /** Hasta cuándo se retoma una pausa a medio armar. */
+/**
+ * Si esta carga de la página continúa una visita anterior, no se puede saber si ahí se
+ * abrió la pantalla de ayuda: eso no se guarda. Ante la duda, cuenta como continuación.
+ */
+export function continuesEarlierVisit(): boolean {
+  const navigation = performance.getEntriesByType?.('navigation')?.[0];
+  if ((navigation as PerformanceNavigationTiming | undefined)?.type === 'reload')
+    return true;
+  const guest = loadGuestProgress();
+  return guest !== null && Date.now() - guest.updatedAt < RESUME_WINDOW_MS;
+}
+
 const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /**
@@ -118,7 +131,11 @@ export function createInitialSession(): SessionState {
     selectedPrice: null,
     wouldRepeat: null,
   };
-  return applyGuestProgress(base);
+  const session = applyGuestProgress(base);
+  // Quien abre un regalo tiene que verlo, no un formulario que dejó a medias.
+  return giftFromSearch(window.location.search)
+    ? { ...session, step: 'welcome', consent: base.consent }
+    : session;
 }
 
 export function isConsentValid(consent: ConsentState): boolean {

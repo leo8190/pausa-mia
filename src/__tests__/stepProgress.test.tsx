@@ -56,11 +56,15 @@ describe('StepProgress UI', () => {
 
   it('hides on welcome and deleted', () => {
     const { rerender } = render(<StepProgress step="welcome" />);
-    expect(screen.queryByRole('navigation', { name: /progreso de la pausa/i })).toBeNull();
+    expect(
+      screen.queryByRole('navigation', { name: /progreso de la pausa/i }),
+    ).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
 
     rerender(<StepProgress step="deleted" />);
-    expect(screen.queryByRole('navigation', { name: /progreso de la pausa/i })).toBeNull();
+    expect(
+      screen.queryByRole('navigation', { name: /progreso de la pausa/i }),
+    ).toBeNull();
   });
 
   it('shows accessible progress for mid-flow steps', () => {
