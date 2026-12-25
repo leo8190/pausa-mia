@@ -1351,6 +1351,39 @@ fieldset.field {
   white-space: nowrap;
 }
 
+.crisis-lines {
+  margin: var(--space-sm) 0;
+}
+
+.crisis-lines summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.crisis-lines ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.crisis-lines li {
+  padding: 0.35rem 0 0.6rem;
+  border-bottom: 1px solid var(--color-danger-border);
+}
+
+.crisis-line-call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.35rem;
+  min-height: var(--touch-target);
+  font-weight: 600;
+}
+
 .safety-actions {
   list-style: none;
   padding: 0;
