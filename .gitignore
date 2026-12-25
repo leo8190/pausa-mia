@@ -44,3 +44,4 @@ yarn-error.log*
 
 # Se baja al publicar (docs/MODELO_DE_SENTIDO.md)
 /public/modelo/
+/capturas/

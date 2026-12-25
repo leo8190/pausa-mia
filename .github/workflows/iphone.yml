@@ -1,0 +1,71 @@
+name: Ayuda en Safari de iPhone
+
+# Prueba el modelo de sentido en Safari de un iPhone simulado. No mide el límite de memoria de
+# un teléfono físico: el simulador no lo tiene.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/lib/meaning*.ts'
+      - 'src/lib/piperEngine.ts'
+      - 'modelo-de-sentido/**'
+      - '.github/workflows/iphone.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: iPhone simulado
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Elegir y prender un iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Conseguir el modelo
+        # Hasta que la versión exista, usa uno de mentira con la misma forma y peso.
+        run: |
+          if gh release download modelo-de-sentido-v3 --dir public/modelo; then
+            echo "KIND=real" >> "$GITHUB_ENV"
+          else
+            python3 -m venv "$RUNNER_TEMP/py"
+            "$RUNNER_TEMP/py/bin/pip" install --quiet onnx numpy
+            "$RUNNER_TEMP/py/bin/python" modelo-de-sentido/doble.py public/modelo
+            echo "KIND=doble" >> "$GITHUB_ENV"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Compilar
+        run: npx vite build --outDir "$RUNNER_TEMP/sitio/pausa-mia"
+        env:
+          VITE_BASE_PATH: /pausa-mia/
+          VITE_MEANING_MODEL_URL: modelo
+          VITE_MEANING_MODEL_ONLY_TESTS: 'true'
+      - name: Probar en Safari
+        run: |
+          xcrun simctl bootstatus "$UDID"
+          sudo safaridriver --enable
+          safaridriver -p 4444 &
+          sleep 2
+          node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$UDID" "$KIND"
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas
+          if-no-files-found: ignore
