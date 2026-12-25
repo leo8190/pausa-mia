@@ -1,3 +1,4 @@
+import { HelpLine } from './HelpLine';
 import { LeonardoPlayback } from './LeonardoPlayback';
 import { useEffect, useRef, useState } from 'react';
 import { useSpeechPlayer } from '../hooks/useSpeechPlayer';
@@ -194,6 +195,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
         title="Reproducción"
         lead={`${voiceLabel}. Tomate este momento a tu ritmo.`}
         cardClassName={`step-card--playback${isPlaying ? ' step-card--active' : ''}`}
+        afterActions={<HelpLine />}
         actions={
           <>
             {(hasReadScript || hasError || (canPlayback && !isReady)) && (
@@ -518,6 +520,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
       title="Reproducción"
       lead="Tomate este momento a tu ritmo."
       cardClassName={`step-card--playback${isPlaying ? ' step-card--active' : ''}`}
+      afterActions={<HelpLine />}
       actions={
         <>
           {(hasReadScript ||

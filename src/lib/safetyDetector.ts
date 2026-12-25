@@ -51,13 +51,13 @@ function toPatterns(sources: string[], flags = ''): RegExp[] {
 /** Usos cotidianos que se quitan antes de buscar. Tienen que ser acotados. */
 const EVERYDAY_PATTERNS = toPatterns(
   [
-    String.raw`\b(?:morir|morirme|matar|matarme|matarse|me mato|muert[oa]) ${EVERYDAY_IDIOM}`,
+    String.raw`\b(?:morir|morirme|matar|matarme|matarse|morirse|me mato|muert[oa]) ${EVERYDAY_IDIOM}`,
     String.raw`\b(?:matar|matarme|matarse|mato) (?:${BUSY}|en el (?:gimnasio|gym))\b`,
     String.raw`\bmatar (?:el|la|un|una|dos|las|los) (?:tiempo|rato|hambre|aburrimiento|ansiedad|tarde|horas?|pajaros|mosquitos?|cucarachas?|bichos?|hormigas?|sed)\b`,
     String.raw`\b(?:jef[ea]s?|vieja|mama|madre|profe\w*|trabajo|laburo|calor|ansiedad|estres|hipoteca|alquiler|cuotas?|deudas?) van? a (?:matarme|ahorcarme)\b`,
     String.raw`\bvan a matarme en (?:la oficina|el laburo|el trabajo|casa)\b`,
     // Miedo a morir o deseo de no morir: habitual en la ansiedad, no es ideación.
-    String.raw`\bno (?:me )?(?:quiero|quisiera|queria) (?:morir|morirme)\b`,
+    String.raw`\bno (?:me )?(?:quiero|quisiera|queria|voy a|vas a) (?:morir|morirme)\b`,
     String.raw`\b(?:miedo|panico|terror|temor|fobia|asusta|aterra|preocupa) (?:(?!quer|quier|ganas|pens|pienso|inten|dese|y )\w+ ){0,3}(?:morir|morirme|que me muera)\b`,
     String.raw`\b(?:pienso|pensar|pense|siento|senti|sensacion|parece|parecia|creo|crei|miedo) (?:de )?que (?:me voy a morir|voy a (?:morir|morirme)|me (?:muero|moria))\b(?! (?:hoy|manana|esta noche|por mi))`,
     String.raw`\b(?!voy |ir |iba |sali |me )\w+ a morir\b`,
@@ -322,6 +322,7 @@ export function normalizeForSafety(text: string): string {
       .replace(/\bqu?i?ero\b/g, 'quiero')
       .replace(/\b[qk]\b/g, 'que')
       .replace(/\bm\b/g, 'me')
+      .replace(/\bice\b/g, 'hice')
       .replace(/\bd\b/g, 'de')
       .replace(/\b(?:xq|pq|porq|xque)\b/g, 'porque')
       .replace(/\bx\b/g, 'por')

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
 import { charsToGenerate } from '../lib/recordedPhrases';
+import { HelpLine } from './HelpLine';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
@@ -20,6 +21,7 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
   const pendingChars = charsToGenerate(script.segments.map((part) => part.text));
   return (
     <StepLayout
+      afterActions={<HelpLine />}
       title="Tu pausa con la voz de Leonardo"
       lead="Una voz generada con IA, a un ritmo tranquilo."
       actions={
