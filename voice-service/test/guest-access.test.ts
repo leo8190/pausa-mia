@@ -17,6 +17,8 @@ import {
 } from '../src/heygen.ts';
 import { phraseKey } from '../src/phrases.ts';
 import { createVoiceServer } from '../src/server.ts';
+// @ts-expect-error El servidor de cuentas es JavaScript sin tipos.
+import { issueGuestVoiceAccessToken } from '../../server/voiceAccess.mjs';
 import { buildSilentWav } from '../src/wav.ts';
 
 const SECRET = 'offline-guest-access-secret-0123456789abcdef';
@@ -78,6 +80,29 @@ describe('guest voice access and persistent shared budget', () => {
         NOW,
       ),
     );
+  });
+
+  it('gives one allowance to a whole IPv6 /64, matching the account API', () => {
+    const cfg = config(filePath(), { FLY_APP_NAME: 'pausa-mia-voz-ar' });
+    const subjectOf = (ip: string) =>
+      guestSubject(request('127.0.0.1', { 'fly-client-ip': ip }), cfg, NOW)!;
+    const home = subjectOf('2001:db8:1:2::1');
+    for (const ip of [
+      '2001:db8:1:2:aaaa:bbbb:cccc:dddd',
+      '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff',
+      '2001:db8:1:2:3::',
+      '2001:db8:1:2:0:0:192.0.2.1',
+    ])
+      assert.equal(subjectOf(ip), home, ip);
+    for (const ip of ['2001:db8:1:3::1', '2001:db8:1::1', '2001:db8::1:2:0:0:1', '::1'])
+      assert.notEqual(subjectOf(ip), home, ip);
+    assert.notEqual(subjectOf('198.51.100.1'), subjectOf('198.51.100.2'));
+    for (const ip of ['2001:db8:1:2::1', '2001:db8::1', '::', '::1', '198.51.100.1'])
+      assert.equal(
+        issueGuestVoiceAccessToken(ip, SECRET, NOW)!.token.split('.')[2],
+        subjectOf(ip),
+        ip,
+      );
   });
 
   it('preserves the existing global total and enforces both ceilings atomically across restarts', () => {
