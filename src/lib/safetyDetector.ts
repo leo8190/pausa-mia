@@ -308,8 +308,9 @@ export function normalizeForSafety(text: string): string {
   return (
     text
       .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f\u200b-\u200d\ufeff]/g, '')
+      .normalize('NFKD')
+      // Tildes y caracteres que no se ven (guion opcional, marcas de dirección, relleno).
+      .replace(/[\p{M}\p{Cf}\u115f\u1160]/gu, '')
       .replace(/([a-z])\1{2,}/g, '$1')
       .replace(/([a-z])0(?=[a-z])/g, '$1o')
       .replace(/([a-z])1(?=[a-z])/g, '$1i')
