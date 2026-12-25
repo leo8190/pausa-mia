@@ -1,7 +1,7 @@
 # Paquete de 5 pausas
 
-Estado al 25/12/2026: construido y **apagado**. No hay cuenta conectada, precio elegido ni
-compras hechas. Nunca se probó contra Mercado Pago real.
+Estado al 25/12/2026: construido y **apagado**. Precio elegido por Leo: **$4.900**. No hay
+cuenta conectada ni compras hechas. Nunca se probó contra Mercado Pago real.
 
 ## Qué se vende
 
@@ -36,7 +36,7 @@ flowchart LR
 ## Cuántas pausas de regalo
 
 El tope es de **10 por día**. Con las estimaciones altas de `docs/GUION_CON_IA.md`, un
-regalo de 5 minutos cuesta US$ 0,07 y diez, US$ 0,72. Con el precio propuesto de $4.900
+regalo de 5 minutos cuesta US$ 0,07 y diez, US$ 0,72. Con el precio de $4.900
 quedan unos US$ 2,4 por paquete, antes de impuestos: cada venta paga unos 33 regalos. O sea,
 el margen se sostiene si compra al menos 1 de cada 33 personas que prueban. Con 100 por día
 se podían ir US$ 7 diarios sin ninguna venta. Si más gente compra, se puede subir.
@@ -67,7 +67,7 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
    voz antes que la venta.
 3. Actualizar la política de privacidad: nombra a Mercado Pago y deja de decir «sin
    inteligencia artificial».
-4. En Fly, como secreto, `MERCADOPAGO_ACCESS_TOKEN`; y `PACK_PRICE_ARS`,
+4. En Fly, como secreto, `MERCADOPAGO_ACCESS_TOKEN`; y `PACK_PRICE_ARS=4900`,
    `PACK_RETURN_URLS=https://leo8190.github.io/pausa-mia/`, `PACK_LEDGER_PATH=/data/packs.json`.
 5. Probar una compra con usuarios de prueba de Mercado Pago y otra real, con devolución.
 6. En `.github/workflows/pages.yml`, `VITE_PACKS_ENABLED: 'true'`.
