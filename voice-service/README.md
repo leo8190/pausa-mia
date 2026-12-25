@@ -204,6 +204,12 @@ claro, el guion ni el audio; si está corrupto, no se genera voz. El acceso de i
 queda apagado si falta `LEONARDO_GUESTS_ENABLED=true`, ese archivo o el secreto de
 acceso.
 
+Si la dirección cambia entre el permiso y el pedido de voz (de wifi a datos, por
+ejemplo), el servicio no lo rechaza: cobra y limita a la conexión que hace el pedido,
+igual que si hubiera pedido otro permiso. Un permiso ajeno no gasta el cupo de quien lo
+pidió ni suma cupo. Con un servicio anterior a este cambio, que responde 401, la app
+renueva el permiso una sola vez; ese 401 llega antes de generar o cobrar.
+
 Permanece **deshabilitado** por defecto. Sólo se habilita cuando coinciden
 `LEONARDO_TTS_ENABLED=true`, `LEONARDO_GENERATION_VERIFIED=true` y una
 `HEYGEN_API_KEY` cargada exclusivamente en el proceso servidor. El segundo

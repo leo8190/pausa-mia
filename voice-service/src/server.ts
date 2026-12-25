@@ -207,12 +207,16 @@ async function handleRequest(
         );
         return;
       }
-      const subject = verifyAccessToken(
+      const tokenSubject = verifyAccessToken(
         bearerToken(req.headers.authorization),
         config.leonardoAccessSecret,
       );
-      const isGuest = subject?.startsWith('guest_') ?? false;
-      if (!subject || (isGuest && subject !== guestSubject(req, config))) {
+      const isGuest = tokenSubject?.startsWith('guest_') ?? false;
+      // Un invitado puede cambiar de dirección entre el permiso y el pedido. Siempre
+      // cuenta la conexión de este pedido, igual que si pidiera otro permiso: un
+      // permiso ajeno no gasta el cupo de quien lo pidió ni suma cupo propio.
+      const subject = isGuest ? guestSubject(req, config) : tokenSubject;
+      if (!subject) {
         res.setHeader('WWW-Authenticate', 'Bearer');
         sendJson(
           res,
