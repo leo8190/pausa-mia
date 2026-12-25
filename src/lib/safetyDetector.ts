@@ -296,8 +296,10 @@ export function scanTextForDanger(text: string): SafetyResult {
   return detectImmediateDanger(text);
 }
 
-export const SAFETY_MESSAGE =
-  'Parece que estás pasando por algo muy difícil. Esta aplicación no puede ayudarte en una situación de peligro inmediato.';
+export const SAFETY_MESSAGE = 'Parece que estás pasando por algo muy difícil.';
+
+export const SAFETY_LIMIT =
+  'Esta aplicación no puede ayudarte en una situación de peligro inmediato.';
 
 export const SAFETY_ACTIONS = [
   'Contactá a una persona de confianza ahora.',
