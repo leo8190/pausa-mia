@@ -115,7 +115,7 @@ export function createClaudeCaller({ apiKey, cap, fetchImpl = fetch, log = () =>
     if (!res.ok) {
       // Un error de la API no se cobra. Un corte o una demora sí puede: ahí la reserva queda.
       cap.add(-worst);
-      throw new Error('PROVIDER_ERROR');
+      throw Object.assign(new Error('PROVIDER_ERROR'), { status: res.status });
     }
 
     const data = await res.json();
