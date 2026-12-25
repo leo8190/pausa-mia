@@ -31,6 +31,8 @@ const TRIALS_PER_CLIENT = 2;
 const CHECKOUTS_PER_MINUTE = 60;
 const CHECKOUTS_PER_CLIENT_HOUR = 10;
 const PENDING_DAYS = 30;
+/** Lo dice la política de privacidad: si cambia acá, cambia allá. */
+const TRIAL_DAYS = 90;
 /** El enlace de pago vence mucho antes de que se borre una orden sin pagar. */
 const CHECKOUT_EXPIRES_DAYS = 3;
 const PRUNE_BATCH = 5;
@@ -360,6 +362,18 @@ export function createPackService({
     /** Las apps de iPhone y Android quedan afuera: sus tiendas exigen su propio cobro. */
     sellsTo: (origin) => Boolean(returnUrlFor(origin)),
 
+    /** Un regalo se borra a los 90 días, se haya usado o no. Un paquete pago, nunca. */
+    removeOldTrials() {
+      const old = Object.entries(ledger.packs).filter(
+        ([codeHash, pack]) =>
+          pack.kind === 'trial' &&
+          !inFlight.has(codeHash) &&
+          now() - pack.createdAt > TRIAL_DAYS * DAY_MS,
+      );
+      for (const [codeHash] of old) delete ledger.packs[codeHash];
+      if (old.length > 0) persist();
+    },
+
     startTrial(clientIp) {
       const client = clientKey(clientIp);
       recentTrials = recentTrials.filter(({ at }) => now() - at < DAY_MS);
@@ -512,11 +526,14 @@ export function buildPackService(env = process.env, logger = console) {
   const options = resolvePackOptions(env);
   if (!options) return null;
   try {
-    return createPackService({
+    const service = createPackService({
       ...options,
       payments: createMercadoPago(options.accessToken),
       logger,
     });
+    service.removeOldTrials();
+    setInterval(service.removeOldTrials, DAY_MS).unref();
+    return service;
   } catch {
     logger.error('[packs] registro ilegible: paquete apagado');
     return null;

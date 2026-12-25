@@ -44,7 +44,8 @@ el margen se sostiene si compra al menos 1 de cada 33 personas que prueban. Con 
 se podían ir US$ 7 diarios sin ninguna venta. Si más gente compra, se puede subir.
 
 Cada conexión puede pedir 2 regalos por día y empezar 10 compras por hora, para que un
-script no deje a todos sin nada. La dirección se usa en memoria y no se guarda.
+script no deje a todos sin nada. La dirección se usa en memoria y no se guarda. El
+registro de cada regalo se borra a los 90 días.
 
 Los regalos usan la voz de la parte gratuita, nunca la apartada para quien pagó. Si no hay
 más regalos, la app lo dice y las pausas de siempre siguen igual.

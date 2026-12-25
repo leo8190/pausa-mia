@@ -249,7 +249,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         </button>
       )}
 
-      {code && isPaidPack && (
+      {code && status && (
         <details className="collapsible-details">
           <summary>Tu código</summary>
           <p>

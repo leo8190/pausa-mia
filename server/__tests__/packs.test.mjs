@@ -196,6 +196,19 @@ describe('pausas del paquete', () => {
     // Dos pedidos a la vez de una pausa descartada tampoco dan de más.
     expect((await service.status(code)).remaining).toBe(0);
   });
+  it('borra los regalos a los 90 días y nunca un paquete pago', async () => {
+    const service = makeService();
+    const gift = service.startTrial();
+    const { code } = await service.startCheckout(WEB);
+    await service.status(code);
+    clock += 89 * DAY;
+    service.removeOldTrials();
+    expect((await service.status(gift)).remaining).toBe(1);
+    clock += 2 * DAY;
+    service.removeOldTrials();
+    await expect(service.status(gift)).rejects.toThrow('PACK_NOT_FOUND');
+    expect((await makeService().status(code)).remaining).toBe(5);
+  });
   it('conserva las pausas al reiniciar y no guarda el código', async () => {
     const service = makeService();
     const { code } = await service.startCheckout(WEB);
@@ -402,7 +415,7 @@ describe('por HTTP', () => {
         voiceAccessSecret: SECRET,
         voiceGuestsEnabled: true,
         allowedOrigins: new Set([WEB, IPHONE]),
-        ai: { apiKey: 'k', callProvider: generateScript },
+        ai: { generateScript },
         packs: makeService(),
         ...options,
       }),
@@ -433,7 +446,8 @@ describe('por HTTP', () => {
       );
   });
   it('sin motor de IA no ofrece nada', async () => {
-    await start({ ai: { apiKey: '' } });
+    // Tampoco con el motor anterior: el permiso y la política nombran a Anthropic.
+    await start({ ai: { apiKey: 'k', callProvider: vi.fn() } });
     expect(await offer(WEB)).toEqual({ enabled: false });
     expect((await post('/api/pack/checkout')).status).toBe(403);
   });

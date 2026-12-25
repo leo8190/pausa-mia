@@ -237,9 +237,8 @@ export function createAppHandler(options = {}) {
     provider === 'google_calendar' || provider === 'google_drive';
   const isProviderConfigured = (provider) =>
     isGoogleProvider(provider) ? googleOAuth.isProviderConfigured(provider) : false;
-  // Sin motor de IA no hay nada que entregar, así que tampoco se vende.
-  const packs =
-    options.ai?.generateScript || options.ai?.apiKey ? (options.packs ?? null) : null;
+  // Sólo se vende con el motor que nombran el permiso y la política: el de Anthropic.
+  const packs = options.ai?.generateScript ? (options.packs ?? null) : null;
   const recentFunnelStarts = [];
 
   async function handleRequest(req, res) {

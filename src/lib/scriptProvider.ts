@@ -104,8 +104,12 @@ export class AiScriptProvider implements ScriptProvider {
     try {
       const res = await fetch('/api/health', { signal: AbortSignal.timeout(2000) });
       if (!res.ok) return false;
-      const data = (await res.json()) as { aiEnabled?: boolean };
-      return data.aiEnabled === true;
+      const data = (await res.json()) as {
+        aiEnabled?: boolean;
+        aiProvider?: string;
+      };
+      // El permiso y la política nombran a Anthropic: con otro proveedor no se ofrece.
+      return data.aiEnabled === true && data.aiProvider === 'anthropic';
     } catch {
       return false;
     }

@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import App from '../App';
+import { DeletedStep } from '../components/DeletedStep';
 import { PackCard } from '../components/PackCard';
 import { SummaryStep } from '../components/SummaryStep';
 import { useSession, type SessionApi } from '../hooks/useSession';
@@ -207,6 +208,34 @@ describe('visita', () => {
       await screen.findByRole('button', { name: 'Crear una pausa nueva' }),
     ).toBeInTheDocument();
   });
+});
+
+describe('quitar el código', () => {
+  it('también se puede con una pausa de regalo', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 0);
+    render(<PackCard sessionApi={api()} place="closing" />);
+    fireEvent.click(await screen.findByRole('button', { name: /quitarlo de acá/i }));
+    expect(getPackCode()).toBeNull();
+  });
+  it('al borrar la sesión se ofrece quitarlo, aun sin conexión', () => {
+    savePackCode(CODE);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('caído')));
+    render(<DeletedStep sessionApi={{ ...api(), isSessionEmpty: true }} />);
+    expect(screen.getByText(CODE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar también el código' }));
+    expect(getPackCode()).toBeNull();
+    expect(screen.queryByText(CODE)).not.toBeInTheDocument();
+  });
+});
+
+it('sólo ofrece IA si el servidor usa a Anthropic, como dice el permiso', async () => {
+  const health = (body: unknown) => {
+    routes.health = () => reply(body);
+    return createAiProvider().isAvailable();
+  };
+  expect(await health({ aiEnabled: true })).toBe(false);
+  expect(await health({ aiEnabled: true, aiProvider: 'anthropic' })).toBe(true);
 });
 
 describe('uso de una pausa', () => {
