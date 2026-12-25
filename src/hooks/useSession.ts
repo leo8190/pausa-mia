@@ -19,6 +19,11 @@ import {
 import type { CollectionCheckInFields } from '../lib/collections';
 import { createManualDiarySources } from '../lib/contextSources';
 import { clearReturnVisits } from '../lib/returnVisits';
+import {
+  findDangerByMeaning,
+  isMeaningModelEnabled,
+  prepareMeaningModel,
+} from '../lib/meaningClient';
 import { scanSessionForDanger } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
@@ -47,6 +52,42 @@ import { measureScriptGeneration } from '../lib/funnelMeasurement';
 import type { MeditationStyle } from '../types';
 
 const STEPS_AFTER_WRITING = new Set<AppStep>(['context', 'summary']);
+
+/** Pantallas que ya usan lo escrito: al entrar, el modelo de sentido lo revisa. */
+const STEPS_USING_TEXT = new Set<AppStep>([
+  ...STEPS_AFTER_WRITING,
+  'ai-consent',
+  'review',
+  'playback',
+]);
+
+/** Además, si la respuesta llega después de terminar la pausa, la ayuda se abre igual. */
+const STEPS_OPENING_LATE = new Set<AppStep>([
+  ...STEPS_USING_TEXT,
+  'feedback',
+  'welcome',
+]);
+
+/** Antes de mandar lo escrito a la IA se espera un poco la respuesta del modelo. */
+const MEANING_WAIT_MS = 4_000;
+
+const PERSONAL_FIELDS = [
+  'recentSituation',
+  'perceivedState',
+  'perceivedStateOther',
+  'avoidTopics',
+  'name',
+] as const satisfies readonly (keyof CheckInData)[];
+
+function personalTexts(session: SessionState): string[] {
+  const { recentSituation, perceivedStateOther, avoidTopics, name } = session.checkIn;
+  const notes = session.contextSources
+    .filter((s) => s.selected || s.type === 'manual-diary' || s.type === 'other')
+    .map((s) => s.content);
+  return [recentSituation, perceivedStateOther, avoidTopics, name, ...notes].filter(
+    (text) => text.trim(),
+  );
+}
 
 const GENERATION_ERROR =
   'No pudimos preparar tu meditación. Tus respuestas siguen acá. Podés volver a intentarlo.';
@@ -86,6 +127,8 @@ export function useSession() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const generationRef = useRef<AbortController | null>(null);
+  const meaningReviewRef = useRef(0);
+  const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
@@ -120,6 +163,67 @@ export function useSession() {
       generationRef.current = null;
     };
   }, []);
+
+  const openSafety = useCallback(
+    (safetyText: string) => {
+      cancelGeneration();
+      cancelActiveSpeech();
+      const next: SessionState = {
+        ...sessionRef.current,
+        safetyTriggered: true,
+        safetyText,
+        autoStartPlayback: false,
+        quickStart: false,
+        step: 'safety',
+      };
+      sessionRef.current = next;
+      persistGuestProgressFromSession(next);
+      setSession(next);
+    },
+    [cancelGeneration],
+  );
+
+  const reviewByMeaning = useCallback(
+    async (texts: string[]) => {
+      const review = ++meaningReviewRef.current;
+      lateDangerRef.current = null;
+      const found = await findDangerByMeaning(texts);
+      // Si la persona cambió o borró lo escrito, esta revisión ya no cuenta.
+      if (found === null || review !== meaningReviewRef.current) return;
+      if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(found);
+      else lateDangerRef.current = { review, text: found };
+    },
+    [openSafety],
+  );
+
+  const { step } = session;
+  const writtenTexts = JSON.stringify(personalTexts(session));
+  const reviewedStepRef = useRef<AppStep | null>(null);
+  useEffect(() => {
+    const entered = reviewedStepRef.current !== step;
+    reviewedStepRef.current = step;
+    if (!isMeaningModelEnabled()) return;
+
+    // La respuesta llegó mientras la persona escribía: se abre al salir de ahí.
+    const late = lateDangerRef.current;
+    if (entered && late && STEPS_OPENING_LATE.has(step)) {
+      lateDangerRef.current = null;
+      if (late.review === meaningReviewRef.current) {
+        openSafety(late.text);
+        return;
+      }
+    }
+
+    const texts = JSON.parse(writtenTexts) as string[];
+    if (texts.length === 0) return;
+    // En «Contexto adicional» también se escribe: se revisa al entrar y al avanzar, porque
+    // la ayuda no interrumpe a mitad de frase.
+    if (STEPS_USING_TEXT.has(step) && (entered || step !== 'context')) {
+      void reviewByMeaning(texts);
+    } else {
+      prepareMeaningModel();
+    }
+  }, [writtenTexts, step, reviewByMeaning, openSafety]);
 
   const setStep = useCallback(
     (requested: AppStep) => {
@@ -177,6 +281,8 @@ export function useSession() {
   const updateCheckIn = useCallback(
     (checkIn: Partial<CheckInData>) => {
       cancelGeneration();
+      if (PERSONAL_FIELDS.some((field) => field in checkIn))
+        meaningReviewRef.current += 1;
       setSession((prev) => {
         const nextCheckIn = { ...prev.checkIn, ...checkIn };
         // Al omitir el estado o dejar «Otro», no conservar texto personal oculto.
@@ -206,6 +312,7 @@ export function useSession() {
   const updateContextSources = useCallback(
     (sources: ContextSource[]) => {
       cancelGeneration();
+      meaningReviewRef.current += 1;
       setSession((prev) => ({ ...prev, contextSources: sources }));
     },
     [cancelGeneration],
@@ -257,6 +364,17 @@ export function useSession() {
       generationRef.current = request;
       setIsGenerating(true);
       const generationStarted = performance.now();
+      if (prev.useAiEngine && isMeaningModelEnabled()) {
+        const found = await Promise.race([
+          findDangerByMeaning(personalTexts(prev)),
+          new Promise<null>((resolve) => setTimeout(resolve, MEANING_WAIT_MS, null)),
+        ]);
+        if (generationRef.current !== request || request.signal.aborted) return false;
+        if (found !== null) {
+          openSafety(found);
+          return false;
+        }
+      }
       try {
         const result = await provider.generate({
           checkIn: prev.checkIn,
@@ -320,7 +438,7 @@ export function useSession() {
         }
       }
     },
-    [],
+    [openSafety],
   );
 
   const tryGenerate = useCallback(() => {
@@ -461,9 +579,12 @@ export function useSession() {
         summaryExcluded: new Set(),
       };
       setSession(sessionRef.current);
-      return startNow(true);
+      const started = startNow(true);
+      const texts = personalTexts(prev);
+      if (texts.length > 0) void reviewByMeaning(texts);
+      return started;
     },
-    [startNow, cancelGeneration],
+    [startNow, cancelGeneration, reviewByMeaning],
   );
 
   const clearAutoStartPlayback = useCallback(() => {
@@ -494,6 +615,7 @@ export function useSession() {
     clearPreferences();
     clearGuestProgress();
     clearReturnVisits();
+    meaningReviewRef.current += 1;
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
     setSession(empty);
@@ -505,6 +627,7 @@ export function useSession() {
     productFunnel.finishRun();
     // Nueva corrida: limpia check-in sensible vía createBlank en clear path,
     // pero createInitialSession rehidrata progreso invitado seguro (conteo / prefs).
+    // Una revisión pendiente sigue valiendo: terminar la pausa no borra el pedido de ayuda.
     const empty = createInitialSession();
     // Forzar welcome tras feedback; conservar conteo en storage.
     const next = { ...empty, step: 'welcome' as const };

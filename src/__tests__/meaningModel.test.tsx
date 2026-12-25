@@ -1,0 +1,309 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createManualDiarySources } from '../lib/contextSources';
+import type { MeaningRequest, MeaningResponse } from '../lib/meaningWorker';
+import {
+  createScorer,
+  createTokenizer,
+  normalizeForMeaning,
+  splitForMeaning,
+  type Vocabulary,
+} from '../lib/meaningModel';
+
+const VOCABULARY: Vocabulary = [
+  ['<s>', 0],
+  ['<pad>', 0],
+  ['</s>', 0],
+  ['<unk>', 0],
+  ['▁', -4],
+  ['▁no', -3],
+  ['▁pertenezco', -9],
+  ['▁per', -5],
+  ['tenezco', -7],
+  ['a', -4],
+  ['▁a', -3],
+];
+const PHRASE = 'no pertenezco a';
+
+describe('cuenta del modelo', () => {
+  const tokenize = createTokenizer(VOCABULARY);
+
+  it('limpia el texto igual que al entrenar', () => {
+    expect(normalizeForMeaning('  ¡NO quieroooo más, Peña! 😞\n')).toBe(
+      'no quiero mas, peña!',
+    );
+    expect(normalizeForMeaning('man\u0303ana ma\u00adtar')).toBe('mañana matar');
+  });
+
+  it('elige las piezas más probables y agrupa lo desconocido', () => {
+    expect(tokenize('no pertenezco a')).toEqual([5, 6, 10]);
+    expect(tokenize('zzz')).toEqual([4, 3]);
+  });
+
+  it.each(['a a. no pertenezco a. a a', 'a a\nno pertenezco a\na a'])(
+    'revisa cada oración y cada renglón: %j',
+    (text) => {
+      expect(splitForMeaning(text, tokenize)).toContainEqual([5, 6, 10]);
+    },
+  );
+
+  it('no corta los textos largos', () => {
+    const long = splitForMeaning(`${'a '.repeat(500)}pertenezco`, tokenize);
+    expect(long.at(-1)).toContain(6);
+    expect(splitForMeaning('   ', tokenize).flat()).toEqual([]);
+  });
+
+  it('se queda con el puntaje más alto', async () => {
+    const run = (feeds: Record<string, unknown>) => {
+      const { data } = feeds.input_ids as { data: BigInt64Array };
+      return Promise.resolve({ score: { data: [data.length === 5 ? 3 : -3] } });
+    };
+    class Tensor {
+      constructor(
+        readonly type: string,
+        readonly data: unknown,
+      ) {}
+    }
+    const score = createScorer({ Tensor } as never, { run } as never, VOCABULARY);
+    expect(await score('a a a a a. no pertenezco a. a a a a')).toBe(3);
+  });
+});
+
+/** Worker de mentira: guarda los pedidos y contesta cuando la prueba quiere. */
+class FakeWorker {
+  static all: FakeWorker[] = [];
+  static requests: MeaningRequest[] = [];
+  static autoReply = true;
+  static down = false;
+  onmessage: ((event: { data: MeaningResponse }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  terminate = vi.fn();
+
+  constructor() {
+    FakeWorker.all.push(this);
+  }
+
+  postMessage(request: MeaningRequest) {
+    FakeWorker.requests.push(request);
+    if (FakeWorker.autoReply) this.reply(request);
+  }
+
+  reply({ id, texts }: MeaningRequest) {
+    const data: MeaningResponse = FakeWorker.down
+      ? { id, failed: true }
+      : { id, found: texts.find((text) => text.includes('pertenezco')) ?? null };
+    void Promise.resolve().then(() => this.onmessage?.({ data }));
+  }
+}
+
+const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+
+/** Contesta todo lo que quedó pendiente, como si el modelo terminara de bajar. */
+async function finishDownload() {
+  FakeWorker.autoReply = true;
+  const worker = FakeWorker.all.at(-1)!;
+  for (const request of FakeWorker.requests) worker.reply(request);
+  await tick();
+}
+
+describe('en la app', () => {
+  let useSession: typeof import('../hooks/useSession').useSession;
+  let client: typeof import('../lib/meaningClient');
+
+  beforeEach(async () => {
+    localStorage.clear();
+    FakeWorker.all = [];
+    FakeWorker.requests = [];
+    FakeWorker.autoReply = true;
+    FakeWorker.down = false;
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
+    vi.resetModules();
+    client = await import('../lib/meaningClient');
+    ({ useSession } = await import('../hooks/useSession'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function write(text: string) {
+    const { result } = renderHook(() => useSession());
+    act(() => {
+      result.current.updateConsent({ sessionProcessing: true });
+      result.current.updateCheckIn({
+        moment: 'ahora',
+        intention: 'descansar',
+        experience: 'primera-vez',
+        style: 'respiracion-natural',
+      });
+      result.current.setStep('checkin');
+    });
+    act(() => result.current.updateCheckIn({ recentSituation: text }));
+    return result;
+  }
+
+  it('sin configurar no abre nada', async () => {
+    vi.stubEnv('VITE_MEANING_MODEL_URL', '');
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('summary');
+    expect(FakeWorker.all).toHaveLength(0);
+  });
+
+  it('abre la ayuda al avanzar, no mientras escribe', async () => {
+    const result = write(PHRASE);
+    await tick();
+    expect(result.current.session.step).toBe('checkin');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    expect(result.current.session.safetyText).toBe(PHRASE);
+  });
+
+  it('una frase común sigue de largo', async () => {
+    const result = write('no a');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('summary');
+  });
+
+  it.each(['feedback', 'welcome'] as const)(
+    'si la pausa terminó antes que la descarga, la abre en «%s»',
+    async (step) => {
+      FakeWorker.autoReply = false;
+      const result = write(PHRASE);
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('playback');
+      act(() => result.current.setStep('feedback'));
+      if (step === 'welcome') act(() => result.current.resetToWelcome());
+      await finishDownload();
+      expect(result.current.session.step).toBe('safety');
+    },
+  );
+
+  it('no la abre por un texto que la persona ya borró', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => void result.current.startNow());
+    act(() => result.current.setStep('checkin'));
+    act(() => result.current.updateCheckIn({ recentSituation: '' }));
+    act(() => void result.current.startNow());
+    await finishDownload();
+    expect(result.current.session.step).toBe('playback');
+  });
+
+  it('si borra la sesión, no reaparece nada', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    act(() => result.current.deleteSession());
+    await finishDownload();
+    expect(result.current.session.step).toBe('deleted');
+    expect(result.current.session.safetyText).toBe('');
+  });
+
+  it('no manda el texto a la IA si suena a crisis', async () => {
+    const fetchMock = vi.fn(() => Promise.reject(new Error('sin servidor')));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = write(PHRASE);
+    act(() => {
+      result.current.updateConsent({ aiTransmission: true });
+      result.current.setUseAiEngine(true);
+    });
+    await tick();
+    fetchMock.mockClear();
+    act(() => void result.current.confirmAiGenerate());
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    expect(result.current.isGenerating).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('con el modelo caído pide una vez, no una por letra, y todo sigue igual', async () => {
+    FakeWorker.down = true;
+    const result = write('n');
+    await tick();
+    for (let length = 1; length <= PHRASE.length; length += 1) {
+      act(() =>
+        result.current.updateCheckIn({ recentSituation: PHRASE.slice(0, length) }),
+      );
+      await tick();
+    }
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(FakeWorker.all).toHaveLength(1);
+    expect(result.current.session.step).toBe('summary');
+  });
+
+  it('reintenta solo cada minuto, hasta tres veces', async () => {
+    vi.useFakeTimers();
+    FakeWorker.down = true;
+    const answer = client.findDangerByMeaning([PHRASE]);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(await answer).toBeNull();
+    expect(FakeWorker.all).toHaveLength(3);
+  });
+
+  it('si la descarga falló y después vuelve, abre la ayuda sin que toque nada', async () => {
+    vi.useFakeTimers();
+    FakeWorker.down = true;
+    const answer = client.findDangerByMeaning([PHRASE]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    FakeWorker.down = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await answer).toBe(PHRASE);
+  });
+
+  it('no interrumpe mientras escribe una nota de contexto; revisa al avanzar', async () => {
+    const result = write('no a');
+    act(() => result.current.setStep('context'));
+    await tick();
+    const [note] = createManualDiarySources();
+    act(() => result.current.updateContextSources([{ ...note, content: PHRASE }]));
+    await tick();
+    expect(result.current.session.step).toBe('context');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+  });
+
+  it('desde la ayuda se puede volver hasta la portada', async () => {
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    for (const step of ['checkin', 'consent', 'welcome'] as const) {
+      act(() => result.current.setStep(step));
+      await tick();
+      expect(result.current.session.step).toBe(step);
+    }
+  });
+
+  it('si la respuesta llega mientras completa otra pausa, abre al avanzar', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => void result.current.startNow());
+    act(() => result.current.resetToWelcome());
+    act(() => {
+      result.current.updateConsent({ sessionProcessing: true });
+      result.current.setStep('checkin');
+    });
+    await finishDownload();
+    expect(result.current.session.step).toBe('checkin');
+    act(() => result.current.setStep('context'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+  });
+
+  it('sin uso cierra el worker y libera la memoria', async () => {
+    vi.useFakeTimers();
+    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    vi.advanceTimersByTime(21_000);
+    expect(FakeWorker.all[0].terminate).toHaveBeenCalled();
+    expect(await client.findDangerByMeaning(['a', PHRASE])).toBe(PHRASE);
+    expect(FakeWorker.all).toHaveLength(2);
+  });
+});
