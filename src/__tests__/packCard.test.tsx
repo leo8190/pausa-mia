@@ -130,7 +130,11 @@ describe('PackCard', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Tu resumen' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /crear una pausa/i }));
-    expect(screen.getByRole('heading', { name: 'Tu privacidad' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /tu pausa de hoy/i }),
+    ).toBeInTheDocument();
+    // El atajo daría una pausa común en lugar de la comprada.
+    expect(screen.queryByRole('button', { name: 'Empezar ahora' })).toBeNull();
   });
   it('en la portada, quien no compró no ve nada del paquete', async () => {
     render(<App />);
