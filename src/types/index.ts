@@ -190,8 +190,3 @@ export const VOICE_LABELS: Record<VoiceVariant, string> = {
   'es-AR': 'Español argentino',
   'es-neutro': 'Español neutro',
 };
-
-export const ENGINE_LABELS: Record<ScriptEngineType, string> = {
-  local: 'Motor local por reglas',
-  ai: 'Motor IA (servidor local)',
-};

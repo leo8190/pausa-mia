@@ -99,11 +99,14 @@ function toPublicUser(user) {
 
 async function readJsonBody(req) {
   const raw = await readBodyLimited(req);
+  let body;
   try {
-    return JSON.parse(raw || '{}');
+    body = JSON.parse(raw || '{}');
   } catch {
     throw new Error('BODY_INVALID');
   }
+  if (body === null || typeof body !== 'object') throw new Error('BODY_INVALID');
+  return body;
 }
 
 async function requireAuthContext(req, store, sessionPepper) {
@@ -166,8 +169,15 @@ export function createAppHandler(options = {}) {
     isGoogleProvider(provider) ? googleOAuth.isProviderConfigured(provider) : false;
   const recentFunnelStarts = [];
 
-  return async function appHandler(req, res) {
-    const requestUrl = new URL(req.url ?? '/', 'http://localhost');
+  async function handleRequest(req, res) {
+    let requestUrl;
+    try {
+      requestUrl = new URL(req.url ?? '/', 'http://localhost');
+    } catch {
+      // «GET //» no es una dirección válida.
+      sendError(res, 400, 'URL_INVALID');
+      return;
+    }
     const pathname = requestUrl.pathname;
 
     if (isFunnelEventPath(pathname) || isFunnelRevokePath(pathname)) {
@@ -895,5 +905,16 @@ export function createAppHandler(options = {}) {
     }
 
     await aiHandler(req, res);
+  }
+
+  // Un error sin atrapar en una sola petición apagaría el servidor entero.
+  return async function appHandler(req, res) {
+    try {
+      await handleRequest(req, res);
+    } catch {
+      console.error('[account-server] request failed');
+      if (res.headersSent) res.destroy();
+      else sendError(res, 500, 'INTERNAL_ERROR');
+    }
   };
 }
