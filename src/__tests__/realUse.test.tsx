@@ -22,6 +22,9 @@ import { createBlankCheckIn } from '../lib/session';
 import { ensureUsableStorage } from '../lib/storageGuard';
 import type { AppStep } from '../types';
 
+// El texto de la portada cambia con el PR 55; el recorrido es el mismo.
+const START_BUTTON = /^(Empezar gratis sin cuenta|Armarla a mi medida)$/;
+
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, '');
@@ -38,7 +41,7 @@ describe('Botón atrás del celular', () => {
         <App />
       </StrictMode>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Empezar gratis sin cuenta' }));
+    fireEvent.click(screen.getByRole('button', { name: START_BUTTON }));
     fireEvent.click(document.getElementById('consent-session')!);
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     fireEvent.change(document.getElementById('recentSituation')!, {
@@ -77,7 +80,7 @@ describe('Botón atrás del celular', () => {
 
   const openPlayback = async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Empezar gratis sin cuenta' }));
+    fireEvent.click(screen.getByRole('button', { name: START_BUTTON }));
     fireEvent.click(document.getElementById('consent-session')!);
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     for (const id of [
