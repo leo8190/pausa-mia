@@ -191,13 +191,16 @@ async function handlePackRequest(req, res, pathname, packs, allowedOrigins, clie
     return;
   }
   try {
-    const { code } = (await readJsonBody(req)) ?? {};
+    const { code, useId } = (await readJsonBody(req)) ?? {};
     if (pathname === '/api/pack/trial') {
       sendJson(res, 201, { code: packs.startTrial(clientIp) });
     } else if (pathname === '/api/pack/checkout') {
       sendJson(res, 201, await packs.startCheckout(origin, code, clientIp));
     } else if (pathname === '/api/pack/status') {
       sendJson(res, 200, await packs.status(code));
+    } else if (pathname === '/api/pack/reject') {
+      packs.reject(code, useId);
+      sendNoContent(res);
     } else {
       sendError(res, 404, 'NOT_FOUND');
     }
@@ -234,9 +237,8 @@ export function createAppHandler(options = {}) {
     provider === 'google_calendar' || provider === 'google_drive';
   const isProviderConfigured = (provider) =>
     isGoogleProvider(provider) ? googleOAuth.isProviderConfigured(provider) : false;
-  // Sin motor de IA no hay nada que entregar, así que tampoco se vende.
-  const packs =
-    options.ai?.generateScript || options.ai?.apiKey ? (options.packs ?? null) : null;
+  // Sólo se vende con el motor que nombran el permiso y la política: el de Anthropic.
+  const packs = options.ai?.generateScript ? (options.packs ?? null) : null;
   const recentFunnelStarts = [];
 
   async function handleRequest(req, res) {

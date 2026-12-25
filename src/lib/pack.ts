@@ -7,6 +7,7 @@ const NO_OFFERS_KEY = 'mam-no-offers';
 /** Igual que en server/packs.mjs. */
 const MAX_DELIVERIES_PER_USE = 3;
 const TIMEOUT_MS = 12_000;
+const REJECT_TIMEOUT_MS = 3_000;
 const CODE_PATTERN = /^PAUSA(-[2-9A-Z]{4}){3}$/;
 
 export interface PackOffer {
@@ -147,6 +148,20 @@ export function clearPackVoice(): void {
 /** Un texto nuevo no entra en el cupo de voz de invitados. */
 export function packVoiceHeaders(): { headers?: Record<string, string> } {
   return voiceCode ? { headers: { 'X-Pausa-Pack': voiceCode } } : {};
+}
+
+/** El guion llegó pero la app no lo usó: avisa para que no se descuente. */
+export async function reportPackRejection(code: string): Promise<void> {
+  const stored = read();
+  if (stored?.code !== code || !stored.useId) return;
+  await fetch(buildAccountApiUrl('/api/pack/reject'), {
+    method: 'POST',
+    credentials: 'omit',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, useId: stored.useId }),
+    signal: AbortSignal.timeout(REJECT_TIMEOUT_MS),
+  }).catch(() => undefined);
 }
 
 async function request<T>(path: string, body?: unknown): Promise<T> {

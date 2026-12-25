@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import App from '../App';
+import { DeletedStep } from '../components/DeletedStep';
 import { PackCard } from '../components/PackCard';
 import { SummaryStep } from '../components/SummaryStep';
 import { useSession, type SessionApi } from '../hooks/useSession';
@@ -209,6 +210,34 @@ describe('visita', () => {
   });
 });
 
+describe('quitar el código', () => {
+  it('también se puede con una pausa de regalo', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 0);
+    render(<PackCard sessionApi={api()} place="closing" />);
+    fireEvent.click(await screen.findByRole('button', { name: /quitarlo de acá/i }));
+    expect(getPackCode()).toBeNull();
+  });
+  it('al borrar la sesión se ofrece quitarlo, aun sin conexión', () => {
+    savePackCode(CODE);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('caído')));
+    render(<DeletedStep sessionApi={{ ...api(), isSessionEmpty: true }} />);
+    expect(screen.getByText(CODE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar también el código' }));
+    expect(getPackCode()).toBeNull();
+    expect(screen.queryByText(CODE)).not.toBeInTheDocument();
+  });
+});
+
+it('sólo ofrece IA si el servidor usa a Anthropic, como dice el permiso', async () => {
+  const health = (body: unknown) => {
+    routes.health = () => reply(body);
+    return createAiProvider().isAvailable();
+  };
+  expect(await health({ aiEnabled: true })).toBe(false);
+  expect(await health({ aiEnabled: true, aiProvider: 'anthropic' })).toBe(true);
+});
+
 describe('uso de una pausa', () => {
   const context = {
     checkIn: {
@@ -242,6 +271,29 @@ describe('uso de una pausa', () => {
       .mock.calls.filter(([url]) => String(url).endsWith('generate-script'))
       .map(([, init]) => (init!.headers as Record<string, string>)['X-Pausa-Use']);
 
+  it('si la app descarta el guion, avisa para no gastar la pausa', async () => {
+    savePackCode(CODE);
+    routes['generate-script'] = () =>
+      reply({ script: { ...script, usedDetails: ['inventado'] } });
+    routes.reject = () => Promise.resolve(new Response(null, { status: 204 }));
+    expect((await createAiProvider().generate(context)).fallbackUsed).toBe(true);
+    const [, init] = vi
+      .mocked(fetch)
+      .mock.calls.find(([url]) => String(url).endsWith('/reject'))!;
+    expect(JSON.parse(String(init!.body))).toEqual({
+      code: CODE,
+      useId: usesSent()[0],
+    });
+    // Un guion que sirve o una falla del servidor no avisan nada.
+    vi.mocked(fetch).mockClear();
+    routes['generate-script'] = () => reply({ script });
+    await createAiProvider().generate(context);
+    routes['generate-script'] = () => reply({}, 500);
+    await createAiProvider().generate(context);
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/reject')),
+    ).toBe(false);
+  });
   it('si se pierde antes de escucharla, repetirla no gasta otra', async () => {
     savePackCode(CODE);
     routes['generate-script'] = () => reply({ script });

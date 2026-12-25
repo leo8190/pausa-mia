@@ -19,6 +19,7 @@ import {
   clearPackVoice,
   finishPackUse,
   markPackDelivery,
+  reportPackRejection,
   getPackCode,
   packRequestHeaders,
   packsEnabled,
@@ -103,8 +104,12 @@ export class AiScriptProvider implements ScriptProvider {
     try {
       const res = await fetch('/api/health', { signal: AbortSignal.timeout(2000) });
       if (!res.ok) return false;
-      const data = (await res.json()) as { aiEnabled?: boolean };
-      return data.aiEnabled === true;
+      const data = (await res.json()) as {
+        aiEnabled?: boolean;
+        aiProvider?: string;
+      };
+      // El permiso y la política nombran a Anthropic: con otro proveedor no se ofrece.
+      return data.aiEnabled === true && data.aiProvider === 'anthropic';
     } catch {
       return false;
     }
@@ -139,6 +144,7 @@ export class AiScriptProvider implements ScriptProvider {
     const cancel = () => request.abort();
     context.signal?.addEventListener('abort', cancel, { once: true });
     const timeout = setTimeout(cancel, 30000);
+    let discarded = false;
     try {
       const send = () =>
         fetch(this.apiUrl, {
@@ -171,6 +177,7 @@ export class AiScriptProvider implements ScriptProvider {
 
       const data = (await res.json()) as { script: GeneratedScript };
       checkCancellation(context.signal);
+      discarded = true;
       const safety = scanTextForDanger(data.script.fullText);
       if (safety.triggered) {
         throw new Error('AI response triggered safety filter');
@@ -190,6 +197,7 @@ export class AiScriptProvider implements ScriptProvider {
         throw new Error('AI_RESPONSE_QUALITY_FAILED');
       }
 
+      discarded = false;
       if (this.packCode) {
         markPackDelivery();
         activatePackVoice(this.packCode);
@@ -203,6 +211,8 @@ export class AiScriptProvider implements ScriptProvider {
       checkCancellation(context.signal);
       if (error instanceof ScriptSafetyPauseError) throw error;
       clearPackVoice();
+      // Se espera: un reintento inmediato no tiene que encontrar la pausa gastada.
+      if (this.packCode && discarded) await reportPackRejection(this.packCode);
       const local = new LocalScriptProvider();
       const result = await local.generate(context);
       return { ...result, fallbackUsed: true };

@@ -15,12 +15,14 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { isIP } from 'node:net';
 import { dirname } from 'node:path';
+import { clientNetwork } from './clientNetwork.mjs';
 
 export const PACK_CREDITS = 5;
 /** Reintentos sin descontar otra pausa, por si el guion no llegó o no sirvió. */
 export const MAX_DELIVERIES_PER_USE = 3;
+/** Guiones que la app puede descartar sin costo. Acota a quien mienta para no pagar. */
+export const MAX_REJECTIONS_PER_PACK = { trial: 3, paid: 10 };
 const DAY_MS = 86_400_000;
 /** Un regalo cuesta hasta unos US$ 0,07 (5 min): 10 son US$ 0,72 por día. Ver docs/PAQUETE.md. */
 const TRIALS_PER_DAY = 10;
@@ -29,6 +31,8 @@ const TRIALS_PER_CLIENT = 2;
 const CHECKOUTS_PER_MINUTE = 60;
 const CHECKOUTS_PER_CLIENT_HOUR = 10;
 const PENDING_DAYS = 30;
+/** Lo dice la política de privacidad: si cambia acá, cambia allá. */
+const TRIAL_DAYS = 90;
 /** El enlace de pago vence mucho antes de que se borre una orden sin pagar. */
 const CHECKOUT_EXPIRES_DAYS = 3;
 const PRUNE_BATCH = 5;
@@ -72,14 +76,6 @@ function newCode() {
   const block = () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
   return `PAUSA-${block()}-${block()}-${block()}`;
-}
-
-/** Una casa con IPv6 cambia de dirección dentro del mismo bloque /64. */
-function clientKey(ip) {
-  const address = String(ip ?? '').replace(/^::ffff:/i, '');
-  if (isIP(address) !== 6) return address;
-  const head = address.toLowerCase().split('::')[0].split(':').filter(Boolean);
-  return [...head, '0', '0', '0', '0'].slice(0, 4).join(':');
 }
 
 /** Mercado Pago pide la fecha con diferencia horaria; se usa la de Argentina. */
@@ -226,9 +222,15 @@ export function createPackService({
 
   const activeUses = (codeHash) => inFlight.get(codeHash) ?? new Map();
 
+  /** Entregas que sirvieron. Una pausa con todas descartadas no se cobra. */
+  const accepted = (use) => (use ? use.count - (use.rejected ?? 0) : 0);
+
   function remaining(codeHash, pack) {
-    const started = [...activeUses(codeHash).keys()].filter((use) => !pack.uses[use]);
-    return Math.max(0, pack.credits - Object.keys(pack.uses).length - started.length);
+    const spent = Object.values(pack.uses).filter((use) => accepted(use) > 0);
+    const started = [...activeUses(codeHash).keys()].filter(
+      (useId) => accepted(pack.uses[useId]) === 0,
+    );
+    return Math.max(0, pack.credits - spent.length - started.length);
   }
 
   function find(code) {
@@ -352,8 +354,20 @@ export function createPackService({
     /** Las apps de iPhone y Android quedan afuera: sus tiendas exigen su propio cobro. */
     sellsTo: (origin) => Boolean(returnUrlFor(origin)),
 
+    /** Un regalo se borra a los 90 días, se haya usado o no. Un paquete pago, nunca. */
+    removeOldTrials() {
+      const old = Object.entries(ledger.packs).filter(
+        ([codeHash, pack]) =>
+          pack.kind === 'trial' &&
+          !inFlight.has(codeHash) &&
+          now() - pack.createdAt > TRIAL_DAYS * DAY_MS,
+      );
+      for (const [codeHash] of old) delete ledger.packs[codeHash];
+      if (old.length > 0) persist();
+    },
+
     startTrial(clientIp) {
-      const client = clientKey(clientIp);
+      const client = clientNetwork(clientIp);
       recentTrials = recentTrials.filter(({ at }) => now() - at < DAY_MS);
       const today = Object.values(ledger.packs).filter(
         (pack) => pack.kind === 'trial' && now() - pack.createdAt < DAY_MS,
@@ -369,7 +383,7 @@ export function createPackService({
     async startCheckout(origin, existingCode, clientIp) {
       const returnUrl = returnUrlFor(origin);
       if (!returnUrl) throw new PackError('PACK_NOT_AVAILABLE', 403);
-      const client = clientKey(clientIp);
+      const client = clientNetwork(clientIp);
       recentCheckouts = recentCheckouts.filter(({ at }) => now() - at < 3_600_000);
       const lastMinute = recentCheckouts.filter(({ at }) => now() - at < 60_000);
       const own = recentCheckouts.filter((checkout) => checkout.client === client);
@@ -440,10 +454,10 @@ export function createPackService({
       await refreshOrKeep(codeHash, pack);
       const uses = activeUses(codeHash);
       if (uses.has(useId)) throw new PackError('PACK_USE_IN_PROGRESS', 409);
-      const previous = pack.uses[useId];
-      if (previous && previous.count >= MAX_DELIVERIES_PER_USE)
+      const delivered = accepted(pack.uses[useId]);
+      if (delivered >= MAX_DELIVERIES_PER_USE)
         throw new PackError('PACK_USE_SPENT', 409);
-      if (pack.credits === 0 || (!previous && remaining(codeHash, pack) === 0))
+      if (pack.credits === 0 || (delivered === 0 && remaining(codeHash, pack) === 0))
         throw new PackError('PACK_EMPTY', 402);
       uses.set(useId, true);
       inFlight.set(codeHash, uses);
@@ -459,10 +473,29 @@ export function createPackService({
         release,
         deliver() {
           if (!release()) return;
-          pack.uses[useId] = { count: (previous?.count ?? 0) + 1, at: now() };
+          const use = pack.uses[useId];
+          pack.uses[useId] = { ...use, count: (use?.count ?? 0) + 1, at: now() };
           persist();
         },
       };
+    },
+
+    /** La app descartó por calidad o seguridad un guion que llegó entero. */
+    reject(code, useId) {
+      const { pack } = find(code);
+      const use =
+        typeof useId === 'string' && Object.hasOwn(pack.uses, useId)
+          ? pack.uses[useId]
+          : null;
+      if (accepted(use) === 0) throw new PackError('PACK_USE_INVALID', 400);
+      const total = Object.values(pack.uses).reduce(
+        (sum, { rejected = 0 }) => sum + rejected,
+        0,
+      );
+      if (total >= MAX_REJECTIONS_PER_PACK[pack.kind])
+        throw new PackError('PACK_REJECTIONS_SPENT', 409);
+      use.rejected = (use.rejected ?? 0) + 1;
+      persist();
     },
 
     /**
@@ -471,7 +504,9 @@ export function createPackService({
      */
     voiceSubject(code) {
       const { codeHash, pack } = find(code);
-      const recent = Object.values(pack.uses).some((use) => now() - use.at < DAY_MS);
+      const recent = Object.values(pack.uses).some(
+        (use) => accepted(use) > 0 && now() - use.at < DAY_MS,
+      );
       if (!recent || pack.credits === 0) return null;
       return `${pack.kind === 'paid' ? 'pack' : 'gift'}_${codeHash.slice(0, 32)}`;
     },
@@ -483,11 +518,14 @@ export function buildPackService(env = process.env, logger = console) {
   const options = resolvePackOptions(env);
   if (!options) return null;
   try {
-    return createPackService({
+    const service = createPackService({
       ...options,
       payments: createMercadoPago(options.accessToken),
       logger,
     });
+    service.removeOldTrials();
+    setInterval(service.removeOldTrials, DAY_MS).unref();
+    return service;
   } catch {
     logger.error('[packs] registro ilegible: paquete apagado');
     return null;

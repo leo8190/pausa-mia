@@ -123,7 +123,7 @@ voice-service/           # Servicio Piper es-AR; instancia pública en Fly (auto
 | **Local** | Siempre disponible. Reglas determinísticas, sin red ni claves.                                                                                                                                                                                                                                         |
 | **IA**    | Requiere `npm run server` con `.env` configurado. Consentimiento independiente. Payload mínimo (`operational`, `personal`, `context`) idéntico en vista previa, detalle JSON y solicitud; sin consentimientos en el cuerpo. Fallback local si falla. **Experimental** hasta prueba con proveedor real. |
 
-Copiar `.env.example` a `.env` para probar IA. Sin `OPENAI_API_KEY`, el modo IA queda desactivado.
+Copiar `.env.example` a `.env` para probar IA. Sin `OPENAI_API_KEY`, el modo IA queda desactivado. La app sólo ofrece IA con el motor de Anthropic (`docs/GUION_CON_IA.md`), porque es el que nombran el permiso y la política de privacidad.
 
 ## Cuentas y sesión (fase local)
 

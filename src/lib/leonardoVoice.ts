@@ -80,7 +80,7 @@ export type LeonardoAudio = {
 
 /** Prepared integration: nothing calls this until a real service is enabled.
  * Consent is per session. A capability check precedes any personal script.
- * Never retry billed synthesis or substitute a generic voice on failure.
+ * Never retry billed synthesis (a guest 401 precedes billing) or substitute a generic voice on failure.
  */
 export async function synthesizeLeonardoVoice(
   text: string,
@@ -155,7 +155,26 @@ export async function synthesizeLeonardoVoice(
     const guest =
       capability?.guestAccess?.enabled === true &&
       (access.status === 401 || accessBody?.guest === true);
-    if (guest) {
+    const readToken = () => {
+      if (access.status === 401)
+        throw new LeonardoVoiceError(
+          'auth_required',
+          'Para escuchar la voz de Leonardo, ingresá a tu cuenta. También podés elegir otra voz en «Editar mi pausa».',
+        );
+      if (access.status === 429)
+        throw new LeonardoVoiceError(
+          'limit_reached',
+          'La voz de Leonardo llegó a su límite por ahora. Probá más tarde o elegí otra voz.',
+        );
+      const token = typeof accessBody?.token === 'string' ? accessBody.token : '';
+      if (!/^v1\.\d+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))
+        throw new LeonardoVoiceError(
+          'provider_unverified',
+          'La voz de Leonardo todavía no está habilitada.',
+        );
+      return token;
+    };
+    const requestGuestToken = async () => {
       access = await fetch(`${endpoint}/v1/leonardo/guest-token`, {
         ...init,
         method: 'POST',
@@ -163,24 +182,7 @@ export async function synthesizeLeonardoVoice(
       });
       checkAbort(controller.signal);
       accessBody = access.ok ? await access.json().catch(() => null) : null;
-    }
-    if (access.status === 401)
-      throw new LeonardoVoiceError(
-        'auth_required',
-        'Para escuchar la voz de Leonardo, ingresá a tu cuenta. También podés elegir otra voz en «Editar mi pausa».',
-      );
-    if (access.status === 429)
-      throw new LeonardoVoiceError(
-        'limit_reached',
-        'La voz de Leonardo llegó a su límite por ahora. Probá más tarde o elegí otra voz.',
-      );
-    const token = typeof accessBody?.token === 'string' ? accessBody.token : '';
-    if (!/^v1\.\d+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))
-      throw new LeonardoVoiceError(
-        'provider_unverified',
-        'La voz de Leonardo todavía no está habilitada.',
-      );
-    if (guest) {
+      const token = readToken();
       const remaining = accessBody?.remainingChars;
       const limit = accessBody?.dailyCharLimit;
       if (
@@ -200,22 +202,33 @@ export async function synthesizeLeonardoVoice(
           'limit_reached',
           'Se alcanzó el límite de hoy para invitados. Probá sin tu nombre ni temas a evitar, elegí otra voz o volvé mañana.',
         );
-    }
+      return token;
+    };
+    const requestSpeech = (token: string) =>
+      fetch(`${endpoint}/v1/leonardo/tts`, {
+        ...init,
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'X-Pausa-Voice-Consent': 'session',
+        },
+        body: JSON.stringify({
+          text: normalized,
+          voiceId: LEONARDO_VOICE_ID,
+          deliverySpeed: LEONARDO_DELIVERY_SPEED,
+        }),
+      });
+    const token = guest ? await requestGuestToken() : readToken();
     checkAbort(controller.signal);
-    const response = await fetch(`${endpoint}/v1/leonardo/tts`, {
-      ...init,
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'X-Pausa-Voice-Consent': 'session',
-      },
-      body: JSON.stringify({
-        text: normalized,
-        voiceId: LEONARDO_VOICE_ID,
-        deliverySpeed: LEONARDO_DELIVERY_SPEED,
-      }),
-    });
+    let response = await requestSpeech(token);
+    // El permiso de invitado vale para la conexión que lo pidió. Un 401 llega antes
+    // de generar o cobrar nada: se renueva una sola vez, con el límite revisado de nuevo.
+    if (guest && response.status === 401) {
+      checkAbort(controller.signal);
+      await response.body?.cancel();
+      response = await requestSpeech(await requestGuestToken());
+    }
     checkAbort(controller.signal);
     if (response.status === 429)
       throw new LeonardoVoiceError(

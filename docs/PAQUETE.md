@@ -27,7 +27,9 @@ flowchart LR
   nadie la pagó. El enlace de pago vence a los 3 días.
 - El código se guarda antes de ir a pagar, así cerrar la pestaña no pierde la compra.
 - Una pausa se descuenta sólo si el guion salió entero. Repetir el mismo intento no gasta
-  otra (hasta 3 entregas), y se puede repetir hasta escucharla, también tras recargar.
+  otra (hasta 3 entregas), y se puede repetir hasta escucharla, también tras recargar. Si la app
+  descarta un guion por calidad o seguridad, avisa y esa entrega no cuenta: hasta 10 por
+  paquete y 3 por regalo.
 - Una devolución o un contracargo anula el paquete. Se revisa al usarlo, como mucho una vez
   por día. Que un pago no aparezca en la búsqueda no lo anula: Mercado Pago sólo muestra los
   últimos 12 meses.
@@ -42,7 +44,8 @@ el margen se sostiene si compra al menos 1 de cada 33 personas que prueban. Con 
 se podían ir US$ 7 diarios sin ninguna venta. Si más gente compra, se puede subir.
 
 Cada conexión puede pedir 2 regalos por día y empezar 10 compras por hora, para que un
-script no deje a todos sin nada. La dirección se usa en memoria y no se guarda.
+script no deje a todos sin nada. La dirección se usa en memoria y no se guarda. El
+registro de cada regalo se borra a los 90 días.
 
 Los regalos usan la voz de la parte gratuita, nunca la apartada para quien pagó. Si no hay
 más regalos, la app lo dice y las pausas de siempre siguen igual.
@@ -65,15 +68,12 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
    `LEONARDO_GIFT_DAILY_CHAR_BUDGET` con 1.800 (cada regalo). Pasado el tope sigue con otra
    voz. Costo máximo estimado: US$ 0,18 a 0,35 por día. Desplegar la
    voz antes que la venta.
-3. Actualizar la política de privacidad: nombra a Mercado Pago y deja de decir «sin
-   inteligencia artificial».
+3. En la política de privacidad, cambiar «Cuando esta opción esté disponible» y «Cuando la
+   compra esté disponible» por el presente, y actualizar la fecha de vigencia.
 4. En Fly, como secreto, `MERCADOPAGO_ACCESS_TOKEN`; y `PACK_PRICE_ARS=4900`,
    `PACK_RETURN_URLS=https://leo8190.github.io/pausa-mia/`, `PACK_LEDGER_PATH=/data/packs.json`.
-5. Corregir un caso: si la app descarta por calidad o seguridad 3 guiones que llegaron
-   enteros, el servidor cuenta 3 entregas y el intento siguiente gasta otra pausa, aunque la
-   pantalla dice «sin gastar otra pausa».
-6. Probar una compra con usuarios de prueba de Mercado Pago y otra real, con devolución.
-7. En `.github/workflows/pages.yml`, `VITE_PACKS_ENABLED: 'true'`.
+5. Probar una compra con usuarios de prueba de Mercado Pago y otra real, con devolución.
+6. En `.github/workflows/pages.yml`, `VITE_PACKS_ENABLED: 'true'`.
 
 Sacar las variables del servidor también frena las pausas ya compradas: antes, devolver la
 plata. El registro (`/data/packs.json`) necesita copia de seguridad.

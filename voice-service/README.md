@@ -196,13 +196,20 @@ aparta nada. `LEONARDO_PACK_DAILY_CHAR_BUDGET` y `LEONARDO_GIFT_DAILY_CHAR_BUDGE
 tope diario de cada paquete y de cada regalo; sin ellas, un paquete o un regalo no genera
 voz nueva.
 
-El token de invitado se ata a un identificador HMAC de conexión y día. En Fly se usa
+El token de invitado se ata a un identificador HMAC de conexión y día. En IPv6 la conexión
+es el bloque /64, para que una misma red no multiplique su cupo. En Fly se usa
 sólo `Fly-Client-IP`; fuera de Fly se ignoran los encabezados reenviados
 ([Fly Request headers](https://docs.fly.io/networking/request-headers)). El archivo de
 `LEONARDO_BUDGET_FILE` guarda contadores e identificadores diarios, nunca la IP en
 claro, el guion ni el audio; si está corrupto, no se genera voz. El acceso de invitados
 queda apagado si falta `LEONARDO_GUESTS_ENABLED=true`, ese archivo o el secreto de
 acceso.
+
+Si la dirección cambia entre el permiso y el pedido de voz (de wifi a datos, por
+ejemplo), el servicio no lo rechaza: cobra y limita a la conexión que hace el pedido,
+igual que si hubiera pedido otro permiso. Un permiso ajeno no gasta el cupo de quien lo
+pidió ni suma cupo. Con un servicio anterior a este cambio, que responde 401, la app
+renueva el permiso una sola vez; ese 401 llega antes de generar o cobrar.
 
 Permanece **deshabilitado** por defecto. Sólo se habilita cuando coinciden
 `LEONARDO_TTS_ENABLED=true`, `LEONARDO_GENERATION_VERIFIED=true` y una
