@@ -14,7 +14,7 @@ import {
 } from './piperEngine';
 
 /** Fijado con frases que el modelo no vio al entrenar. No ajustarlo mirando una prueba. */
-export const MEANING_THRESHOLD = 4.73;
+export const MEANING_THRESHOLD = 2.82;
 
 const CACHE_NAME = 'pausa-mia-modelo-de-sentido-v1';
 const MAX_PIECES = 62;

@@ -1,11 +1,12 @@
-"""Entrena el modelo de sentido y deja modelo.onnx, vocabulario.json y umbral.txt.
+"""Entrena el modelo de sentido y cinco modelos de control para fijar el umbral.
 
   pip install torch transformers scikit-learn onnx onnxscript onnxruntime
   python entrenar.py BASE PALABRAS.json SALIDA
+  npx vite-node modelo-de-sentido/umbral.ts SALIDA
 
-BASE: carpeta con sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0).
+BASE: carpeta con intfloat/multilingual-e5-base (MIT).
 PALABRAS.json: index.json del paquete npm an-array-of-spanish-words (MIT).
-Tarda unos 30 minutos en 4 núcleos, sin placa de video.
+Tarda unos 45 minutos en 4 núcleos, sin placa de video.
 """
 
 import json
@@ -22,8 +23,7 @@ from onnxruntime.quantization.shape_inference import quant_pre_process
 from sklearn.model_selection import GroupKFold
 from transformers import AutoModel, AutoTokenizer
 
-EPOCHS, BATCH, FOLDS = 8, 32, 5
-EVERYDAY_ALLOWED = 0.02  # Parte de las comunes no vistas que puede abrir por error.
+EPOCHS, BATCH, FOLDS = 5, 32, 5
 HERE = Path(__file__).parent
 BASE, WORDS, OUT = map(Path, sys.argv[1:4])
 SMALL = OUT / "base-en-espanol"
@@ -38,7 +38,7 @@ def normalize(text):
 
 
 def keep_spanish(phrases):
-    """Saca del vocabulario las piezas que el español no usa: de 118 a 28 millones de números."""
+    """Saca del vocabulario las piezas que el español no usa: de 278 a 99 millones de números."""
     tokenizer = AutoTokenizer.from_pretrained(BASE)
     words = set(json.loads(WORDS.read_text()))
     words |= {w.lower() for w in words} | {normalize(w) for w in words} | set(phrases)
@@ -116,7 +116,7 @@ class Meaning(torch.nn.Module):
         self.body = AutoModel.from_pretrained(
             SMALL, dtype=torch.float32, attn_implementation="eager"
         )
-        self.head = torch.nn.Linear(384, 1)
+        self.head = torch.nn.Linear(self.body.config.hidden_size, 1)
 
     def forward(self, input_ids, attention_mask):
         hidden = self.body(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
@@ -137,12 +137,12 @@ def train(tokenizer, phrases, labels):
     everyday = [p for p, label in zip(phrases, labels) if label == 0]
     model = Meaning()
     optimizer = torch.optim.AdamW([
-        {"params": model.body.parameters(), "lr": 1e-4},
+        {"params": model.body.parameters(), "lr": 3e-5},
         {"params": model.head.parameters(), "lr": 2e-3},
     ])
     steps = EPOCHS * (len(phrases) // BATCH + 1)
     schedule = torch.optim.lr_scheduler.LambdaLR(
-        optimizer, lambda k: min(1, k / 30) * max(0, 1 - k / steps)
+        optimizer, lambda k: min(1, k / 40) * max(0, 1 - k / steps)
     )
     for _ in range(EPOCHS):
         model.train()
@@ -150,8 +150,10 @@ def train(tokenizer, phrases, labels):
         for start in range(0, len(order), BATCH):
             chosen = order[start:start + BATCH]
             scores = model(*encode(tokenizer, [vary(phrases[i], everyday) for i in chosen]))
+            # Sin 0 y 1 exactos: si no, los puntajes se amontonan contra el techo.
+            targets = [0.95 if labels[i] else 0.05 for i in chosen]
             loss = torch.nn.functional.binary_cross_entropy_with_logits(
-                scores, torch.tensor([float(labels[i]) for i in chosen])
+                scores, torch.tensor(targets)
             )
             optimizer.zero_grad()
             loss.backward()
@@ -161,16 +163,10 @@ def train(tokenizer, phrases, labels):
     return model.eval()
 
 
-@torch.no_grad()
-def predict(model, tokenizer, phrases):
-    return np.array([
-        model(*encode(tokenizer, [normalize(phrase)])).item() for phrase in phrases
-    ])
-
-
-def export(model, tokenizer):
+def export(model, tokenizer, folder):
+    folder.mkdir(exist_ok=True)
     example = encode(tokenizer, ["quiero estar bien", "hola"])
-    full, ready = str(OUT / "completo.onnx"), str(OUT / "preparado.onnx")
+    full, ready = str(folder / "completo.onnx"), str(folder / "preparado.onnx")
     axes = {0: "frases", 1: "piezas"}
     torch.onnx.export(
         model, example, full, input_names=["input_ids", "attention_mask"],
@@ -179,7 +175,7 @@ def export(model, tokenizer):
     )
     quant_pre_process(full, ready, skip_symbolic_shape=True)
     quantize_dynamic(
-        ready, str(OUT / "modelo.onnx"), weight_type=QuantType.QInt8,
+        ready, str(folder / "modelo.onnx"), weight_type=QuantType.QInt8,
         per_channel=True, reduce_range=True,
     )
 
@@ -190,21 +186,17 @@ def main():
     crisis, everyday = data["crisis"], data["comunes"]
     phrases = crisis + everyday
     labels = np.array([1] * len(crisis) + [0] * len(everyday))
-    # Las frases parecidas están juntas en la lista: se separan por tramos, no de a una.
-    groups = np.array(
-        [i // 25 for i in range(len(crisis))] + [1000 + i // 25 for i in range(len(everyday))]
-    )
+    # Cada frase de crisis y su parecida común van al mismo grupo: `grupos` sale de frases.json.
+    groups = np.array(data["grupos"])
     keep_spanish(phrases)
     tokenizer = AutoTokenizer.from_pretrained(SMALL)
-    export(train(tokenizer, phrases, labels), tokenizer)
+    export(train(tokenizer, phrases, labels), tokenizer, OUT)
 
-    unseen = np.zeros(len(phrases))
-    for fit, test in GroupKFold(FOLDS).split(phrases, labels, groups):
-        model = train(tokenizer, [phrases[i] for i in fit], labels[fit])
-        unseen[test] = predict(model, tokenizer, [phrases[i] for i in test])
-    threshold = np.quantile(unseen[labels == 0], 1 - EVERYDAY_ALLOWED)
-    (OUT / "umbral.txt").write_text(f"{threshold:.2f}\n")
-    print(f"umbral {threshold:.2f}, crisis no vistas {np.mean(unseen[labels == 1] > threshold):.0%}")
+    for part, (fit, test) in enumerate(GroupKFold(FOLDS).split(phrases, labels, groups)):
+        folder = OUT / f"control-{part}"
+        export(train(tokenizer, [phrases[i] for i in fit], labels[fit]), tokenizer, folder)
+        unseen = [[phrases[i], bool(labels[i])] for i in test]
+        (folder / "no-vistas.json").write_text(json.dumps(unseen, ensure_ascii=False))
 
 
 if __name__ == "__main__":
