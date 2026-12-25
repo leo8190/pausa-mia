@@ -21,7 +21,8 @@ concurrency:
 jobs:
   probar:
     name: iPhone simulado
-    runs-on: macos-latest
+    # Las Mac con Intel suelen tener menos cola que las otras.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
