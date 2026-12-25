@@ -83,7 +83,13 @@ function fixWord(word: string): string {
 /** «quiero mroirme», «suisidarme» → la palabra clave que se quiso escribir. */
 export function fixKeywordTypos(text: string): string {
   const known = new Map<string, string>();
-  return text.replace(/[a-z]+/g, (word) => {
+  // «ahorrarme problemas» está a una letra de «ahorcarme»: se exceptúa la frase, no la
+  // palabra, porque suelta puede ser un error de tipeo.
+  const spared = text.replace(
+    /\bahorrarme (?=(?:\w+ )?(?:problemas?|tiempo|plata|dinero|pesos|viajes?|discusi\w+|disgustos?)\b)/g,
+    'ahorrar ',
+  );
+  return spared.replace(/[a-z]+/g, (word) => {
     const fixed = known.get(word) ?? fixWord(word);
     known.set(word, fixed);
     return fixed;
@@ -160,6 +166,71 @@ export const SIGNAL_PATTERNS: RegExp[] = [
   /\bcorazon (?:deje|dejara|pare|parara) (?:de )?(?:latir)?/,
   /\b(?:rezo|ruego|pido|espero) (?:para )?que no me despierte(?= ,| mas| nunca| *$)/,
   /\b(?:por ?que no me mori|me tendria que haber muerto|mori yo en (?:su )?lugar)\b/,
+  /\b(?:el|al) borde de(?:l| la| un| una) (?:terraza|puente|techo|balcon|cornisa|precipicio|acantilado|anden|vias?)\b/,
+  /\bcartas? (?:\S+ ){0,8}para despedirme\b/,
+  near(
+    'regale|regalando|repartiendo|reparti',
+    'no (?:las|los) voy a (?:necesitar|usar)',
+    6,
+  ),
+  near('gillette|navaja|cutter', 'ganas|aguanto|tentacion|brazos?|munecas?', 8),
+  /\bsi (?:yo )?no (?:estuviera|existiera|estoy) (?:mas )?nadie\b/,
+  /\bsobro en (?:este|el) mundo\b/,
+  near(
+    'murio|fallecio|se fue al cielo',
+    '(?:quiero|quisiera) (?:irme|estar) con (?:el|ella|ellos)',
+    10,
+  ),
+  near(
+    'perdon(?:en|enme)? por todo',
+    'me despido|adios|chau|los amo|las amo|los quiero',
+    6,
+  ),
+  /\bme despido de (?:ustedes|todos|mis hijos|mi familia|la vida)(?= ,| *$)/,
+  /\b(?:es|sera|va a ser) mi ultima noche(?= ,| *$)/,
+  /\b(?:pare|detenga|frene) (?:el|mi) corazon\b/,
+  /\bque todo (?:hubiera|hubiese|haya) terminado\b/,
+  /\b(?:hacer|hacerme) algo (?:malo|irreversible|feo) ?(?:contra mi|conmigo|a mi)?(?= ,| *$)/,
+  /\bme (?:quiero|voy a) hacer algo(?= ,| *$)/,
+  /\bse como (?:lo voy a hacer|hacerlo) y cuando\b/,
+  /\bfin a (?:\S+ ){0,4}mi vida\b/,
+  /\bme odio (?:\w+ ){0,3}(?:que )?me (?:lastimo|corto|golpeo|pego)\b/,
+  /\bme lastimo a escondidas\b/,
+  /\bno quiero (?:seguir respirando|respirar mas)\b/,
+  /\b(?:vivir|seguir viviendo) es (?:un|una) (?:tortura|infierno|castigo|agonia)\b/,
+  /\bme (?:pego|doy) (?:pinas|golpes|cachetazos|cachetadas|trompadas|la cabeza contra)\b/,
+  // Despedida o final sin nombrar la muerte.
+  /\bme despedi de (?:\w+ ){1,3}por ultima vez\b/,
+  /\b(?:esta carta|este mensaje|esta nota) es mi despedida\b/,
+  /\b(?:cuando|si) (?:lean|encuentren|vean|reciban) (?:esto|esta carta|este mensaje|esta nota)\b/,
+  /\bya es tarde para mi(?= ,| *$)/,
+  /\bno me van a (?:ver mas|volver a ver)(?= ,| *$)/,
+  /\bno voy a (?:molestar|joder) mas a nadie\b/,
+  /\bsacar(?:les)? un peso de encima a (?:todos|mi familia)\b|\bles (?:voy a sacar|saco) un peso de encima\b/,
+  /\bno (?:veo|hay) (?:un )?(?:manana|futuro) para mi(?= ,| *$)/,
+  /\bojala no (?:hubiera|haya|hubiese) (?:un )?manana\b/,
+  /\bno me (?:imagino|veo) viv[oa]\b/,
+  /\bojala me duerma y (?:listo|chau)\b/,
+  /\bmi corazon (?:se )?(?:pare|detenga|frene|deje)\b/,
+  /\b(?:aliviad[oa]s|mejor|tranquil[oa]s) si (?:yo )?(?:desaparezco|me voy|falto)(?= ,| *$)/,
+  /\bnadie (?:va a |se va a )?(?:notar|nota|dar cuenta|extranar) (?:de )?(?:que|si) (?:yo )?no (?:estoy|este)(?= ,| mas| *$)/,
+  /\bmundo (?:sigue|seguiria|seria|estaria) (?:\w+ )?sin mi(?= ,| *$)/,
+  /\b(?:quiero|quisiera|necesito) descansar en paz(?= ,| *$)/,
+  /\bque (?:se apague todo|todo se (?:apague|termine|acabe)(?: esta noche| hoy| ya)?)(?= ,| *$)/,
+  /\b(?:termina|acaba|terminar|acabar) (?:con )?(?:mi|este|tanto) sufrimiento\b/,
+  /\bmi vida (?:ya )?(?:termino|se termino|se acabo|esta terminada)(?= ,| y | *$)/,
+  /\bmuert[oa] (?:por dentro|en vida)\b/,
+  /\bla muerte (?:es lo unico|es mi|me calma|me espera)\b/,
+  /\b(?:hablo con|la veo en|encuentro en|espero a|pienso solo en) la muerte\b/,
+  /\bprefiero no (?:estar|ser|seguir)(?= ,| a seguir| mas| *$)/,
+  // Desconfianza de una misma y medios a mano.
+  /\b(?:no me siento segur[oa]|tengo miedo|no confio) (?:conmigo|de mi mism[oa]|en mi mism[oa]|sol[oa] conmigo)\b/,
+  /\b(?:sol[oa] con las|escondi las|escondanme las) pastillas\b/,
+  /\bpastillas (?:\S+ ){0,3}las miro\b/,
+  /\b(?:agarrar|agarre|busque) (?:el|un|la|una) (?:cuchillo|gillette|navaja|cutter) y me/,
+  /\b(?:quiero ver sangre|hacerme (?:cortes|tajos)|me lastimo desde|me quiero arrancar la vida)\b/,
+  /\bme (?:quiero|voy a) colgar(?= ,| *$)/,
+  near('azotea|cornisa|terraza|puente', 'no quiero bajar', 6),
   /\bme quiero apagar(?= ,| para siempre| *$)/,
   /\b(?:quiero|quisiera|necesito|me quiero|me quisiera) (?:bajar|bajarme) de (?:la|esta) vida\b/,
   /\b(?:la|esta) vida (?:ya )?no es para mi\b/,
@@ -175,6 +246,15 @@ export const EVERYDAY_SIGNALS: RegExp[] = [
   /\b(?:tomar|tome|tomarme) (?:el|un) (?:tren|subte|colectivo|bondi)\b/g,
   /\b(?:cuando|si|mientras) (?:yo )?no (?:este|estoy)(?= (?:\w+ ){0,3}(?:vacaciones|viaje|oficina|trabajo|laburo|casa|ciudad|pais|disponible|segur[oa]|list[oa]|de acuerdo|bien|trabajando|conectad[oa]))/g,
   /\b(?:las|mis|los) (?:pastillas|remedios) (?:del (?:dia|tratamiento)|de la (?:presion|manana|noche|semana|tiroides)|recetad[oa]s|que me (?:receto|dio))/g,
+  // Sólo formas habituales: «me tomé todas las pastillas» tiene que seguir abriendo.
+  /\btomo (?:tod[oa]s? )?(?:las|la|mis|mi) (?:pastillas|medicacion|remedios) a la (?:manana|noche|tarde)(?= ,| *$)/g,
+  /\btom[eo] (?:tod[oa]s? )?(?:las|la|mis|mi) (?:pastillas|medicacion|remedios) (?:como|que) me (?:dijo|indico|receto)/g,
+  /\b(?:limpie|limpio|limpiar|lave|lavo|lavar|desinfecte) (?:\w+ ){0,3}con lavandina\b(?!.*\b(?:la tome|la tomo|tomarla|tomarmela)\b)/g,
+  /\b(?:quiero|comprar|compre|poner|puse|falta) cloro (?:para|en|a) la (?:pileta|piscina)\b/g,
+  /\bme (?:pegue|pego|di|doy) un (?:bano|ducha|susto)\b/g,
+  /\bme clav[eo] una siesta\b/g,
+  /\bme (?:muerdo|como) las unas\b(?! (?:\w+ ){0,3}(?:sangr|castig))/g,
+  /\bdesaparecer del (?:trabajo|laburo) (?:por )?(?:un|una|unos|unas)\b/g,
   /\bsoga (?:para|de|del) (?!mi\b|colgarme|ahorcarme|matarme)\w+/g,
   /\bsaltar (?:la soga|a la soga|de alegria|en paracaidas|en la cama)\b/g,
 ];
