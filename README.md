@@ -298,6 +298,7 @@ src/
 │   ├── durationEstimator.ts  # Estimación por palabras + pausas
 │   ├── situationReference.ts # Referencia breve sin citar literalmente
 │   ├── safetyDetector.ts     # Pausa de seguridad
+│   ├── safetySignals.ts      # Errores de tipeo y señales combinadas
 │   ├── voiceService.ts       # Selección de voz Web Speech (sin falsos es-AR)
 │   ├── voiceEngine.ts        # Descarga/caché del modelo es-AR y punto único de síntesis
 │   ├── piperEngine.ts        # Inferencia Piper real (fonemizador + ONNX Runtime Web + WAV)

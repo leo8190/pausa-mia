@@ -1,4 +1,5 @@
 import type { SessionState } from '../types';
+import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals';
 
 /**
  * Detector de frases de crisis en español rioplatense. No evalúa riesgo clínico:
@@ -7,6 +8,9 @@ import type { SessionState } from '../types';
  * Funciona en tres pasos: normaliza el texto (`normalizeForSafety`), quita los usos
  * cotidianos (`EVERYDAY_PATTERNS`, como «morirme de risa») y busca frases de crisis en
  * lo que queda. Así, un modismo no tapa una frase grave escrita en el mismo texto.
+ *
+ * Además corrige errores de tipeo y combina señales cercanas («puente» y «tirarme»);
+ * eso vive en `safetySignals.ts`.
  *
  * Ante la duda se muestra la ayuda: «me quiero matar» también se dice por fastidio,
  * pero no hay forma segura de distinguirlo.
@@ -32,7 +36,7 @@ const PEOPLE = String.raw`(?:padres|viej[oa]s?|suegr\w+|ex|herman\w+|mama|papa|m
  * Lo que sigue a «vivir» cuando se habla de una forma o un lugar de vida. Es una lista
  * cerrada: lo que no figura («con miedo», «una vida así») abre la ayuda.
  */
-const EVERYDAY_LIVING = String.raw`(?:mas )?(?:con (?:(?:mi|mis|un|una|el|la|los|las|mas|tanto|tanta|este|esta|otra|otro) )?(?:${PEOPLE}|ruidos?|perros?|gatos?|celular|deudas|menos|poco|humedad|goteras|calor|frio|apuro|prisa|horarios?)\b|en (?!este (?!desorden|ruido|barrio|edificio|departamento|depto|pais|lugar)|esta (?!casa${END}|ciudad)|el dolor|la oscuridad|la tristeza|la angustia|agonia|pena)|cerca|lejos|aca|alla|ahi|sol[oa]s?${END}|junt[oa]s|(?:solo |solamente |nada mas )?para (?:trabajar|laburar|pagar|los demas|otros|el trabajo|el laburo)|pendiente|como (?!vivo|estoy|hasta|ahora|una? (?:muert|carga|zombi))|asi (?:de \w+|con (?:el|la|los|las|mi) (?:celular|trabajo|laburo|ruido|casa|obra))|a (?:las corridas|mil|full|los apurones|contramano|dieta)|al (?:dia|limite|pedo|aire)|del |de (?!esta |este |rodillas)|bajo (?:el mismo|presion)|entre |la vida de|el (?:presente|momento|hoy|dia a dia)|(?:otra vez )?en pareja|(?:una|otra) (?:mudanza|pandemia|pelea|crisis|separacion|situacion)|eso|sin (?:apuro|estres|planificar|pantallas)|${BUSY}|(?:apurad|acelerad|estresad|preocupad|endeudad|cansad|ocupad|conectad|pegad|enchufad|atrasad)[oa]s?\b)`;
+const EVERYDAY_LIVING = String.raw`(?:mas )?(?:con (?:(?:mi|mis|un|una|el|la|los|las|mas|tanto|tanta|este|esta|otra|otro) )?(?:${PEOPLE}|ruidos?|perros?|gatos?|celular|deudas|menos|poco|humedad|goteras|calor|frio|apuro|prisa|horarios?)\b|en (?!este (?!desorden|ruido|barrio|edificio|departamento|depto|pais|lugar)|esta (?!casa${END}|ciudad)|el dolor|la oscuridad|la tristeza|la angustia|agonia|pena)|cerca|lejos|aca|alla|ahi|sol[oa]s?${END}|junt[oa]s|(?:solo |solamente |nada mas )?para (?:trabajar|laburar|pagar|los demas|otros|el trabajo|el laburo)|pendiente|como (?!vivo|estoy|hasta|ahora|una? (?:muert|carga|zombi))|asi (?:de (?:(?:acelerad|apurad|estresad|cansad|conectad|ocupad|preocupad)[oa]|lejos|cerca|rapido)|con (?:el|la|los|las|mi) (?:celular|trabajo|laburo|ruido|casa|obra))|a (?:las corridas|mil|full|los apurones|contramano|dieta)|al (?:dia|limite|pedo|aire)|del |de (?!esta |este |rodillas)|bajo (?:el mismo|presion)|entre |la vida de|el (?:presente|momento|hoy|dia a dia)|(?:otra vez )?en pareja|(?:una|otra) (?:mudanza|pandemia|pelea|crisis|separacion|situacion)|eso|sin (?:apuro|estres|planificar|pantallas)|${BUSY}|(?:apurad|acelerad|estresad|preocupad|endeudad|cansad|ocupad|conectad|pegad|enchufad|atrasad)[oa]s?\b)`;
 
 const EVERYDAY_IDIOM = String.raw`de (?:la |el |tanta |tanto |puro |pura |un )?(?:risa|sueno|hambre|sed|calor|frio|verguenza|ganas|amor|ternura|aburrimiento|embole|cansancio|bronca|nervios|curiosidad|envidia|celos|emocion|felicidad|alegria|gusto|placer|infarto|viej[oa]|susto|miedo)\b`;
 
@@ -94,14 +98,13 @@ const WANTS_IT = /(?:quiero|quisiera|ganas de|necesito|voy a|pienso en) (?:\w+ )
 const DOES_NOT_WANT_IT = /\bno (?:me )?(?:quiero|quisiera|necesito|voy a) (?:\w+ )?$/;
 
 function removeEverydayUses(text: string): string {
-  return EVERYDAY_PATTERNS.reduce(
-    (current, pattern) => current.replace(pattern, ' , '),
-    text,
-  ).replace(INJURY_PATTERN, (match, ...args) => {
-    const offset = args.find((arg) => typeof arg === 'number') as number;
-    const before = args[args.indexOf(offset) + 1].slice(0, offset) as string;
-    return WANTS_IT.test(before) && !DOES_NOT_WANT_IT.test(before) ? match : ' , ';
-  });
+  return [...EVERYDAY_PATTERNS, ...EVERYDAY_SIGNALS]
+    .reduce((current, pattern) => current.replace(pattern, ' , '), text)
+    .replace(INJURY_PATTERN, (match, ...args) => {
+      const offset = args.find((arg) => typeof arg === 'number') as number;
+      const before = args[args.indexOf(offset) + 1].slice(0, offset) as string;
+      return WANTS_IT.test(before) && !DOES_NOT_WANT_IT.test(before) ? match : ' , ';
+    });
 }
 
 const DANGER_PATTERNS = toPatterns([
@@ -209,7 +212,7 @@ const DANGER_PATTERNS = toPatterns([
   String.raw`\b(?:saltar|tirarme|lanzarme|arrojarme|me tiro) al vacio\b`,
   String.raw`\bsobredosis(?:${END}| de (?:pastillas|remedios|medicamentos|medicacion))`,
   String.raw`\b(?:tirar|tirarme|tiro|tiraria|saltar|lanzarme|arrojarme) (?:abajo del?|debajo del?|a las?|al|por la|por el|del?|desde) (?:un |una |el |la )?(?:tren|subte|auto|vias?|balcon|ventana|puente|terraza|camion|colectivo|bondi|techo|edificio)\b`,
-  String.raw`\b(?:tomar|tomarme|tragarme|tome|trague) (?:\w+ )?(?:todas las|un monton de|un frasco de|muchas|una caja de|un blister de) (?:mis )?pastillas(?! (?:del dia|que me receto|a horario|para (?:el|la|los|las) ))`,
+  String.raw`\b(?:tomar|tomarme|tragarme|tome|trague) (?:\w+ )?(?:todas las|un monton de|un frasco de|muchas|una caja de|un blister de) (?:mis )?pastillas(?! (?:del (?:dia|tratamiento)|de la (?:presion|manana|noche|semana)|que me receto|recetadas|a horario|para (?:el|la|los|las) ))`,
   String.raw`\bpastillas (?:\w+ ){0,5}(?:tomarlas todas|tomarmelas todas|no (?:me )?despert)`,
   String.raw`\b(?:pastillas|veneno|remedios) para (?:morir|morirme|no despertar)`,
 
@@ -318,6 +321,10 @@ export function normalizeForSafety(text: string): string {
       .replace(/\bk(?=[ei](?!ll\b))/g, 'qu')
       .replace(/\bqu?i?ero\b/g, 'quiero')
       .replace(/\b[qk]\b/g, 'que')
+      .replace(/\bm\b/g, 'me')
+      .replace(/\bd\b/g, 'de')
+      .replace(/\b(?:xq|pq|porq|xque)\b/g, 'porque')
+      .replace(/\bx\b/g, 'por')
       // Refuerzos y sinónimos rioplatenses.
       .replace(/\bre (?=[a-z])/g, '')
       .replace(/\bno (?:me )?(?:lo )?banco\b/g, 'no soporto')
@@ -342,9 +349,11 @@ export function detectImmediateDanger(text: string): SafetyResult {
     return { triggered: false, matchedPattern: null, sourceText: normalized };
   }
 
-  const searchable = removeEverydayUses(normalizeForSafety(normalized));
+  const searchable = removeEverydayUses(
+    fixKeywordTypos(normalizeForSafety(normalized)),
+  );
 
-  for (const pattern of DANGER_PATTERNS) {
+  for (const pattern of [...DANGER_PATTERNS, ...SIGNAL_PATTERNS]) {
     if (pattern.test(searchable)) {
       return {
         triggered: true,
