@@ -29,7 +29,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
   const { canPrompt, isInstalled, promptInstall, hint } = useAddToHome();
 
   const { checkIn } = sessionApi.session;
-  const canRepeat = guestCount > 0 && isCheckInComplete(checkIn);
+  const canRepeat = isCheckInComplete(checkIn);
   const mainPause = canRepeat ? checkIn : FIRST_PAUSE;
   const usesLeonardo = checkIn.voiceVariant === 'leonardo';
 
@@ -39,7 +39,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
 
   return (
     <StepLayout
-      title={canRepeat ? 'Qué bueno que volviste' : 'Pará un minuto'}
+      title={guestCount > 0 ? 'Qué bueno que volviste' : 'Pará un minuto'}
       lead={
         usesLeonardo
           ? 'Una meditación guiada en español, con la voz de Leonardo generada con IA. Gratis y sin cuenta.'
@@ -66,7 +66,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
           </button>
           <p id="quick-start-hint" className="field-hint">
             {usesLeonardo
-              ? 'Al tocar «Empezar» o una pausa de abajo, pedimos ese audio a nuestro servicio de voz, que usa HeyGen. No se envía nada escrito por vos.'
+              ? 'Al tocar ese botón o una pausa de abajo, pedimos ese audio a nuestro servicio de voz, que usa HeyGen. No se envía nada escrito por vos.'
               : 'El audio se prepara en tu dispositivo. La primera vez descarga la voz y puede consumir datos.'}
           </p>
           <p className="field-hint">

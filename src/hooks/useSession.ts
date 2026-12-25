@@ -52,7 +52,9 @@ function persistGuestProgressFromSession(
     style: session.checkIn.style,
     moment: session.checkIn.moment,
     experience: session.checkIn.experience,
-    step: session.step,
+    // Si se cierra una pausa de un toque, se vuelve a la portada para repetirla, no a un
+    // formulario que la persona nunca vio.
+    step: session.quickStart && session.step === 'playback' ? 'welcome' : session.step,
     meditationCompleted,
     meditationCount,
   });

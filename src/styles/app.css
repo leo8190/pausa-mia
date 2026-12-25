@@ -271,6 +271,12 @@
   padding: 0;
 }
 
+/* Recibe el foco por código para lectores de pantalla; no es un control. */
+.step-card h2[tabindex='-1']:focus {
+  outline: none;
+  box-shadow: none;
+}
+
 .step-card--welcome h2 {
   padding: var(--card-pad-y) var(--card-pad-x) 0;
   margin-bottom: 0.45rem;

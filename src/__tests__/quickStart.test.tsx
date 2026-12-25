@@ -159,6 +159,15 @@ describe('volver', () => {
     expect(createInitialSession().step).toBe('welcome');
   });
 
+  it('si se cierra una pausa de un toque, la portada ofrece repetirla', () => {
+    const { result } = renderHook(() => useSession());
+    act(() => void result.current.startQuick(collectionCheckInFields(FIRST)));
+    expect(createInitialSession()).toMatchObject({
+      step: 'welcome',
+      checkIn: { voiceVariant: 'leonardo', ...collectionCheckInFields(FIRST) },
+    });
+  });
+
   it('un valor guardado desconocido queda sin elegir', () => {
     localStorage.setItem(
       GUEST_PROGRESS_KEY,
