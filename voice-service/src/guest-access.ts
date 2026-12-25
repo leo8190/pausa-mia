@@ -13,6 +13,18 @@ export function guestsEnabled(config: VoiceServiceConfig): boolean {
   );
 }
 
+/**
+ * Una casa o un teléfono recibe un bloque IPv6 /64 entero: cada aparato puede usar
+ * millones de direcciones. El cupo es del bloque, igual que una casa comparte su IPv4.
+ */
+function ipv6Network(ip: string): string {
+  const [head, tail] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const zeros = Array<string>(8 - left.length - right.length).fill('0');
+  return `${[...left, ...zeros, ...right].slice(0, 4).join(':')}::/64`;
+}
+
 /** Same connection/day => same opaque subject, even across token/page restarts.
  * On Fly, accept only its own HTTP proxy header, never X-Forwarded-For.
  * Off Fly, ignore all forwarded headers and use the TCP peer for local QA.
@@ -31,7 +43,7 @@ export function guestSubject(
   if (ip.startsWith('::ffff:')) ip = ip.slice('::ffff:'.length);
   const version = isIP(ip);
   if (!version) return null;
-  if (version === 6) ip = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+  if (version === 6) ip = ipv6Network(ip);
   const day = new Date(nowMs).toISOString().slice(0, 10);
   const opaque = createHmac('sha256', config.leonardoAccessSecret!)
     .update(`pausa-mia-guest-voice-v1:${day}:${ip}`)

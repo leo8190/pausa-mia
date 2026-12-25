@@ -196,7 +196,8 @@ aparta nada. `LEONARDO_PACK_DAILY_CHAR_BUDGET` y `LEONARDO_GIFT_DAILY_CHAR_BUDGE
 tope diario de cada paquete y de cada regalo; sin ellas, un paquete o un regalo no genera
 voz nueva.
 
-El token de invitado se ata a un identificador HMAC de conexión y día. En Fly se usa
+El token de invitado se ata a un identificador HMAC de conexión y día. En IPv6 la conexión
+es el bloque /64, para que una misma red no multiplique su cupo. En Fly se usa
 sólo `Fly-Client-IP`; fuera de Fly se ignoran los encabezados reenviados
 ([Fly Request headers](https://docs.fly.io/networking/request-headers)). El archivo de
 `LEONARDO_BUDGET_FILE` guarda contadores e identificadores diarios, nunca la IP en
