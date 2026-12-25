@@ -1,5 +1,5 @@
 import { getLeonardoTtsEndpoint } from './leonardoVoice';
-import type { CheckInData, ConsentState, SessionState } from '../types';
+import type { CheckInData, ConsentState, SessionState, VoiceVariant } from '../types';
 import { createManualDiarySources } from './contextSources';
 import { loadPreferences } from './preferencesStorage';
 import { loadGuestProgress, sanitizeGuestStep } from './guestProgressStorage';
@@ -21,6 +21,11 @@ export function createBlankCheckIn(): CheckInData {
   };
 }
 
+/** La voz guardada, salvo que sea la de Leonardo y acá no haya servicio para usarla. */
+function availableVoice(voice: VoiceVariant): VoiceVariant {
+  return voice === 'leonardo' && !getLeonardoTtsEndpoint() ? 'es-neutro' : voice;
+}
+
 export function createEmptyCheckIn(): CheckInData {
   const prefs = loadPreferences();
   const blank = createBlankCheckIn();
@@ -29,7 +34,7 @@ export function createEmptyCheckIn(): CheckInData {
     ...blank,
     style: prefs.style ?? '',
     duration: prefs.duration ?? 5,
-    voiceVariant: prefs.voiceVariant ?? 'es-neutro',
+    voiceVariant: availableVoice(prefs.voiceVariant ?? 'es-neutro'),
   };
 }
 
@@ -55,6 +60,9 @@ export function createEmptyConsent(): ConsentState {
   };
 }
 
+/** Hasta cuándo se retoma una pausa a medio armar. */
+const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
+
 /**
  * Aplica progreso invitado seguro (localStorage) sobre una sesión base.
  * No restaura diario, situación libre, guion ni textos personales.
@@ -63,14 +71,14 @@ export function applyGuestProgress(session: SessionState): SessionState {
   const guest = loadGuestProgress();
   if (!guest) return session;
 
-  const step = sanitizeGuestStep(guest.step);
+  // Una pausa terminada, o dejada a medias hace horas, no se retoma: quien vuelve
+  // tiene que encontrar la portada, no un formulario viejo.
+  const resumable =
+    guest.step !== 'feedback' && Date.now() - guest.updatedAt < RESUME_WINDOW_MS;
+  const step = resumable ? sanitizeGuestStep(guest.step) : 'welcome';
   // Si retoma más allá del permiso, conserva el consentimiento de sesión
   // ya dado en este dispositivo (sin reabrir el muro de cuenta).
-  const pastConsent =
-    step === 'checkin' ||
-    step === 'context' ||
-    step === 'summary' ||
-    step === 'feedback';
+  const pastConsent = step === 'checkin' || step === 'context' || step === 'summary';
 
   return {
     ...session,
@@ -81,7 +89,7 @@ export function applyGuestProgress(session: SessionState): SessionState {
     checkIn: {
       ...session.checkIn,
       duration: guest.duration,
-      voiceVariant: guest.voiceVariant,
+      voiceVariant: availableVoice(guest.voiceVariant),
       intention: guest.intention || session.checkIn.intention,
       style: guest.style || session.checkIn.style,
       moment: guest.moment || session.checkIn.moment,
@@ -100,6 +108,7 @@ export function createInitialSession(): SessionState {
     script: null,
     scriptFallbackUsed: false,
     autoStartPlayback: false,
+    quickStart: false,
     useAiEngine: false,
     aiAvailable: false,
     safetyTriggered: false,
@@ -183,6 +192,7 @@ export function clearSession(): SessionState {
     script: null,
     scriptFallbackUsed: false,
     autoStartPlayback: false,
+    quickStart: false,
     useAiEngine: false,
     aiAvailable: false,
     safetyTriggered: false,
@@ -211,7 +221,7 @@ export function isSessionEmpty(session: SessionState): boolean {
     checkIn.style === '' &&
     checkIn.avoidTopics === '' &&
     checkIn.duration === 5 &&
-    checkIn.voiceVariant === 'es-neutro' &&
+    checkIn.voiceVariant === createBlankCheckIn().voiceVariant &&
     !hasContextContent &&
     session.summaryExcluded.size === 0 &&
     session.script === null &&

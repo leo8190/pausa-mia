@@ -13,6 +13,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAppHandler } from './accountServer.mjs';
+import { createScriptGenerator } from './aiScript.mjs';
+import {
+  ClientLimiter,
+  DailySpendCap,
+  createClaudeCaller,
+  resolveClaudeOptions,
+} from './claudeClient.mjs';
 import { resolveAllowedOrigins } from './core.mjs';
 import { buildPackService } from './packs.mjs';
 import { createAccountStore } from './store/createStore.mjs';
@@ -95,6 +102,28 @@ function isMainModule() {
     : false;
 }
 
+/** Devuelve {} mientras el motor de Claude siga apagado. */
+export function buildClaudeAi(env = process.env) {
+  const claude = resolveClaudeOptions(env);
+  if (!claude) return {};
+  return {
+    generateScript: createScriptGenerator({
+      scriptModel: claude.scriptModel,
+      callModel: createClaudeCaller({
+        apiKey: claude.apiKey,
+        cap: new DailySpendCap(claude.maxUsd, claude.spendPath),
+        // Sólo números: nunca texto, respuestas ni IP.
+        log: (usage) => console.log(`[ai-script] ${JSON.stringify(usage)}`),
+      }),
+    }),
+    limiter: new ClientLimiter(),
+    getClient: (req) =>
+      (claude.trustFlyProxy && req.headers['fly-client-ip']) ||
+      req.socket.remoteAddress ||
+      '',
+  };
+}
+
 export async function startServer() {
   const allowedOrigins = resolveAllowedOrigins(process.env);
   const store = await createAccountStore({
@@ -115,6 +144,7 @@ export async function startServer() {
       apiKey: API_KEY,
       baseUrl: BASE_URL,
       model: MODEL,
+      ...buildClaudeAi(process.env),
     },
   });
 

@@ -5,7 +5,6 @@ import {
 } from './practiceCoherence';
 import type {
   CheckInData,
-  ConsentState,
   ContextSource,
   Duration,
   Experience,
@@ -31,10 +30,6 @@ import {
   collectLocalForbiddenFreeTextSources,
   detectSensitiveOverlapInScript,
 } from './sensitiveOverlap';
-import {
-  buildAiTransmissionPayload,
-  payloadToPreviewEntries,
-} from './aiTransmissionPayload';
 
 export class ConsentRequiredError extends Error {
   constructor() {
@@ -1618,11 +1613,25 @@ const RETURN_PHRASES: TimedPhrase[] = [
 // Autonomía, distracción y cierre
 // ---------------------------------------------------------------------------
 
-function buildAutonomyBlock(variant: VoiceVariant): ScriptSegment[] {
-  const text =
+/**
+ * La opción de parar nunca se pierde: si la frase completa nombra algo que la
+ * persona pidió evitar («ojos», «atención»), se usa la primera más corta que no.
+ */
+function buildAutonomyBlock(variant: VoiceVariant, avoidTopics = ''): ScriptSegment[] {
+  const options =
     variant === 'es-AR'
-      ? 'En cualquier momento podés mantener los ojos abiertos, cambiar el ancla de atención o detenerte si algo no te resulta cómodo.'
-      : 'En cualquier momento puedes mantener los ojos abiertos, cambiar el ancla de atención o detenerte si algo no te resulta cómodo.';
+      ? [
+          'En cualquier momento podés mantener los ojos abiertos, cambiar el ancla de atención o detenerte si algo no te resulta cómodo.',
+          'Si algo no te resulta cómodo, podés detenerte cuando quieras.',
+          'Detenerte siempre es una opción.',
+        ]
+      : [
+          'En cualquier momento puedes mantener los ojos abiertos, cambiar el ancla de atención o detenerte si algo no te resulta cómodo.',
+          'Si algo no te resulta cómodo, puedes detenerte cuando quieras.',
+          'Detenerte siempre es una opción.',
+        ];
+  const text =
+    options.find((option) => !mentionsAvoidedTopic(option, avoidTopics)) ?? options[0];
   return [{ text, pauseAfterMs: 4000 }];
 }
 
@@ -2118,7 +2127,8 @@ export function generateScript(
 
   const arrival = buildArrivalBlock(checkIn, excluded, variant);
   const recognition = buildRecognitionBlock(checkIn, excluded, variant, contextSources);
-  const autonomy = buildAutonomyBlock(variant);
+  const avoidTopics = excluded.has('avoidTopics') ? '' : checkIn.avoidTopics;
+  const autonomy = buildAutonomyBlock(variant, avoidTopics);
   const focus = buildFocusComposition(checkIn, excluded, variant);
   const distraction = buildDistractionBlock(checkIn, variant);
   const common = buildCommonPhrases(checkIn, variant);
@@ -2161,7 +2171,7 @@ export function generateScript(
       addDetailSegment(quickDetails, 'moment', momentSeg);
     }
 
-    quickCoreSegs.push(...buildAutonomyBlock(variant));
+    quickCoreSegs.push(...autonomy);
 
     const styleSeg = focus.opening[0];
     if (styleSeg) {
@@ -2440,29 +2450,4 @@ export function validateScriptQuality(
   }
 
   return { valid: issues.length === 0, issues };
-}
-
-/** @deprecated Usar buildAiTransmissionPayload y payloadToPreviewEntries */
-export function getFieldsForAiTransmission(
-  checkIn: CheckInData,
-  excluded: Set<string>,
-  contextSources: ContextSource[],
-): Record<string, string> {
-  const payload = buildAiTransmissionPayload(checkIn, excluded, contextSources, {
-    sessionProcessing: true,
-    savePreferences: false,
-    aiTransmission: true,
-  });
-  if (!payload) return {};
-  const record: Record<string, string> = {};
-  for (const entry of payloadToPreviewEntries(payload)) {
-    record[entry.label] = entry.value;
-  }
-  return record;
-}
-
-export function assertSessionProcessing(consent: ConsentState): void {
-  if (!consent.sessionProcessing) {
-    throw new ConsentRequiredError();
-  }
 }

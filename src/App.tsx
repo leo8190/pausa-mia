@@ -26,7 +26,7 @@ const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
 
 function App() {
   const sessionApi = useSession();
-  const { step } = sessionApi.session;
+  const { step, quickStart } = sessionApi.session;
   useDocumentTitle(step);
 
   // Prefetch del chunk de voz antes de llegar a reproducción (no bloquea el UI).
@@ -58,7 +58,8 @@ function App() {
             <p className="brand-subtitle">Meditación a Medida</p>
           </div>
         </div>
-        <StepProgress step={step} />
+        {/* En un toque no hubo pasos: «paso 7 de 8» confundiría. */}
+        {!quickStart && <StepProgress step={step} />}
       </header>
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />

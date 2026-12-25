@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { WelcomeStep } from '../components/WelcomeStep';
 import { COLLECTIONS, RAPIDA_1_MIN } from '../lib/collections';
-import {
-  clearGuestProgress,
-  saveGuestProgress,
-} from '../lib/guestProgressStorage';
+import { clearGuestProgress, saveGuestProgress } from '../lib/guestProgressStorage';
 import { createInitialSession } from '../lib/session';
 import type { SessionApi } from '../hooks/useSession';
 import { ADD_TO_HOME_HINT } from '../hooks/useAddToHome';
@@ -38,34 +35,28 @@ describe('WelcomeStep CTA y planes free-core', () => {
     vi.restoreAllMocks();
   });
 
-  it('muestra Empezar gratis sin cuenta como único CTA primario y planes sin precios inventados', () => {
+  it('ofrece empezar en un toque como único CTA primario y planes sin precios inventados', () => {
     const setStep = vi.fn();
+    const startQuick = vi.fn();
     const { container } = render(
-      <WelcomeStep sessionApi={mockSessionApi({ setStep })} />,
+      <WelcomeStep sessionApi={mockSessionApi({ setStep, startQuick })} />,
     );
-
-    const cta = screen.getByRole('button', {
-      name: /^empezar gratis sin cuenta$/i,
-    });
-    expect(cta).toBeVisible();
-    expect(cta).toHaveClass('btn-primary');
 
     const primaryButtons = container.querySelectorAll('button.btn-primary');
     expect(primaryButtons).toHaveLength(1);
-    expect(primaryButtons[0]).toHaveTextContent(/^Empezar gratis sin cuenta$/);
+    expect(primaryButtons[0]).toHaveTextContent(/^Empezar ahora · 3 min$/);
+    expect(primaryButtons[0]).toHaveAccessibleDescription(/audio/i);
+    fireEvent.click(primaryButtons[0]);
+    expect(startQuick).toHaveBeenCalledWith(
+      expect.objectContaining({ duration: 3, experience: 'primera-vez' }),
+    );
+    expect(setStep).not.toHaveBeenCalled();
 
-    const secondary = screen.getByRole('button', {
-      name: /^pausa rápida · 1 min$/i,
-    });
-    expect(secondary).toBeVisible();
-    expect(secondary).toHaveClass('btn-secondary');
-
-    fireEvent.click(cta);
+    fireEvent.click(screen.getByRole('button', { name: /a mi medida/i }));
     expect(setStep).toHaveBeenCalledWith('consent');
+    expect(screen.getByText(/mayores de 18 años/i)).toBeVisible();
 
-    expect(
-      screen.getByText(/cómo funciona \(sin muro de pago\)/i),
-    ).toBeVisible();
+    expect(screen.getByText(/cómo funciona \(sin muro de pago\)/i)).toBeVisible();
 
     const plansBody = container.querySelector('.welcome-plans-body');
     expect(plansBody).toBeTruthy();
@@ -82,47 +73,45 @@ describe('WelcomeStep CTA y planes free-core', () => {
     expect(within(plansBody as HTMLElement).queryByText(/\$/)).toBeNull();
   });
 
-  it('muestra Colecciones y aplica todos los campos al elegir una', () => {
-    const setStep = vi.fn();
-    const updateCheckIn = vi.fn();
-    render(
-      <WelcomeStep sessionApi={mockSessionApi({ setStep, updateCheckIn })} />,
-    );
+  it('cada pausa de la grilla empieza en un toque con todos sus campos', () => {
+    const startQuick = vi.fn();
+    render(<WelcomeStep sessionApi={mockSessionApi({ startQuick })} />);
 
-    expect(
-      screen.getByRole('heading', { name: /^colecciones$/i }),
-    ).toBeVisible();
-
-    const first = COLLECTIONS[0];
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(first.title, 'i') }));
-    expect(updateCheckIn).toHaveBeenCalledWith({
-      duration: first.duration,
-      style: first.style,
-      experience: first.experience,
-      intention: first.intention,
-      moment: first.moment,
-    });
-    expect(setStep).toHaveBeenCalledWith('consent');
+    expect(screen.getByRole('heading', { name: /^otras pausas$/i })).toBeVisible();
+    for (const preset of [RAPIDA_1_MIN, ...COLLECTIONS]) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(preset.title) }));
+      expect(startQuick).toHaveBeenLastCalledWith({
+        duration: preset.duration,
+        style: preset.style,
+        experience: preset.experience,
+        intention: preset.intention,
+        moment: preset.moment,
+      });
+    }
   });
 
-  it('la pausa rápida de 1 min aplica la colección completa', () => {
-    const setStep = vi.fn();
-    const updateCheckIn = vi.fn();
-    render(
-      <WelcomeStep sessionApi={mockSessionApi({ setStep, updateCheckIn })} />,
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /^pausa rápida · 1 min$/i }),
-    );
-    expect(updateCheckIn).toHaveBeenCalledWith({
-      duration: RAPIDA_1_MIN.duration,
-      style: RAPIDA_1_MIN.style,
-      experience: RAPIDA_1_MIN.experience,
-      intention: RAPIDA_1_MIN.intention,
-      moment: RAPIDA_1_MIN.moment,
+  it('a quien vuelve le ofrece repetir su última pausa', () => {
+    saveGuestProgress({
+      duration: 10,
+      voiceVariant: 'es-AR',
+      intention: 'descansar',
+      style: 'recorrido-corporal',
+      moment: 'antes-de-dormir',
+      experience: 'habitual',
+      step: 'feedback',
+      meditationCompleted: true,
+      meditationCount: 1,
     });
-    expect(setStep).toHaveBeenCalledWith('consent');
+    const startQuick = vi.fn();
+    render(<WelcomeStep sessionApi={mockSessionApi({ startQuick })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Repetir mi pausa · 10 min' }));
+    expect(startQuick).toHaveBeenCalledWith({
+      duration: 10,
+      intention: 'descansar',
+      style: 'recorrido-corporal',
+      moment: 'antes-de-dormir',
+      experience: 'habitual',
+    });
   });
 });
 
@@ -147,9 +136,7 @@ describe('WelcomeStep hábito invitado', () => {
   it('no muestra la señal de hábito sin progreso o con count 0', () => {
     const first = render(<WelcomeStep sessionApi={mockSessionApi()} />);
     expect(first.container.querySelector('.welcome-habit')).toBeNull();
-    expect(
-      screen.queryByText(/llevás \d+ pausas? en este dispositivo/i),
-    ).toBeNull();
+    expect(screen.queryByText(/llevás \d+ pausas? en este dispositivo/i)).toBeNull();
     first.unmount();
 
     saveGuestProgress({
@@ -165,9 +152,7 @@ describe('WelcomeStep hábito invitado', () => {
     });
     const { container } = render(<WelcomeStep sessionApi={mockSessionApi()} />);
     expect(container.querySelector('.welcome-habit')).toBeNull();
-    expect(
-      screen.queryByText(/llevás \d+ pausas? en este dispositivo/i),
-    ).toBeNull();
+    expect(screen.queryByText(/llevás \d+ pausas? en este dispositivo/i)).toBeNull();
   });
 
   it('muestra singular con 1 pausa en este dispositivo', () => {
@@ -211,7 +196,6 @@ describe('WelcomeStep hábito invitado', () => {
   });
 });
 
-
 describe('WelcomeStep línea navegador y Agregar a inicio', () => {
   beforeEach(() => {
     clearGuestProgress();
@@ -243,28 +227,15 @@ describe('WelcomeStep línea navegador y Agregar a inicio', () => {
     vi.restoreAllMocks();
   });
 
-  it('muestra la línea honesta de navegador / sin app', () => {
-    const { container } = render(<WelcomeStep sessionApi={mockSessionApi()} />);
-    const line = container.querySelector('.welcome-browser-line');
-    expect(line).toBeTruthy();
-    expect(line).toBeVisible();
-    expect(line).toHaveTextContent(
-      /funciona en el navegador · sin app — empezá gratis/i,
-    );
-    expect(screen.queryByText(/app store|google play|play store/i)).toBeNull();
-  });
-
   it('sin beforeinstallprompt muestra hint honesto (no botón falso de tienda)', () => {
     render(<WelcomeStep sessionApi={mockSessionApi()} />);
     expect(screen.getByText(ADD_TO_HOME_HINT)).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: /^agregar a inicio$/i }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /^agregar a inicio$/i })).toBeNull();
     expect(screen.queryByText(/app store|google play/i)).toBeNull();
 
     const primaryButtons = document.querySelectorAll('button.btn-primary');
     expect(primaryButtons).toHaveLength(1);
-    expect(primaryButtons[0]).toHaveTextContent(/^Empezar gratis sin cuenta$/);
+    expect(primaryButtons[0]).toHaveTextContent(/^Empezar ahora · 3 min$/);
   });
 
   it('con beforeinstallprompt muestra Agregar a inicio', async () => {
@@ -297,7 +268,6 @@ describe('WelcomeStep línea navegador y Agregar a inicio', () => {
   });
 });
 
-
 describe('WelcomeStep franja Quién hace esto', () => {
   beforeEach(() => {
     clearGuestProgress();
@@ -319,16 +289,12 @@ describe('WelcomeStep franja Quién hace esto', () => {
   it('muestra Quién hace esto visible sin competir con el CTA primario', () => {
     const { container } = render(<WelcomeStep sessionApi={mockSessionApi()} />);
 
-    expect(
-      screen.getByRole('heading', { name: /^quién hace esto$/i }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: /escribir al equipo/i }),
-    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: /^quién hace esto$/i })).toBeVisible();
+    expect(screen.getByRole('link', { name: /escribir al equipo/i })).toBeVisible();
 
     const primaryButtons = container.querySelectorAll('button.btn-primary');
     expect(primaryButtons).toHaveLength(1);
-    expect(primaryButtons[0]).toHaveTextContent(/^Empezar gratis sin cuenta$/);
+    expect(primaryButtons[0]).toHaveTextContent(/^Empezar ahora · 3 min$/);
 
     const strip = container.querySelector('.who-makes-this');
     expect(strip).toBeTruthy();

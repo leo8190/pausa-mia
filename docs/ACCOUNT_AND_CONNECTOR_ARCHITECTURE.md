@@ -227,8 +227,8 @@ Flujo futuro (no implementar ahora):
    `status` pasa a `revoked`.
 
 El prototipo no crea client id, secret, consent screen ni proyecto en Google
-Cloud. Aunque existan `VITE_OAUTH_CONNECTOR_ENABLED` o `VITE_OAUTH_CLIENT_ID`,
-`onlineConnector` permanece inactivo a propósito.
+Cloud. El paso de contexto no ofrece conexiones: su código inactivo se retiró el
+25/12/2026.
 
 ## Orden de integraciones
 
@@ -384,7 +384,7 @@ Orden reversible. Cada paso exige autorización explícita; ninguno corre hoy.
    sesión abierta a `context_items` con `origin = typed | local_file`.
 5. Activar conectores de a uno: Calendar, Drive, después una red. Cada alta es
    una migración de enum `provider`.
-6. Mantener `onlineConnector` desactivado hasta el criterio de salida del
+6. No ofrecer conexiones en el paso de contexto hasta el criterio de salida del
    proveedor. El modo demostración sin claves no se retira.
 
 Rollback: apagar el flag del proveedor deja la UI deshabilitada y no borra

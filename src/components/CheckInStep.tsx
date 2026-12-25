@@ -10,6 +10,7 @@ import type {
   VoiceVariant,
 } from '../types';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
+import { HelpLine } from './HelpLine';
 import { GenerationFeedback } from './GenerationFeedback';
 import { getPracticeConflicts, getPracticeSummary } from '../lib/practiceCoherence';
 
@@ -125,6 +126,7 @@ export function CheckInStep({ sessionApi }: { sessionApi: SessionApi }) {
           maxLength={600}
           placeholder="Algo que pasó hoy o esta semana, sin necesidad de detalles íntimos"
         />
+        <HelpLine />
       </div>
 
       <fieldset className="field">

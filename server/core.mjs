@@ -52,8 +52,8 @@ export const ALLOWED_ORIGINS = resolveAllowedOrigins();
 
 export const AI_TEXT_MAX_LENGTH = 200;
 export const AI_MAX_CONTEXT_SOURCES = 10;
-export const AI_MAX_PERSONAL_FIELDS = 7;
-export const VALID_DURATIONS = new Set([3, 5, 10]);
+export const AI_MAX_PERSONAL_FIELDS = 8;
+export const VALID_DURATIONS = new Set([1, 3, 5, 10]);
 export const VALID_VOICE_VARIANTS = new Set(['es-AR', 'es-neutro', 'leonardo']);
 
 export const MIN_SCRIPT_SEGMENTS = 3;
@@ -449,23 +449,28 @@ export function getCorsAllowOrigin(origin, allowedOrigins, credentials = false) 
 }
 
 export async function readBodyLimited(req, maxBytes = MAX_BODY_BYTES) {
-  let body = '';
+  const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
     if (size > maxBytes) {
       throw new Error('BODY_TOO_LARGE');
     }
-    body += chunk;
+    chunks.push(Buffer.from(chunk));
   }
-  return body;
+  // Unir antes de decodificar: un acento puede llegar partido entre dos trozos.
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 export function createAiServerHandler(options = {}) {
   const apiKey = options.apiKey ?? '';
   const baseUrl = options.baseUrl ?? 'https://api.openai.com/v1';
   const model = options.model ?? 'gpt-4o-mini';
-  const aiEnabled = Boolean(apiKey);
+  // Motor de Claude (server/aiScript.mjs). Sin él queda el proveedor anterior.
+  const generateScript = options.generateScript ?? null;
+  const limiter = options.limiter ?? null;
+  const getClient = options.getClient ?? ((req) => req.socket?.remoteAddress ?? '');
+  const aiEnabled = Boolean(generateScript || apiKey);
   const callProvider = options.callProvider;
   const allowedOrigins = options.allowedOrigins ?? ALLOWED_ORIGINS;
 
@@ -594,6 +599,18 @@ export function createAiServerHandler(options = {}) {
         }
 
         const payload = parsed.payload;
+        if (generateScript) {
+          if (limiter && !limiter.allow(getClient(req))) {
+            sendError(res, 429, 'AI_LIMIT_REACHED');
+            return;
+          }
+          // Si la persona se va, se corta la escritura: no se paga lo que nadie escucha.
+          const left = new AbortController();
+          res.once('close', () => left.abort());
+          sendJson(res, 200, { script: await generateScript(payload, left.signal) });
+          return;
+        }
+
         const prompt = buildPrompt(payload);
         const raw = await invokeProvider(prompt);
         const outputIssues = validateScriptOutput(
@@ -621,6 +638,19 @@ export function createAiServerHandler(options = {}) {
       } catch (err) {
         if (err instanceof Error && err.message === 'BODY_TOO_LARGE') {
           sendError(res, 413, 'BODY_TOO_LARGE');
+          return;
+        }
+        // La app debe abrir la pantalla de ayuda, nunca seguir con otro guion.
+        if (err instanceof Error && err.message === 'SAFETY_PAUSE') {
+          sendError(res, 409, 'SAFETY_PAUSE');
+          return;
+        }
+        if (err instanceof Error && err.message === 'SCRIPT_REJECTED') {
+          sendJson(res, 422, { error: 'VALIDATION_FAILED', issues: err.issues });
+          return;
+        }
+        if (err instanceof Error && err.message === 'SPEND_CAP_REACHED') {
+          sendError(res, 503, 'AI_LIMIT_REACHED');
           return;
         }
         console.error('[ai-server] request failed');

@@ -5,9 +5,11 @@ import {
   CONTEXT_SOURCE_MAX_LENGTH,
   createContextSource,
   limitImportFiles,
+  MAX_IMPORT_FILE_BYTES,
   parseImportedContent,
 } from '../lib/contextSources';
 import { useLocalFileDrop } from '../hooks/useLocalFileDrop';
+import { HelpLine } from './HelpLine';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
@@ -26,13 +28,20 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
 
   const handleImport = (files: FileList | File[]) => {
     const limited = limitImportFiles(files);
-    const selectedFiles = limited.files;
-    if (selectedFiles.length === 0) return;
-    setImportNotice(
-      limited.truncated
-        ? `Se procesarán sólo los primeros ${selectedFiles.length} archivos para cuidar el rendimiento.`
-        : null,
+    if (limited.files.length === 0) return;
+    const selectedFiles = limited.files.filter(
+      (file) => file.size <= MAX_IMPORT_FILE_BYTES,
     );
+    if (selectedFiles.length < limited.files.length) {
+      setImportNotice('Dejamos afuera los archivos de más de 5 MB.');
+      if (selectedFiles.length === 0) return;
+    } else {
+      setImportNotice(
+        limited.truncated
+          ? `Se procesarán sólo los primeros ${selectedFiles.length} archivos para cuidar el rendimiento.`
+          : null,
+      );
+    }
 
     void Promise.all(
       selectedFiles.map(
@@ -87,6 +96,7 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
         </>
       }
     >
+      <HelpLine />
       <ul className="context-list" aria-label="Fuentes de contexto">
         {contextSources.map((source) => {
           const label =

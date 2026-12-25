@@ -28,7 +28,7 @@ export type CollectionCheckInFields = Pick<
 >;
 
 export function collectionCheckInFields(
-  preset: CollectionPreset,
+  preset: CollectionCheckInFields,
 ): CollectionCheckInFields {
   return {
     duration: preset.duration,
@@ -39,10 +39,10 @@ export function collectionCheckInFields(
   };
 }
 
-/** Atajo de 1 minuto (CTA secundaria del welcome; no forma parte de la grilla). */
+/** Pausa de 1 minuto: abre la grilla de la portada. */
 export const RAPIDA_1_MIN: CollectionPreset = {
   id: 'rapida-1',
-  title: 'Pausa rápida · 1 min',
+  title: 'Pausa rápida',
   hint: 'Un respiro ahora, sin cuenta.',
   duration: 1,
   style: 'respiracion-natural',
