@@ -226,8 +226,6 @@ describe('App flow', () => {
     fireEvent.change(textarea, { target: { value: 'quiero suicidarme' } });
 
     fireEvent.click(screen.getByRole('button', { name: /personalizar un poco más/i }));
-    fireEvent.click(screen.getByRole('button', { name: /continuar al resumen/i }));
-    fireEvent.click(screen.getByRole('button', { name: /generar guion/i }));
 
     expect(screen.getByText(/pausa de seguridad/i)).toBeInTheDocument();
     expect(screen.getAllByText(/0800-999-0091/).length).toBeGreaterThan(0);
