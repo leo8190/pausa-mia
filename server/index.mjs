@@ -20,6 +20,7 @@ import {
   createClaudeCaller,
   resolveClaudeOptions,
 } from './claudeClient.mjs';
+import { clientNetwork } from './clientNetwork.mjs';
 import { resolveAllowedOrigins } from './core.mjs';
 import { buildPackService } from './packs.mjs';
 import { createAccountStore } from './store/createStore.mjs';
@@ -118,9 +119,10 @@ export function buildClaudeAi(env = process.env) {
     }),
     limiter: new ClientLimiter(),
     getClient: (req) =>
-      (claude.trustFlyProxy && req.headers['fly-client-ip']) ||
-      req.socket.remoteAddress ||
-      '',
+      clientNetwork(
+        (claude.trustFlyProxy && req.headers['fly-client-ip']) ||
+          req.socket.remoteAddress,
+      ),
   };
 }
 
