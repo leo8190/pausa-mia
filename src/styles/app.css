@@ -1718,7 +1718,6 @@ fieldset.field {
   .radio-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
 }
 
 @media (min-width: 640px) {
@@ -1794,7 +1793,6 @@ fieldset.field {
   .step-card {
     padding: 2.5rem 2.75rem;
   }
-
 }
 
 @media (max-width: 639px) {
