@@ -3,12 +3,12 @@ import { PRICE_OPTIONS, type PriceOption } from '../types';
 import type { SessionApi } from '../hooks/useSession';
 import { productFunnel } from '../lib/productFunnel';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
-import { PackCard } from './PackCard';
-import { packsEnabled } from '../lib/pack';
 import { BetaComments } from './BetaComments';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { isSoftAccountNudgeDismissed } from '../lib/softAccountNudgeStorage';
 import { SoftAccountNudge } from './SoftAccountNudge';
+import { packsEnabled } from '../lib/pack';
+import { PackCard } from './PackCard';
 
 function shouldOfferSoftAccountNudge(): boolean {
   if (isSoftAccountNudgeDismissed()) return false;
@@ -89,11 +89,11 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
         </div>
       </div>
 
-      <PackCard sessionApi={sessionApi} />
-
       {shouldOfferSoftAccountNudge() && (
         <SoftAccountNudge locale={sessionApi.session.checkIn.voiceVariant} />
       )}
+
+      <PackCard sessionApi={sessionApi} />
 
       <BetaComments />
 
