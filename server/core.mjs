@@ -449,16 +449,17 @@ export function getCorsAllowOrigin(origin, allowedOrigins, credentials = false) 
 }
 
 export async function readBodyLimited(req, maxBytes = MAX_BODY_BYTES) {
-  let body = '';
+  const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
     if (size > maxBytes) {
       throw new Error('BODY_TOO_LARGE');
     }
-    body += chunk;
+    chunks.push(Buffer.from(chunk));
   }
-  return body;
+  // Unir antes de decodificar: un acento puede llegar partido entre dos trozos.
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 export function createAiServerHandler(options = {}) {
