@@ -21,6 +21,7 @@ function resolveBasePath(): string {
 export default defineConfig({
   base: resolveBasePath(),
   plugins: [react()],
+  worker: { format: 'es' },
   build: {
     rollupOptions: {
       input: { app: 'index.html', deletion: 'eliminar-cuenta/index.html' },

@@ -1,20 +1,13 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useSession } from '../hooks/useSession';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MeaningRequest, MeaningResponse } from '../lib/meaningWorker';
 import {
+  createScorer,
   createTokenizer,
-  findDangerByMeaning,
   normalizeForMeaning,
   splitForMeaning,
   type Vocabulary,
 } from '../lib/meaningModel';
-import { fetchWithProgress, loadOnnxRuntime } from '../lib/piperEngine';
-
-vi.mock('../lib/piperEngine', async (original) => ({
-  ...(await original<typeof import('../lib/piperEngine')>()),
-  loadOnnxRuntime: vi.fn(),
-  fetchWithProgress: vi.fn(),
-}));
 
 const VOCABULARY: Vocabulary = [
   ['<s>', 0],
@@ -31,105 +24,235 @@ const VOCABULARY: Vocabulary = [
 ];
 const PHRASE = 'no pertenezco a';
 
-/** Modelo de mentira: considera grave cualquier texto que tenga la pieza «pertenezco». */
-const run = vi.fn((feeds: Record<string, unknown>) => {
-  const { data } = feeds.input_ids as { data: BigInt64Array };
-  return Promise.resolve({ score: { data: [data.includes(6n) ? 99 : -99] } });
-});
+describe('cuenta del modelo', () => {
+  const tokenize = createTokenizer(VOCABULARY);
 
-function fakeModel() {
-  vi.mocked(loadOnnxRuntime).mockResolvedValue({
-    InferenceSession: { create: () => Promise.resolve({ run }) },
-    Tensor: class {
+  it('limpia el texto igual que al entrenar', () => {
+    expect(normalizeForMeaning('  ¡NO quieroooo más, Peña! 😞\n')).toBe(
+      'no quiero mas, peña!',
+    );
+    expect(normalizeForMeaning('man\u0303ana ma\u00adtar')).toBe('mañana matar');
+  });
+
+  it('elige las piezas más probables y agrupa lo desconocido', () => {
+    expect(tokenize('no pertenezco a')).toEqual([5, 6, 10]);
+    expect(tokenize('zzz')).toEqual([4, 3]);
+  });
+
+  it.each(['a a. no pertenezco a. a a', 'a a\nno pertenezco a\na a'])(
+    'revisa cada oración y cada renglón: %j',
+    (text) => {
+      expect(splitForMeaning(text, tokenize)).toContainEqual([5, 6, 10]);
+    },
+  );
+
+  it('no corta los textos largos', () => {
+    const long = splitForMeaning(`${'a '.repeat(500)}pertenezco`, tokenize);
+    expect(long.at(-1)).toContain(6);
+    expect(splitForMeaning('   ', tokenize).flat()).toEqual([]);
+  });
+
+  it('se queda con el puntaje más alto', async () => {
+    const run = (feeds: Record<string, unknown>) => {
+      const { data } = feeds.input_ids as { data: BigInt64Array };
+      return Promise.resolve({ score: { data: [data.length === 5 ? 3 : -3] } });
+    };
+    class Tensor {
       constructor(
         readonly type: string,
         readonly data: unknown,
       ) {}
-    },
-  } as never);
-  vi.mocked(fetchWithProgress).mockImplementation(() =>
-    Promise.resolve(
-      new TextEncoder().encode(JSON.stringify(VOCABULARY)).buffer as ArrayBuffer,
-    ),
-  );
-}
-
-beforeEach(() => vi.clearAllMocks());
-afterEach(() => vi.unstubAllEnvs());
-
-it('limpia el texto igual que al entrenar', () => {
-  expect(normalizeForMeaning('  ¡NO quieroooo más, Peña! 😞\n')).toBe(
-    'no quiero mas, peña!',
-  );
-  expect(normalizeForMeaning('man\u0303ana ma\u00adtar')).toBe('mañana matar');
-});
-
-it('elige las piezas más probables y agrupa lo desconocido', () => {
-  const tokenize = createTokenizer(VOCABULARY);
-  expect(tokenize('no pertenezco a')).toEqual([5, 6, 10]);
-  expect(tokenize('zzz')).toEqual([4, 3]);
-});
-
-it('revisa cada oración y no corta los textos largos', () => {
-  const tokenize = createTokenizer(VOCABULARY);
-  expect(splitForMeaning('a a. no pertenezco a', tokenize)).toContainEqual([5, 6, 10]);
-  const long = splitForMeaning(`${'a '.repeat(500)}pertenezco`, tokenize);
-  expect(long.at(-1)).toContain(6);
-  expect(splitForMeaning('   ', tokenize).flat()).toEqual([]);
-});
-
-it('sin configurar no descarga nada', async () => {
-  fakeModel();
-  expect(await findDangerByMeaning([PHRASE])).toBeNull();
-  expect(fetchWithProgress).not.toHaveBeenCalled();
-});
-
-it('si el modelo no carga, no abre la ayuda ni rompe, y después puede reintentar', async () => {
-  vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
-  fakeModel();
-  vi.mocked(fetchWithProgress).mockRejectedValueOnce(new Error('sin red'));
-  expect(await findDangerByMeaning([PHRASE])).toBeNull();
-  expect(await findDangerByMeaning(['a a', PHRASE])).toBe(PHRASE);
-});
-
-function write(text: string) {
-  const { result } = renderHook(() => useSession());
-  act(() => {
-    result.current.updateConsent({ sessionProcessing: true });
-    result.current.setStep('checkin');
-    result.current.updateCheckIn({ recentSituation: text });
+    }
+    const score = createScorer({ Tensor } as never, { run } as never, VOCABULARY);
+    expect(await score('a a a a a. no pertenezco a. a a a a')).toBe(3);
   });
-  return result;
+});
+
+/** Worker de mentira: guarda los pedidos y contesta cuando la prueba quiere. */
+class FakeWorker {
+  static all: FakeWorker[] = [];
+  static requests: MeaningRequest[] = [];
+  static autoReply = true;
+  static down = false;
+  onmessage: ((event: { data: MeaningResponse }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  terminate = vi.fn();
+
+  constructor() {
+    FakeWorker.all.push(this);
+  }
+
+  postMessage(request: MeaningRequest) {
+    FakeWorker.requests.push(request);
+    if (FakeWorker.autoReply) this.reply(request);
+  }
+
+  reply({ id, texts }: MeaningRequest) {
+    const data: MeaningResponse = FakeWorker.down
+      ? { id, failed: true }
+      : { id, found: texts.find((text) => text.includes('pertenezco')) ?? null };
+    void Promise.resolve().then(() => this.onmessage?.({ data }));
+  }
 }
 
-it('abre la ayuda al avanzar, no mientras escribe', async () => {
-  vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
-  fakeModel();
-  const result = write(PHRASE);
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  expect(result.current.session.step).toBe('checkin');
-  act(() => result.current.setStep('summary'));
-  await waitFor(() => expect(result.current.session.step).toBe('safety'));
-  expect(result.current.session.safetyText).toBe(PHRASE);
-});
+const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
 
-it('una frase común sigue de largo', async () => {
-  vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
-  fakeModel();
-  const result = write('no a');
-  act(() => result.current.setStep('summary'));
-  await waitFor(() => expect(run).toHaveBeenCalled());
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  expect(result.current.session.step).toBe('summary');
-});
+/** Contesta todo lo que quedó pendiente, como si el modelo terminara de bajar. */
+async function finishDownload() {
+  FakeWorker.autoReply = true;
+  const worker = FakeWorker.all.at(-1)!;
+  for (const request of FakeWorker.requests) worker.reply(request);
+  await tick();
+}
 
-it('si borra la sesión antes de la respuesta, no reaparece nada', async () => {
-  vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
-  fakeModel();
-  const result = write(PHRASE);
-  act(() => result.current.setStep('summary'));
-  act(() => result.current.deleteSession());
-  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  expect(result.current.session.step).toBe('deleted');
-  expect(result.current.session.safetyText).toBe('');
+describe('en la app', () => {
+  let useSession: typeof import('../hooks/useSession').useSession;
+  let client: typeof import('../lib/meaningClient');
+
+  beforeEach(async () => {
+    localStorage.clear();
+    FakeWorker.all = [];
+    FakeWorker.requests = [];
+    FakeWorker.autoReply = true;
+    FakeWorker.down = false;
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubEnv('VITE_MEANING_MODEL_URL', '/modelo');
+    vi.resetModules();
+    client = await import('../lib/meaningClient');
+    ({ useSession } = await import('../hooks/useSession'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  function write(text: string) {
+    const { result } = renderHook(() => useSession());
+    act(() => {
+      result.current.updateConsent({ sessionProcessing: true });
+      result.current.updateCheckIn({
+        moment: 'ahora',
+        intention: 'descansar',
+        experience: 'primera-vez',
+        style: 'respiracion-natural',
+      });
+      result.current.setStep('checkin');
+    });
+    act(() => result.current.updateCheckIn({ recentSituation: text }));
+    return result;
+  }
+
+  it('sin configurar no abre nada', async () => {
+    vi.stubEnv('VITE_MEANING_MODEL_URL', '');
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('summary');
+    expect(FakeWorker.all).toHaveLength(0);
+  });
+
+  it('abre la ayuda al avanzar, no mientras escribe', async () => {
+    const result = write(PHRASE);
+    await tick();
+    expect(result.current.session.step).toBe('checkin');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    expect(result.current.session.safetyText).toBe(PHRASE);
+  });
+
+  it('una frase común sigue de largo', async () => {
+    const result = write('no a');
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(result.current.session.step).toBe('summary');
+  });
+
+  it.each(['feedback', 'welcome'] as const)(
+    'si la pausa terminó antes que la descarga, la abre en «%s»',
+    async (step) => {
+      FakeWorker.autoReply = false;
+      const result = write(PHRASE);
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('playback');
+      act(() => result.current.setStep('feedback'));
+      if (step === 'welcome') act(() => result.current.resetToWelcome());
+      await finishDownload();
+      expect(result.current.session.step).toBe('safety');
+    },
+  );
+
+  it('no la abre por un texto que la persona ya borró', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => void result.current.startNow());
+    act(() => result.current.setStep('checkin'));
+    act(() => result.current.updateCheckIn({ recentSituation: '' }));
+    act(() => void result.current.startNow());
+    await finishDownload();
+    expect(result.current.session.step).toBe('playback');
+  });
+
+  it('si borra la sesión, no reaparece nada', async () => {
+    FakeWorker.autoReply = false;
+    const result = write(PHRASE);
+    act(() => result.current.setStep('summary'));
+    act(() => result.current.deleteSession());
+    await finishDownload();
+    expect(result.current.session.step).toBe('deleted');
+    expect(result.current.session.safetyText).toBe('');
+  });
+
+  it('no manda el texto a la IA si suena a crisis', async () => {
+    const fetchMock = vi.fn(() => Promise.reject(new Error('sin servidor')));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = write(PHRASE);
+    act(() => {
+      result.current.updateConsent({ aiTransmission: true });
+      result.current.setUseAiEngine(true);
+    });
+    await tick();
+    fetchMock.mockClear();
+    act(() => void result.current.confirmAiGenerate());
+    await tick();
+    expect(result.current.session.step).toBe('safety');
+    expect(result.current.isGenerating).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('con el modelo caído pide una vez, no una por letra, y todo sigue igual', async () => {
+    FakeWorker.down = true;
+    const result = write('n');
+    await tick();
+    for (let length = 1; length <= PHRASE.length; length += 1) {
+      act(() =>
+        result.current.updateCheckIn({ recentSituation: PHRASE.slice(0, length) }),
+      );
+      await tick();
+    }
+    act(() => result.current.setStep('summary'));
+    await tick();
+    expect(FakeWorker.all).toHaveLength(1);
+    expect(result.current.session.step).toBe('summary');
+  });
+
+  it('después de un minuto vuelve a intentar, hasta tres veces', async () => {
+    vi.useFakeTimers();
+    FakeWorker.down = true;
+    for (let i = 0; i < 6; i += 1) {
+      expect(await client.findDangerByMeaning([PHRASE])).toBeNull();
+      vi.advanceTimersByTime(61_000);
+    }
+    expect(FakeWorker.all).toHaveLength(3);
+  });
+
+  it('sin uso cierra el worker y libera la memoria', async () => {
+    vi.useFakeTimers();
+    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    vi.advanceTimersByTime(21_000);
+    expect(FakeWorker.all[0].terminate).toHaveBeenCalled();
+    expect(await client.findDangerByMeaning(['a', PHRASE])).toBe(PHRASE);
+    expect(FakeWorker.all).toHaveLength(2);
+  });
 });

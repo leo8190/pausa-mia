@@ -3,20 +3,21 @@
  * Corre entero en el dispositivo; el texto nunca sale. Se suma a `safetyDetector.ts` y
  * nunca lo reemplaza: si no está configurado, no cargó o falla, todo sigue igual.
  *
- * Apagado salvo que se configure `VITE_MEANING_MODEL_URL` (carpeta con `modelo.onnx` y
- * `vocabulario.json`). Cómo se entrenó y cuánto acierta: `docs/MODELO_DE_SENTIDO.md`.
+ * Acá está la cuenta; la app lo usa desde `meaningClient.ts`, que lo corre en un worker.
+ * Cómo se entrenó y cuánto acierta: `docs/MODELO_DE_SENTIDO.md`.
  */
-import {
-  fetchWithProgress,
-  loadOnnxRuntime,
-  type OrtLike,
-  type OrtSessionLike,
-} from './piperEngine';
+import type { OrtLike, OrtSessionLike } from './piperEngine';
 
 /** Fijado con frases que el modelo no vio al entrenar. No ajustarlo mirando una prueba. */
 export const MEANING_THRESHOLD = 2.82;
 
-const CACHE_NAME = 'pausa-mia-modelo-de-sentido-v1';
+/** Huellas SHA-256 de los archivos que van con ese umbral. */
+export const MEANING_FILES = {
+  'modelo.onnx': '675ae09f0df152adfc703b9a27025c525e5509bc8a9a5477c7a048cb9d1d4959',
+  'vocabulario.json':
+    'dcb04a74f30053403909e153e631addde9c7df0706e2a5fd4d3401dadfaf8357',
+} as const;
+
 const MAX_PIECES = 62;
 const START = 0;
 const END = 2;
@@ -88,9 +89,9 @@ export function splitForMeaning(
   tokenize: (text: string) => number[],
 ): number[][] {
   const normalized = normalizeForMeaning(text);
-  const sentences = normalized
-    .split(/[.?!]+/)
-    .map((sentence) => sentence.trim())
+  const sentences = text
+    .split(/[.?!…\n\r]+/)
+    .map(normalizeForMeaning)
     .filter((sentence) => sentence.includes(' '));
   const windows: number[][] = [];
   for (const part of new Set([normalized, ...sentences])) {
@@ -126,61 +127,4 @@ export function createScorer(
     }
     return highest;
   };
-}
-
-async function fetchCached(url: string): Promise<ArrayBuffer> {
-  const cache = await globalThis.caches?.open(CACHE_NAME).catch(() => undefined);
-  const stored = await cache?.match(url);
-  if (stored) return stored.arrayBuffer();
-  const data = await fetchWithProgress(url);
-  await cache?.put(url, new Response(data.slice(0))).catch(() => undefined);
-  return data;
-}
-
-let loading: Promise<MeaningScorer> | null = null;
-
-function modelUrl(): string {
-  return (import.meta.env.VITE_MEANING_MODEL_URL ?? '').replace(/\/$/, '');
-}
-
-export function isMeaningModelEnabled(): boolean {
-  return modelUrl() !== '';
-}
-
-/** Baja y prepara el modelo una sola vez. Si falla, se puede volver a intentar. */
-export function loadMeaningModel(): Promise<MeaningScorer> {
-  loading ??= (async () => {
-    const base = modelUrl();
-    const [ort, model, vocabulary] = await Promise.all([
-      loadOnnxRuntime(),
-      fetchCached(`${base}/modelo.onnx`),
-      fetchCached(`${base}/vocabulario.json`),
-    ]);
-    const session = await ort.InferenceSession.create(model, {
-      executionProviders: ['wasm'],
-    });
-    return createScorer(
-      ort,
-      session,
-      JSON.parse(new TextDecoder().decode(vocabulary)) as Vocabulary,
-    );
-  })().catch((error: unknown) => {
-    loading = null;
-    throw error;
-  });
-  return loading;
-}
-
-/** Devuelve el primer texto que suena a crisis, o `null`. Nunca lanza un error. */
-export async function findDangerByMeaning(texts: string[]): Promise<string | null> {
-  if (!isMeaningModelEnabled()) return null;
-  try {
-    const score = await loadMeaningModel();
-    for (const text of texts) {
-      if (text.trim() && (await score(text)) > MEANING_THRESHOLD) return text;
-    }
-  } catch {
-    // Sin modelo queda el detector de siempre.
-  }
-  return null;
 }
