@@ -15,8 +15,8 @@ import {
   renameSync,
   writeFileSync,
 } from 'node:fs';
-import { isIP } from 'node:net';
 import { dirname } from 'node:path';
+import { clientNetwork } from './clientNetwork.mjs';
 
 export const PACK_CREDITS = 5;
 /** Reintentos sin descontar otra pausa, por si el guion no llegó o no sirvió. */
@@ -76,14 +76,6 @@ function newCode() {
   const block = () =>
     Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
   return `PAUSA-${block()}-${block()}-${block()}`;
-}
-
-/** Una casa con IPv6 cambia de dirección dentro del mismo bloque /64. */
-function clientKey(ip) {
-  const address = String(ip ?? '').replace(/^::ffff:/i, '');
-  if (isIP(address) !== 6) return address;
-  const head = address.toLowerCase().split('::')[0].split(':').filter(Boolean);
-  return [...head, '0', '0', '0', '0'].slice(0, 4).join(':');
 }
 
 /** Mercado Pago pide la fecha con diferencia horaria; se usa la de Argentina. */
@@ -375,7 +367,7 @@ export function createPackService({
     },
 
     startTrial(clientIp) {
-      const client = clientKey(clientIp);
+      const client = clientNetwork(clientIp);
       recentTrials = recentTrials.filter(({ at }) => now() - at < DAY_MS);
       const today = Object.values(ledger.packs).filter(
         (pack) => pack.kind === 'trial' && now() - pack.createdAt < DAY_MS,
@@ -391,7 +383,7 @@ export function createPackService({
     async startCheckout(origin, existingCode, clientIp) {
       const returnUrl = returnUrlFor(origin);
       if (!returnUrl) throw new PackError('PACK_NOT_AVAILABLE', 403);
-      const client = clientKey(clientIp);
+      const client = clientNetwork(clientIp);
       recentCheckouts = recentCheckouts.filter(({ at }) => now() - at < 3_600_000);
       const lastMinute = recentCheckouts.filter(({ at }) => now() - at < 60_000);
       const own = recentCheckouts.filter((checkout) => checkout.client === client);

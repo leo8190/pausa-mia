@@ -17,6 +17,8 @@ import {
 } from '../src/heygen.ts';
 import { phraseKey } from '../src/phrases.ts';
 import { createVoiceServer } from '../src/server.ts';
+// @ts-expect-error El servidor de cuentas es JavaScript sin tipos.
+import { issueGuestVoiceAccessToken } from '../../server/voiceAccess.mjs';
 import { buildSilentWav } from '../src/wav.ts';
 
 const SECRET = 'offline-guest-access-secret-0123456789abcdef';
@@ -78,6 +80,29 @@ describe('guest voice access and persistent shared budget', () => {
         NOW,
       ),
     );
+  });
+
+  it('gives one allowance to a whole IPv6 /64, matching the account API', () => {
+    const cfg = config(filePath(), { FLY_APP_NAME: 'pausa-mia-voz-ar' });
+    const subjectOf = (ip: string) =>
+      guestSubject(request('127.0.0.1', { 'fly-client-ip': ip }), cfg, NOW)!;
+    const home = subjectOf('2001:db8:1:2::1');
+    for (const ip of [
+      '2001:db8:1:2:aaaa:bbbb:cccc:dddd',
+      '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff',
+      '2001:db8:1:2:3::',
+      '2001:db8:1:2:0:0:192.0.2.1',
+    ])
+      assert.equal(subjectOf(ip), home, ip);
+    for (const ip of ['2001:db8:1:3::1', '2001:db8:1::1', '2001:db8::1:2:0:0:1', '::1'])
+      assert.notEqual(subjectOf(ip), home, ip);
+    assert.notEqual(subjectOf('198.51.100.1'), subjectOf('198.51.100.2'));
+    for (const ip of ['2001:db8:1:2::1', '2001:db8::1', '::', '::1', '198.51.100.1'])
+      assert.equal(
+        issueGuestVoiceAccessToken(ip, SECRET, NOW)!.token.split('.')[2],
+        subjectOf(ip),
+        ip,
+      );
   });
 
   it('preserves the existing global total and enforces both ceilings atomically across restarts', () => {
@@ -185,10 +210,7 @@ describe('guest voice access and persistent shared budget', () => {
         voiceId: LEONARDO_VOICE_ID,
         deliverySpeed: LEONARDO_DELIVERY_SPEED,
       });
-      const otherConnection = issueAccessToken(
-        guestSubject(request('127.0.0.2'), cfg)!,
-        SECRET,
-      );
+      const forged = `${token.slice(0, -4)}AAAA`;
       assert.equal(
         (
           await fetch(`${base}/v1/leonardo/tts`, {
@@ -196,7 +218,7 @@ describe('guest voice access and persistent shared budget', () => {
             headers: {
               ...headers,
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${otherConnection}`,
+              Authorization: `Bearer ${forged}`,
             },
             body,
           })
@@ -229,6 +251,78 @@ describe('guest voice access and persistent shared budget', () => {
         ((await denied.json()) as { code: string }).code,
         'guest_limit_reached',
       );
+      assert.equal(paidCalls, 2);
+    } finally {
+      server.close();
+      await once(server, 'close');
+    }
+  });
+
+  it('charges the connection that speaks when the address changes, never the token owner', async () => {
+    const file = filePath();
+    const text = 'Respirá con calma.';
+    const cfg = config(file, {
+      FLY_APP_NAME: 'pausa-mia-voz-ar',
+      LEONARDO_GUEST_DAILY_CHAR_BUDGET: String(text.length),
+    });
+    let paidCalls = 0;
+    const server = createVoiceServer(cfg, {
+      heygenFetch: async (input) => {
+        if (String(input) === HEYGEN_SPEECH_URL) {
+          paidCalls++;
+          return Response.json({
+            data: {
+              audio_url: `https://resource2.heygen.ai/text_to_speech/test/${LEONARDO_VOICE_ID}/audio.wav`,
+            },
+          });
+        }
+        return new Response(buildSilentWav({ durationMs: 200 }), {
+          headers: { 'Content-Type': 'audio/wav' },
+        });
+      },
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const subjectOf = (ip: string) =>
+      guestSubject(request('127.0.0.1', { 'fly-client-ip': ip }), cfg)!;
+    const speak = async (ip: string | undefined, token: string) => {
+      const response = await fetch(`${base}/v1/leonardo/tts`, {
+        method: 'POST',
+        headers: {
+          ...headers,
+          ...(ip ? { 'Fly-Client-IP': ip } : {}),
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          text,
+          voiceId: LEONARDO_VOICE_ID,
+          deliverySpeed: LEONARDO_DELIVERY_SPEED,
+        }),
+      });
+      await response.arrayBuffer();
+      return response.status;
+    };
+    try {
+      const wifi = '198.51.100.1';
+      const mobile = '203.0.113.9';
+      const token = issueAccessToken(subjectOf(wifi), SECRET);
+      // Sin una dirección comprobable no hay voz, aunque la firma sea válida.
+      assert.equal(await speak(undefined, token), 401);
+      const expired = issueAccessToken(subjectOf(wifi), SECRET, Date.now(), -1);
+      assert.equal(await speak(mobile, expired), 401);
+      assert.equal(paidCalls, 0);
+
+      assert.equal(await speak(mobile, token), 200);
+      const { usedChars, guestChars } = JSON.parse(readFileSync(file, 'utf8'));
+      assert.equal(usedChars, text.length);
+      assert.deepEqual(guestChars, { [subjectOf(mobile)]: text.length });
+      // El cupo del que habla se agotó: otro permiso ajeno no lo recarga.
+      const another = issueAccessToken(subjectOf('192.0.2.7'), SECRET);
+      assert.equal(await speak(mobile, another), 429);
+      assert.equal(await speak(mobile, token), 429);
+      assert.equal(await speak(wifi, token), 200);
       assert.equal(paidCalls, 2);
     } finally {
       server.close();

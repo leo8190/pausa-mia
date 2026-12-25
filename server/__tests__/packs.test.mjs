@@ -376,6 +376,9 @@ describe('pausas del paquete', () => {
     const home = '2800:810:1:2';
     service.startTrial(`${home}::1`);
     service.startTrial(`${home}:9:9:9:9`);
+    expect(() => service.startTrial('2800:0810:0001:0002::7')).toThrow(
+      'TRIALS_EXHAUSTED',
+    );
     expect(() => service.startTrial(`${home}::3`)).toThrow('TRIALS_EXHAUSTED');
     expect(service.startTrial('200.1.1.1')).toMatch(/^PAUSA-/);
     for (let i = 0; i < 10; i += 1) await service.startCheckout(WEB, null, '200.1.1.1');

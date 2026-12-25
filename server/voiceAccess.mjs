@@ -22,8 +22,17 @@ export function issueVoiceAccessToken(userId, secret, nowMs = Date.now()) {
   return issueSubjectToken(voiceAccessSubject(userId, secret), secret, nowMs);
 }
 
+/** El cupo es del bloque /64, no de cada dirección. Igual en guest-access.ts. */
+function ipv6Network(ip) {
+  const [head, tail] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const zeros = Array(8 - left.length - right.length).fill('0');
+  return `${[...left, ...zeros, ...right].slice(0, 4).join(':')}::/64`;
+}
+
 /** Must match voice-service/src/guest-access.ts. No account, IP or secret is
- * stored; the paid server verifies the same connection/day on every request.
+ * stored; the paid server charges the connection that makes each request.
  */
 export function issueGuestVoiceAccessToken(clientIp, secret, nowMs = Date.now()) {
   if (!isVoiceAccessConfigured(secret) || typeof clientIp !== 'string') return null;
@@ -33,7 +42,7 @@ export function issueGuestVoiceAccessToken(clientIp, secret, nowMs = Date.now())
   if (!version) return null;
   if (version === 6) {
     try {
-      ip = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+      ip = ipv6Network(ip);
     } catch {
       return null;
     }
