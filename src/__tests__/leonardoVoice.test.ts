@@ -286,6 +286,73 @@ describe('Leonardo voice consent and provider contract', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  const guestToken = (token: string, remainingChars = 1200) =>
+    Response.json({ token, remainingChars, dailyCharLimit: 1200 });
+  const guestStart = () =>
+    vi
+      .fn()
+      .mockResolvedValueOnce(capabilities({ guestAccess: { enabled: true } }))
+      .mockResolvedValueOnce(accessToken(401))
+      .mockResolvedValueOnce(guestToken(ACCESS_TOKEN))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+  const speakAsGuest = () =>
+    synthesizeLeonardoVoice('Respirá con calma.', { consent: true });
+
+  it('renews a guest permission once when the connection changed', async () => {
+    const renewed = 'v1.1999999999.otherSubject_456.c2lnbmF0dXJl';
+    const fetchMock = guestStart()
+      .mockResolvedValueOnce(guestToken(renewed))
+      .mockResolvedValueOnce(audioResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(speakAsGuest()).resolves.toMatchObject({ provider: 'heygen' });
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock.mock.calls[4]![0]).toBe(`${endpoint}/v1/leonardo/guest-token`);
+    expect(fetchMock.mock.calls[4]![1].body).toBeUndefined();
+    expect(fetchMock.mock.calls[5]![1].headers.Authorization).toBe(`Bearer ${renewed}`);
+  });
+
+  it('gives up after one renewal', async () => {
+    const fetchMock = guestStart()
+      .mockResolvedValueOnce(guestToken(ACCESS_TOKEN))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(speakAsGuest()).rejects.toMatchObject({ code: 'provider_error' });
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it('checks the allowance again before repeating', async () => {
+    const fetchMock = guestStart().mockResolvedValueOnce(guestToken(ACCESS_TOKEN, 3));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(speakAsGuest()).rejects.toMatchObject({ code: 'limit_reached' });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it.each([429, 500, 502, 503])(
+    'never repeats a guest synthesis after %i',
+    async (status) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(capabilities({ guestAccess: { enabled: true } }))
+        .mockResolvedValueOnce(accessToken(401))
+        .mockResolvedValueOnce(guestToken(ACCESS_TOKEN))
+        .mockResolvedValueOnce(new Response(null, { status }));
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(speakAsGuest()).rejects.toThrow();
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    },
+  );
+
+  it('does not renew an account permission', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(capabilities({ guestAccess: { enabled: true } }))
+      .mockResolvedValueOnce(accessToken())
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(speakAsGuest()).rejects.toMatchObject({ code: 'provider_error' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('allows guests only with a verified allowance and never sends cookies or the script to the token issuer', async () => {
     const fetchMock = vi
       .fn()
