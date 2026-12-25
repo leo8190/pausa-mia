@@ -31,6 +31,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Corre dentro de la página: pide una acción, la hace y devuelve el resultado. */
 const HELPER = `<script>
+fetch('/aviso', { method: 'POST', body: 'la página cargó' });
 const warn = console.warn;
 console.warn = (...parts) => {
   warn(...parts);
@@ -46,6 +47,26 @@ console.warn = (...parts) => {
     } catch { await new Promise((resolve) => setTimeout(resolve, 300)); }
   }
 })()</script>`;
+
+/** Se agrega al worker para saber cuánto tarda cada paso. */
+const TIMER = `{
+  const realFetch = self.fetch.bind(self);
+  const tell = (text) => void realFetch('/aviso', { method: 'POST', body: text });
+  const time = (owner, name) => {
+    const real = owner[name].bind(owner);
+    owner[name] = async (...args) => {
+      const start = performance.now();
+      tell(name + ' empieza');
+      try { return await real(...args); }
+      finally { tell(name + ' termina, ' + Math.round(performance.now() - start) + ' ms'); }
+    };
+  };
+  time(self, 'fetch');
+  time(WebAssembly, 'instantiate');
+  time(WebAssembly, 'instantiateStreaming');
+  time(crypto.subtle, 'digest');
+}
+`;
 
 const started = Date.now();
 const clock = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
@@ -67,6 +88,11 @@ function deliver() {
 const server = createServer(async (request, response) => {
   const path = normalize(new URL(request.url, HOME).pathname);
   if (path === '/accion') {
+    // Si la página pide otra vez sin haber contestado, es que se recargó.
+    if (pending?.sent) {
+      console.log(`  aviso ${clock()}: la página perdió una acción`);
+      pending.sent = false;
+    }
     idlePage = response;
     response.on('close', () => {
       if (idlePage === response) idlePage = null;
@@ -102,6 +128,11 @@ const server = createServer(async (request, response) => {
   if (type === 'text/html') {
     response.writeHead(200, { 'Content-Type': type });
     response.end(readFileSync(file, 'utf8').replace('<head>', `<head>${HELPER}`));
+    return;
+  }
+  if (path.includes('meaningWorker')) {
+    response.writeHead(200, { 'Content-Type': type });
+    response.end(TIMER + readFileSync(file, 'utf8'));
     return;
   }
   response.writeHead(200, {
@@ -243,6 +274,12 @@ try {
   }
 } catch (error) {
   console.error(error);
+  if (udid)
+    console.log(
+      execFileSync('top', ['-l', '2', '-n', '12', '-o', 'cpu'], { encoding: 'utf8' })
+        .split('Processes:')
+        .at(-1),
+    );
   screenshot('error');
   process.exitCode = 1;
 } finally {

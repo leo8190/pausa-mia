@@ -20,9 +20,12 @@ concurrency:
 
 jobs:
   probar:
-    name: iPhone simulado
-    # Las Mac con Intel suelen tener menos cola que las otras.
-    runs-on: macos-15-intel
+    name: iPhone simulado (${{ matrix.mac }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -59,10 +62,13 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
       - name: Probar en Safari
         run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$KIND" "$UDID"
+      - name: Cierres inesperados
+        if: failure()
+        run: ls -t ~/Library/Logs/DiagnosticReports | head -20
       - name: Capturas
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas
+          name: capturas-${{ matrix.mac }}
           path: capturas
           if-no-files-found: ignore
