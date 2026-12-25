@@ -69,8 +69,11 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
    inteligencia artificial».
 4. En Fly, como secreto, `MERCADOPAGO_ACCESS_TOKEN`; y `PACK_PRICE_ARS=4900`,
    `PACK_RETURN_URLS=https://leo8190.github.io/pausa-mia/`, `PACK_LEDGER_PATH=/data/packs.json`.
-5. Probar una compra con usuarios de prueba de Mercado Pago y otra real, con devolución.
-6. En `.github/workflows/pages.yml`, `VITE_PACKS_ENABLED: 'true'`.
+5. Corregir un caso: si la app descarta por calidad o seguridad 3 guiones que llegaron
+   enteros, el servidor cuenta 3 entregas y el intento siguiente gasta otra pausa, aunque la
+   pantalla dice «sin gastar otra pausa».
+6. Probar una compra con usuarios de prueba de Mercado Pago y otra real, con devolución.
+7. En `.github/workflows/pages.yml`, `VITE_PACKS_ENABLED: 'true'`.
 
 Sacar las variables del servidor también frena las pausas ya compradas: antes, devolver la
 plata. El registro (`/data/packs.json`) necesita copia de seguridad.
