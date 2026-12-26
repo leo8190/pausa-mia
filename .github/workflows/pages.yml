@@ -45,6 +45,18 @@ jobs:
           npm run lint
           npm test
 
+      - name: Sumar el modelo de la ayuda en crisis
+        # Archivos fijos de docs/MODELO_DE_SENTIDO.md. Si no coinciden, el sitio se publica
+        # igual, con el detector de siempre: un arreglo urgente no puede esperar.
+        run: |
+          if (cd modelo-de-sentido/v3 && sha256sum --check --strict huellas.txt); then
+            cp -r modelo-de-sentido/v3 public/modelo
+            # Modelo que corre en el dispositivo y se suma al detector de crisis.
+            echo "VITE_MEANING_MODEL_URL=modelo" >> "$GITHUB_ENV"
+          else
+            echo "::warning::El sitio se publica sin el modelo de la ayuda en crisis"
+          fi
+
       - name: Compilar
         run: npm run build
         env:

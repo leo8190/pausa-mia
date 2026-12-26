@@ -12,6 +12,8 @@ import { fetchWithProgress, loadOnnxRuntime } from './piperEngine';
 export interface MeaningRequest {
   id: number;
   baseUrl: string;
+  /** No bajar nada: usar el modelo sólo si ya está guardado. */
+  onlySaved: boolean;
   /** Vacío: sólo dejar el modelo listo. */
   texts: string[];
 }
@@ -21,9 +23,14 @@ export interface MeaningResponse {
   /** Primer texto que suena a crisis, `null` si no hay. */
   found?: string | null;
   failed?: boolean;
+  /** Por qué falló, sin nada de lo escrito. */
+  reason?: string;
+  /** El navegador no pudo guardar el modelo: cerrar el worker obligaría a bajarlo otra vez. */
+  unsaved?: boolean;
 }
 
 const CACHE_NAME = 'pausa-mia-modelo-de-sentido';
+let unsaved = false;
 
 async function hash(data: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
@@ -50,6 +57,7 @@ async function verify(
 async function fetchVerified(
   baseUrl: string,
   name: keyof typeof MEANING_FILES,
+  onlySaved: boolean,
 ): Promise<ArrayBuffer> {
   const expected = MEANING_FILES[name];
   const url = new URL(
@@ -60,6 +68,7 @@ async function fetchVerified(
   const stored = await (await cache?.match(url))?.arrayBuffer();
   const saved = stored && (await verify(stored, expected).catch(() => null));
   if (saved) return saved;
+  if (onlySaved) throw new Error('MEANING_FILE_NOT_SAVED');
 
   const data = await fetchWithProgress(url);
   const content = await verify(data, expected);
@@ -68,17 +77,29 @@ async function fetchVerified(
   for (const request of (await cache?.keys()) ?? []) {
     if (request.url.includes(`/${name}?`)) await cache?.delete(request);
   }
-  await cache?.put(url, new Response(data)).catch(() => undefined);
+  try {
+    if (!cache) throw new Error('NO_CACHE');
+    await cache.put(url, new Response(data));
+  } catch {
+    unsaved = true;
+  }
   return content;
 }
 
-async function load(baseUrl: string): Promise<MeaningScorer> {
+async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScorer> {
   if (typeof DecompressionStream === 'undefined') throw new Error('NO_DECOMPRESSION');
-  const [ort, model, vocabulary] = await Promise.all([
-    loadOnnxRuntime(),
-    fetchVerified(baseUrl, 'modelo.onnx.gz'),
-    fetchVerified(baseUrl, 'vocabulario.json'),
+  const files = Promise.all([
+    fetchVerified(baseUrl, 'modelo.onnx.gz', onlySaved),
+    fetchVerified(baseUrl, 'vocabulario.json', onlySaved),
   ]);
+  // Con ahorro de datos, el motor se pide sólo si el modelo está guardado.
+  if (onlySaved) await files;
+  const engine = loadOnnxRuntime();
+  // Si el motor falla, primero se termina de guardar el modelo: así no se baja otra vez.
+  await Promise.allSettled([engine, files]);
+  const [ort, [model, vocabulary]] = await Promise.all([engine, files]);
+  // Los 30 segundos de la voz no le alcanzan a un teléfono lento.
+  if (ort.env?.wasm) ort.env.wasm.initTimeout = 120_000;
   const session = await ort.InferenceSession.create(model, {
     executionProviders: ['wasm'],
   });
@@ -94,7 +115,7 @@ let scorer: Promise<MeaningScorer> | null = null;
 self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
   let response: MeaningResponse = { id: data.id, found: null };
   try {
-    scorer ??= load(data.baseUrl);
+    scorer ??= load(data);
     const score = await scorer;
     for (const text of data.texts) {
       if ((await score(text)) > MEANING_THRESHOLD) {
@@ -102,8 +123,8 @@ self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
         break;
       }
     }
-  } catch {
-    response = { id: data.id, failed: true };
+  } catch (error) {
+    response = { id: data.id, failed: true, reason: String(error) };
   }
-  self.postMessage(response);
+  self.postMessage({ ...response, unsaved });
 };

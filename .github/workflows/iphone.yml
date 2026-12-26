@@ -1,0 +1,58 @@
+name: Ayuda en Safari de iPhone
+
+# Prueba el modelo de sentido en Safari de un iPhone simulado. No mide el límite de memoria de
+# un teléfono físico: el simulador no lo tiene.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/lib/meaning*.ts'
+      - 'src/lib/piperEngine.ts'
+      - 'modelo-de-sentido/**'
+      - '.github/workflows/iphone.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: iPhone simulado
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Sumar el modelo
+        run: cp -r modelo-de-sentido/v3 public/modelo
+      - name: Compilar
+        run: npx vite build --outDir "$RUNNER_TEMP/sitio/pausa-mia"
+        env:
+          VITE_BASE_PATH: /pausa-mia/
+          VITE_MEANING_MODEL_URL: modelo
+      - name: Elegir y prender un iPhone
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" > /dev/null
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Probar en Safari
+        run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$UDID"
+      - name: Cierres inesperados
+        if: failure()
+        run: ls -t ~/Library/Logs/DiagnosticReports | head -20
+      - name: Capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas
+          if-no-files-found: ignore
