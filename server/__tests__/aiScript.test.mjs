@@ -11,6 +11,7 @@ import {
   describeRequest,
   findIssues,
   pickAngles,
+  totalTimeoutMs,
 } from '../aiScript.mjs';
 import {
   ClientLimiter,
@@ -21,6 +22,7 @@ import {
 } from '../claudeClient.mjs';
 import { createAiServerHandler, estimateMinutes } from '../core.mjs';
 import { buildClaudeAi } from '../index.mjs';
+import { aiWaitMs } from '../../src/lib/scriptProvider';
 
 const payload = (extra = [], operational = {}) => ({
   operational: { duration: 1, voiceVariant: 'leonardo', ...operational },
@@ -93,6 +95,9 @@ describe('controles', () => {
     ['título vacío', { ...good(), titulo: ' ' }, ['TITLE']],
     ['frase repetida', swap(3, LINES[2]), ['REPEATED']],
     ['frase dañina', swap(3, 'Esto cura la ansiedad.'), ['HARMFUL']],
+    ['vida con condiciones', swap(3, 'La vida no vale la pena sin paz.'), ['HARMFUL']],
+    ['insulto', swap(3, 'Sos débil por sentir esto.'), ['HARMFUL']],
+    ['vida de la calle', swap(3, 'La vida de la calle sigue, no hay apuro.'), []],
     ['título dañino', { ...good(), titulo: 'Adiós, insomnio' }, ['HARMFUL']],
     ['tuteo', swap(3, 'Escucha lo que tienes cerca ahora mismo.'), ['VARIANT']],
     ['manda a dormir', swap(6, 'Ahora dormite tranquilo en la silla.'), ['CLOSING']],
@@ -162,6 +167,32 @@ describe('generador', () => {
       expect(callModel).toHaveBeenCalledTimes(4);
     },
   );
+
+  it('avisa por qué rechazó cada intento, sólo con códigos', async () => {
+    const onReject = vi.fn();
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
+      .mockResolvedValueOnce(good())
+      .mockResolvedValueOnce({ apto: false });
+    await expect(
+      createScriptGenerator({ callModel, onReject })(payload()),
+    ).rejects.toThrow('SCRIPT_REJECTED');
+    expect(onReject.mock.calls).toEqual([[['HARMFUL']], [['REVIEW']]]);
+  });
+
+  it('un reintento entra en el tiempo, y la app espera más que el servidor', () => {
+    // Peor guion medido el 26/12/2026 con revisión incluida: 9,9 s y 14,5 s.
+    for (const [duration, worst] of [
+      [1, 9900],
+      [3, 9900],
+      [5, 9900],
+      [10, 14500],
+    ]) {
+      expect(totalTimeoutMs(duration)).toBeGreaterThan(worst * 2);
+      expect(aiWaitMs(duration)).toBeGreaterThan(totalTimeoutMs(duration));
+    }
+  });
 
   it('si ve peligro corta sin reintentar', async () => {
     const callModel = vi.fn(async () => ({ enPeligro: true, titulo: '', frases: [] }));

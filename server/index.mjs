@@ -110,6 +110,7 @@ export function buildClaudeAi(env = process.env) {
   return {
     generateScript: createScriptGenerator({
       scriptModel: claude.scriptModel,
+      onReject: (issues) => console.log(`[ai-script] rechazado: ${issues.join(', ')}`),
       callModel: createClaudeCaller({
         apiKey: claude.apiKey,
         cap: new DailySpendCap(claude.maxUsd, claude.spendPath),
