@@ -118,6 +118,9 @@ function persistGuestProgressFromSession(
   });
 }
 
+/** Cambia el guion de una pausa a la siguiente. No se guarda ningún dato nuevo. */
+const finishedPauses = () => loadGuestProgress()?.meditationCount ?? 0;
+
 /** Pantallas donde la persona escribe o revisa respuestas propias. */
 const PERSONAL_STEPS = new Set<AppStep>(['checkin', 'context', 'summary']);
 
@@ -384,6 +387,7 @@ export function useSession() {
           sessionProcessing: prev.consent.sessionProcessing,
           aiTransmission: prev.consent.aiTransmission,
           contextSources: prev.contextSources,
+          variation: finishedPauses(),
           signal: request.signal,
         });
         // Ni una respuesta ni un error viejos pueden restaurar una sesión borrada
@@ -501,6 +505,7 @@ export function useSession() {
         const script = generateScript(nextCheckIn, prev.summaryExcluded, {
           sessionProcessing,
           contextSources: prev.contextSources,
+          variation: finishedPauses(),
           engine: 'local',
         });
         const freeTextSources = collectSensitiveSourceTexts(

@@ -73,6 +73,20 @@ describe('empezar en un toque', () => {
     }
   });
 
+  it('la pausa siguiente a una terminada no repite el guion, y volver a una sin terminar sí', () => {
+    const { result } = renderHook(() => useSession());
+    const start = () => {
+      act(() => void result.current.startQuick(collectionCheckInFields(FIRST)));
+      return result.current.session.script!.fullText;
+    };
+    const first = start();
+    expect(start()).toBe(first);
+    saveGuestProgress({ ...loadGuestProgress()!, meditationCount: 1 });
+    const second = start();
+    expect(second).not.toBe(first);
+    expect(result.current.session.step).toBe('playback');
+  });
+
   it('descarta el texto personal que hubiera quedado de antes', () => {
     const { result } = renderHook(() => useSession());
     act(() =>

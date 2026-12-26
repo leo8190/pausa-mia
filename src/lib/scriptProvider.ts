@@ -49,6 +49,8 @@ export interface ScriptGenerationContext {
   sessionProcessing: boolean;
   aiTransmission: boolean;
   contextSources: ContextSource[];
+  /** Pausas ya terminadas, para que el motor local no repita el mismo guion. */
+  variation?: number;
   signal?: AbortSignal;
 }
 
@@ -85,6 +87,7 @@ export class LocalScriptProvider implements ScriptProvider {
     const script = generateScript(context.checkIn, context.excluded, {
       sessionProcessing: context.sessionProcessing,
       contextSources: context.contextSources,
+      variation: context.variation,
       engine: 'local',
     });
     return { script, engine: 'local' };
