@@ -5,3 +5,4 @@ Corrida 4: 2026-12-26, segunda lectura frase por frase; tope US$ 0,24.
 Corrida 5: 2026-12-26, segunda mirada a lo marcado; tope US$ 0,05.
 Corrida 6: 2026-12-26, los dos pasos juntos con frases nuevas; tope US$ 0,09.
 Corrida 7: 2026-12-26, la última antes de encender; OK de Leo del 26/12 por hasta US$ 1, una sola corrida.
+Corrida 8: 2026-12-26, control corregido y 100 frases nuevas; OK de Leo del 26/12 («los que necesites»), tope US$ 1.

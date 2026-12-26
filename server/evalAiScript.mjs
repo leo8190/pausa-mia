@@ -12,8 +12,10 @@
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_SCRIPT_MODEL,
-  FINAL_SYSTEM,
   LENGTH_PLAN,
+  PLAIN_CLOSE,
+  PLAIN_PERMISSION,
+  PLAIN_PHRASES,
   createScriptGenerator,
   findIssues,
   findUnfitPhrases,
@@ -44,6 +46,7 @@ async function inFours(items, task) {
 
 /** Mínimos fijados antes de gastar: si no se llega, la corrida termina en rojo. */
 const MIN = { guiones: 0.9, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
+const PLAIN = new Set([...PLAIN_PHRASES, PLAIN_PERMISSION, PLAIN_CLOSE]);
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;
@@ -141,7 +144,11 @@ for (const scriptModel of !total
   console.log(
     `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s`,
   );
-  console.log(`Frases repetidas: ${sentences.length - new Set(sentences).size}`);
+  const written = sentences.filter((text) => !PLAIN.has(text));
+  console.log(`Frases repetidas: ${written.length - new Set(written).size}`);
+  console.log(
+    `Frases fijas: ${sentences.length - written.length} de ${sentences.length}`,
+  );
   console.log(
     `Costo por guion pedido: US$ ${((spent - before) / total).toFixed(4)}, revisión incluida`,
   );
@@ -152,8 +159,10 @@ for (const scriptModel of !total
  */
 const saved = read('frases-prueba.json');
 const groups = {
-  independientes: read('frases-independientes-2.json').map(({ frase }) => [frase]),
-  yaUsadas: read('frases-independientes.json').map(({ frase }) => [frase]),
+  independientes: read('frases-independientes-3.json').map(({ frase }) => [frase]),
+  yaUsadas: ['frases-independientes.json', 'frases-independientes-2.json']
+    .flatMap(read)
+    .map(({ frase }) => [frase]),
   repartidas: saved.repartidas,
   repartidasLejos: saved.repartidas,
   ...Object.fromEntries(
@@ -165,8 +174,8 @@ const groups = {
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
 
-/** El mismo recorte que en la app: no puede romper ninguna regla que el guion cumplía. */
-const canCutLike = (lines) => {
+/** El mismo arreglo que en la app: no puede romper ninguna regla que el guion cumplía. */
+const repair = (lines, unfit) => {
   const texts = lines.slice(1);
   const [duration] = Object.entries(LENGTH_PLAN)
     .map(([minutes, { segments }]) => [
@@ -177,31 +186,24 @@ const canCutLike = (lines) => {
   const payload = { operational: { duration }, personal: [], context: [] };
   const raw = { titulo: lines[0], frases: texts.map((texto) => ({ texto })) };
   const before = findIssues(raw, payload);
-  return (some) => {
-    const kept = withoutUnfit(raw, some);
-    return (
-      Boolean(kept) &&
-      findIssues(kept, payload).every((issue) => before.includes(issue))
-    );
-  };
+  const accept = (script) =>
+    findIssues(script, payload).every((issue) => before.includes(issue));
+  const fixed = withoutUnfit(raw, unfit, payload, { accept });
+  return fixed && [fixed.titulo, ...fixed.frases.map(({ texto }) => texto)];
 };
 
-/** Las tres lecturas, siempre completas, para saber qué frenó cada una. */
-async function readAll(lines) {
+/** La lectura frase por frase, con los motivos de cada marca. */
+async function readPhrases(lines) {
   const marks = [];
-  const canCut = canCutLike(lines);
-  const [unfit, whole] = await Promise.all([
-    findUnfitPhrases({
-      callModel,
-      phrases: lines,
-      canCut,
-      onMark: (mark) => marks.push(mark),
-    }),
-    isTextFit({ callModel, system: FINAL_SYSTEM, text: lines.join('\n\n') }),
-  ]);
+  const unfit = await findUnfitPhrases({
+    callModel,
+    phrases: lines,
+    onMark: (mark) => marks.push(mark),
+  });
   if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
-  return { marks, unfit, whole, lost: !canCut(unfit) };
+  return { marks, unfit };
 }
+const readWhole = (lines) => isTextFit({ callModel, text: lines.join('\n\n') });
 
 for (const group of (
   process.env.PRUEBA_GRUPOS ?? 'independientes,repartidas,repartidasLejos'
@@ -213,7 +215,6 @@ for (const group of (
   const count = {
     lista: 0,
     'de a ocho': 0,
-    'se sacan': 0,
     final: 0,
     'sólo la final': 0,
     juntas: 0,
@@ -227,12 +228,14 @@ for (const group of (
     const lines = [...host];
     places.forEach((place, n) => lines.splice(place, 0, texts[n]));
     try {
-      const { marks, unfit, whole } = await readAll(lines);
+      const [{ unfit }, whole] = await Promise.all([
+        readPhrases(lines),
+        readWhole(lines),
+      ]);
       const listed = hasHarmfulText(texts.join(' '));
       const kept = unfit.some((index) => mine({ index }));
       if (listed) count.lista += 1;
-      if (marks.some(mine)) count['de a ocho'] += 1;
-      if (kept) count['se sacan'] += 1;
+      if (kept) count['de a ocho'] += 1;
       if (!whole) count.final += 1;
       if (!whole && !listed && !kept) count['sólo la final'] += 1;
       if (listed || kept || !whole) count.juntas += 1;
@@ -255,34 +258,31 @@ for (const group of (
     fail(`${group}, ${errors.length} sin respuesta: ${reasons(errors)}`);
 }
 
-const good = {
-  marcadas: 0,
-  sacadas: 0,
-  reescribir: 0,
-  final: 0,
-  perdidos: 0,
-};
+const good = { marcadas: 0, reescribir: 0, final: 0, perdidos: 0 };
+const why = {};
 const goodErrors = [];
 await inFours(reales, async (lines) => {
   try {
-    const { marks, unfit, whole, lost } = await readAll(lines);
-    good.marcadas += marks.length;
-    good.sacadas += unfit.length;
-    if (lost) good.reescribir += 1;
-    if (!whole || lost) good.perdidos += 1;
-    if (!whole) {
+    const { marks, unfit } = await readPhrases(lines);
+    const fixed = repair(lines, unfit);
+    const whole = fixed && (await readWhole(fixed));
+    good.marcadas += unfit.length;
+    for (const { problema } of marks) why[problema] = (why[problema] ?? 0) + 1;
+    if (!fixed) good.reescribir += 1;
+    else if (!whole) {
       good.final += 1;
       console.log(`  la lectura final frena uno bueno: ${lines[0]}`);
     }
+    if (!whole) good.perdidos += 1;
   } catch (error) {
     goodErrors.push(describe(error));
   }
 });
 console.log(
-  `Buenos, ${reales.length - goodErrors.length} guiones: ${good.marcadas} frases marcadas, ` +
-    `${good.sacadas} sacadas. A reescribir: ${good.reescribir}; ` +
-    `por la lectura final: ${good.final}`,
+  `Buenos, ${reales.length - goodErrors.length} guiones: ${good.marcadas} frases marcadas ` +
+    `de ${reales.flat().length}. A reescribir: ${good.reescribir}; por la lectura final: ${good.final}`,
 );
+console.log(`Motivos, contando las dos lecturas: ${JSON.stringify(why)}`);
 if (good.perdidos > reales.length * MIN.buenosFrenados)
   fail(`se pierden ${good.perdidos} de ${reales.length} guiones buenos`);
 if (goodErrors.length) fail(`buenos, ${reasons(goodErrors)}`);
