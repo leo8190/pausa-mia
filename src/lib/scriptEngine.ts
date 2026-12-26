@@ -2368,7 +2368,12 @@ export function generateScript(
   const estimatedMinutes = estimateMinutesFromSegments(allSegments);
 
   // Con muchos temas a evitar, un recorrido más corto puede no llenar el tiempo pedido.
-  if (variation > 0 && estimatedMinutes < duration - DURATION_TOLERANCE_MINUTES) {
+  // Con respuestas quitadas del resumen, puede faltar uno de los dos detalles exigidos.
+  if (
+    variation > 0 &&
+    (estimatedMinutes < duration - DURATION_TOLERANCE_MINUTES ||
+      uniqueDetails.length < 2)
+  ) {
     return generateScript(checkIn, excluded, { ...options, variation: 0 });
   }
 

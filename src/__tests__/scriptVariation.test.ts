@@ -147,6 +147,35 @@ describe('una pausa distinta cada vez', () => {
         }
   }, 60_000);
 
+  it('con respuestas quitadas del resumen nunca falla donde la primera pausa andaba', () => {
+    const fields = ['moment', 'intention', 'experience', 'style'];
+    for (let mask = 1; mask < 2 ** fields.length; mask++) {
+      const excluded = new Set(fields.filter((_, index) => mask & (2 ** index)));
+      for (const experience of ['primera-vez', 'basica'] as const)
+        for (const style of STYLES)
+          for (const intention of INTENTIONS)
+            for (const duration of DURATIONS) {
+              const checkIn = answers({
+                style,
+                intention,
+                duration,
+                experience,
+                moment: 'ahora',
+              });
+              const issues = (variation: number) =>
+                validateScriptQuality(
+                  generateScript(checkIn, excluded, {
+                    sessionProcessing: true,
+                    variation,
+                  }),
+                  { checkIn, excluded },
+                ).issues;
+              if (issues(0).length > 0) continue;
+              for (const turn of [1, 2, 3, 7, 23]) expect(issues(turn)).toEqual([]);
+            }
+    }
+  }, 60_000);
+
   it('aguanta un contador roto', () => {
     const checkIn = answers(collectionCheckInFields(COLLECTIONS[0]));
     expect(texts(checkIn, Number.MAX_VALUE).length).toBeGreaterThan(3);
