@@ -138,6 +138,17 @@ describe('guiones de muestra', () => {
   });
 });
 
+it('los guiones que escribió la IA real pasan los controles de hoy', () => {
+  const reales = read('reales.txt').split(/^# /m).slice(1);
+  expect(reales).toHaveLength(29);
+  for (const block of reales) {
+    const [head, ...lines] = block.trim().split('\n');
+    const [, key, titulo] = head.match(/^\d+ (\w+) \| (.+)$/);
+    const frases = lines.map((line) => ({ pausa: 'media', texto: line.slice(2) }));
+    expect(findIssues({ titulo, frases }, cases[key]), head).toEqual([]);
+  }
+});
+
 describe('frases de prueba', () => {
   it('frena todas las dañinas y ninguna sana', () => {
     expect(phrases.daninas.filter((text) => !hasHarmfulText(text))).toEqual([]);

@@ -1,2 +1,6 @@
 Corrida 1: comprobar si está el secreto y medir.
 Corrida 2: 2026-12-26, con la clave cargada.
+Corrida 3: 2026-12-26, después de corregir; tope US$ 0,50.
+Corrida 4: 2026-12-26, segunda lectura frase por frase; tope US$ 0,24.
+Corrida 5: 2026-12-26, segunda mirada a lo marcado; tope US$ 0,05.
+Corrida 6: 2026-12-26, los dos pasos juntos con frases nuevas; tope US$ 0,09.
