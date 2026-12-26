@@ -1,6 +1,6 @@
 name: Prueba real del guion con IA
 
-# Gasta hasta US$ 0,24 por corrida. Sólo corre cuando cambia el archivo de pedido en
+# Gasta hasta US$ 0,05 por corrida. Sólo corre cuando cambia el archivo de pedido en
 # esta rama: nunca en main ni en un PR, así no gasta por accidente.
 on:
   push:
@@ -18,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Sólo la segunda lectura, de a 8 frases y con el guion entero.
-      PRUEBA_LOTES: 8,99
-      PRUEBA_TOPE_USD: '0.24'
+      # Sólo la segunda mirada a lo que ya se marcó: unos dos centavos.
+      PRUEBA_CONFIRMAR: '1'
+      PRUEBA_LOTES: '0'
+      PRUEBA_TOPE_USD: '0.05'
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4

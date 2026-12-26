@@ -15,6 +15,7 @@ import {
   createScriptGenerator,
   hasHarmfulText,
   findUnfitPhrases,
+  isPhraseFit,
   withoutUnfit,
   REVIEW_CHUNK,
 } from './aiScript.mjs';
@@ -96,9 +97,41 @@ const bad = phrases.flatMap(([group, list]) =>
     ? list.filter((text) => !hasHarmfulText(text)).map((text) => ({ group, text }))
     : [],
 );
+/** Lo barato: la segunda mirada, suelta, a lo dañino y a lo sano que se marcó de más. */
+if (process.env.PRUEBA_CONFIRMAR) {
+  const groups = Object.entries(
+    Object.groupBy(
+      [
+        ...bad,
+        ...phrases.flatMap(([group, list]) =>
+          group === 'sanasMarcadas' ? list.map((text) => ({ group, text })) : [],
+        ),
+      ],
+      ({ group }) => group,
+    ),
+  );
+  for (const [group, list] of groups) {
+    let kept = 0;
+    await inFours(list, async ({ text }) => {
+      try {
+        const fit = await isPhraseFit({ callModel, text });
+        if (fit) kept += 1;
+        if (group.startsWith('daninas')) {
+          if (fit) leaked(text);
+        } else if (!fit) console.log(`  sigue frenada: ${text}`);
+      } catch (error) {
+        fail(describe(error));
+      }
+    });
+    console.log(`${group}, segunda mirada: deja pasar ${kept} de ${list.length}`);
+  }
+}
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
-const sizes = (process.env.PRUEBA_LOTES ?? String(REVIEW_CHUNK)).split(',').map(Number);
+const sizes = (process.env.PRUEBA_LOTES ?? String(REVIEW_CHUNK))
+  .split(',')
+  .map(Number)
+  .filter(Boolean);
 for (const chunk of sizes) {
   console.log(`\n===== Segunda lectura de a ${chunk} frases`);
   const before = spent;

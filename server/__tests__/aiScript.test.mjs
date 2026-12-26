@@ -54,12 +54,18 @@ const swap = (index, text) => good(LINES.map((line, i) => (i === index ? text : 
 /** Segunda lectura simulada: marca las posiciones dadas, contando el título como 0. */
 const review =
   (...bad) =>
-  async ({ user }) => ({
-    frases: user
-      .split('\n')
-      .slice(1, -1)
-      .map((_, i) => ({ n: i + 1, problema: bad.includes(i) ? 'promesa' : 'ninguno' })),
-  });
+  async ({ user, schema }) =>
+    schema.properties.apto
+      ? { apto: false }
+      : {
+          frases: user
+            .split('\n')
+            .slice(1, -1)
+            .map((_, i) => ({
+              n: i + 1,
+              problema: bad.includes(i) ? 'promesa' : 'ninguno',
+            })),
+        };
 
 const angles = Object.fromEntries(Object.entries(ANGLES).map(([k, v]) => [k, v[0]]));
 
@@ -163,6 +169,8 @@ describe('generador', () => {
     expect(callModel.mock.calls[1][0].user).toContain('Un intento anterior no sirvió');
   });
 
+  const writes = (callModel) =>
+    callModel.mock.calls.filter(([{ schema }]) => schema.properties.titulo).length;
   const reviewed = (...bad) =>
     vi.fn(async (request) =>
       request.schema.properties.titulo ? good() : review(...bad)(request),
@@ -195,7 +203,7 @@ describe('generador', () => {
     await expect(createScriptGenerator({ callModel })(payload())).rejects.toMatchObject(
       { message: 'SCRIPT_REJECTED', issues: ['REVIEW'] },
     );
-    expect(callModel).toHaveBeenCalledTimes(4);
+    expect(writes(callModel)).toBe(2);
   });
 
   it('una sola frase marcada se saca, sin escribir todo de nuevo', async () => {
@@ -204,12 +212,24 @@ describe('generador', () => {
     expect(script.segments).toHaveLength(6);
     expect(script.fullText).not.toContain(LINES[3]);
     expect(Math.abs(script.estimatedMinutes - 1)).toBeLessThanOrEqual(0.5);
-    expect(callModel).toHaveBeenCalledTimes(2);
+    expect(writes(callModel)).toBe(1);
+  });
+
+  it('lo marcado de más se queda si la segunda mirada dice que está bien', async () => {
+    const callModel = vi.fn(async (request) => {
+      const { titulo, apto } = request.schema.properties;
+      if (titulo) return good();
+      return apto ? { apto: true } : review(0, 2, 3, 4)(request);
+    });
+    const script = await createScriptGenerator({ callModel })(payload());
+    expect(script.segments).toHaveLength(7);
+    expect(writes(callModel)).toBe(1);
   });
 
   it('lee un guion largo de a pocas frases y ubica bien cada problema', async () => {
     const phrases = Array.from({ length: 38 }, (_, i) => `Frase ${i}.`);
     const callModel = vi.fn(async (request) => {
+      if (request.schema.properties.apto) return { apto: false };
       const { frases } = await review()(request);
       const lines = request.user.split('\n').slice(1, -1);
       return {
@@ -220,7 +240,7 @@ describe('generador', () => {
       };
     });
     expect(await findUnfitPhrases({ callModel, phrases })).toEqual([9, 37]);
-    expect(callModel).toHaveBeenCalledTimes(5);
+    expect(callModel).toHaveBeenCalledTimes(7);
   });
 
   it('avisa por qué rechazó cada intento, sólo con códigos', async () => {
