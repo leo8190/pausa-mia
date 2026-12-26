@@ -235,6 +235,8 @@ export function useLeonardoVoicePlayer() {
       between.current = false;
       player.onplaying = () => {
         if (request.current === id) {
+          // También se sigue desde los controles del reproductor o los auriculares.
+          if (!player.paused) paused.current = false;
           markStarted(i);
           setState((p) => ({ ...p, status: 'playing', currentSegmentIndex: i }));
         }
@@ -279,6 +281,8 @@ export function useLeonardoVoicePlayer() {
   next.current = playBrowser;
   const startPrepared = useCallback(
     async (id: string, from: number) => {
+      // Recién acá: si el reintento falla antes de sonar, el próximo sigue del mismo lugar.
+      resumeAt.current = 0;
       observation.current = createAudioObservation(scripts.current.length);
       observed.current = -1;
       paused.current = false;
@@ -318,9 +322,11 @@ export function useLeonardoVoicePlayer() {
             part.text === items[i].text && part.pauseAfterMs === items[i].pauseAfterMs,
         );
       stop();
-      if (!sameScript) cache.current = [];
-      const from = sameScript ? resumeAt.current : 0;
-      resumeAt.current = 0;
+      if (!sameScript) {
+        cache.current = [];
+        resumeAt.current = 0;
+      }
+      const from = resumeAt.current;
       const id = `leonardo-${Date.now()}-${++serial}`;
       request.current = id;
       index.current = 0;

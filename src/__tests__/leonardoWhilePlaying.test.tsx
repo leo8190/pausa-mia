@@ -17,6 +17,7 @@ class FakeAudio {
   ended = false;
   onplaying: (() => void) | null = null;
   onended: (() => void) | null = null;
+  onpause: (() => void) | null = null;
   constructor() {
     FakeAudio.last = this;
   }
@@ -139,6 +140,46 @@ describe('la voz de Leonardo se prepara mientras suena', () => {
       ...items.slice(0, 5).map(({ text }) => text),
       ...items.slice(4).map(({ text }) => text),
     ]);
+  });
+
+  it('con dos cortes seguidos no vuelve a empezar de cero', async () => {
+    const player = start();
+    for (let i = 0; i < 4; i++) await deliver();
+    pending.shift()!.fail(new Error('sin conexión'));
+    await flush();
+    for (let i = 0; i < 4; i++) await finishPart();
+    // El reintento también falla, antes de que suene nada.
+    act(() => player.current.play(items, true));
+    await flush();
+    pending.shift()!.fail(new Error('sin conexión'));
+    await flush();
+    expect(player.current.state.status).toBe('error');
+    // Y detenerlo mientras prepara tampoco pierde el lugar.
+    act(() => player.current.play(items, true));
+    act(() => player.current.stop());
+    await flush();
+    pending = [];
+
+    act(() => player.current.play(items, true));
+    await flush();
+    for (let i = 0; i < 3; i++) await deliver();
+    expect(player.current.state).toMatchObject({
+      status: 'playing',
+      currentSegmentIndex: 4,
+    });
+    expect(FakeAudio.played).toHaveLength(5);
+  });
+
+  it('pausar y seguir desde los controles del reproductor no la deja muda', async () => {
+    const player = start();
+    for (let i = 0; i < 4; i++) await deliver();
+    act(() => FakeAudio.last.onpause?.());
+    expect(player.current.state.status).toBe('paused');
+    act(() => FakeAudio.last.onplaying?.());
+    expect(player.current.state.status).toBe('playing');
+    await finishPart();
+    expect(FakeAudio.played).toHaveLength(2);
+    act(() => player.current.stop());
   });
 
   it('si hoy no alcanza para la pausa entera, avisa antes de empezar', async () => {
