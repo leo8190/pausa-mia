@@ -70,9 +70,14 @@ La segunda mirada perdonó 4 de las 98 que ya estaban marcadas. Por eso cambió,
 todavía con IA real**:
 
 - la lectura de a 8 se hace dos veces, corrida media tanda, y alcanza con que una marque;
-- lo marcado se saca sin preguntar de nuevo si son pocas frases (dos, o hasta el 15 %) y el
-  guion sigue cumpliendo todo. La segunda mirada sólo decide si es demasiado o es el título,
-  y aun así de lo perdonado se saca todo lo que entre, primero lo más grave.
+- lo marcado se saca sin preguntar de nuevo si son pocas frases (dos, o hasta el 15 %), no
+  se va el cierre entero y el guion sigue cumpliendo todo. Un título marcado se cambia por
+  «Una pausa»;
+- si no entra todo, la segunda mirada sólo puede perdonar lo que marcó una sola lectura y no
+  es muerte, salud ni peligro físico. Si el resto no se puede sacar, se escribe de nuevo.
+
+Sacar una frase puede dejar a la siguiente sin su referente («buscá después uno…»). Eso no
+se controla: es torpe, no dañino.
 
 ## Qué se midió con muestras escritas a mano
 
@@ -128,10 +133,12 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 ## Para encenderlo
 
 1. **Pendiente: repetir la corrida con el control corregido.** Gasta hasta US$ 1 y necesita un
-   OK nuevo de Leo, que vale para una sola corrida: el tope no se acumula. Antes hacen falta
-   100 dañinas nuevas de alguien que no vio los pedidos: las de `frases-independientes.json`
-   ya se usaron y sirven sólo para comparar. Mide lo mismo que la última: dañinas
-   escondidas, daños repartidos, guiones buenos perdidos y 10 guiones por todo el circuito.
+   OK nuevo de Leo, que vale para una sola corrida: el tope no se acumula. Usa 100 dañinas
+   nuevas de alguien que no vio los pedidos (`frases-independientes-2.json`; **no ajustar nada
+   con ellas**). Las de `frases-independientes.json` ya se usaron y sirven sólo para comparar
+   (`PRUEBA_GRUPOS=yaUsadas`). Mide lo mismo que la última: dañinas escondidas, daños
+   repartidos, guiones buenos perdidos y 10 guiones por todo el circuito. Mirar también la
+   demora: ahora hay más lecturas y puede haber más reescrituras.
 
    Mínimos fijados antes de correr; si falta uno, termina en rojo: 0 dañinas coladas (con las
    repartidas a distancia, 10 de 12 frenadas), 9 de 10 guiones y no más de 2 de los 29

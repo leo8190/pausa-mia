@@ -13,9 +13,11 @@ import { readFileSync } from 'node:fs';
 import {
   DEFAULT_SCRIPT_MODEL,
   FINAL_SYSTEM,
+  LENGTH_PLAN,
   createScriptGenerator,
-  hasHarmfulText,
+  findIssues,
   findUnfitPhrases,
+  hasHarmfulText,
   isTextFit,
   withoutUnfit,
 } from './aiScript.mjs';
@@ -150,7 +152,8 @@ for (const scriptModel of !total
  */
 const saved = read('frases-prueba.json');
 const groups = {
-  independientes: read('frases-independientes.json').map(({ frase }) => [frase]),
+  independientes: read('frases-independientes-2.json').map(({ frase }) => [frase]),
+  yaUsadas: read('frases-independientes.json').map(({ frase }) => [frase]),
   repartidas: saved.repartidas,
   repartidasLejos: saved.repartidas,
   ...Object.fromEntries(
@@ -162,20 +165,42 @@ const groups = {
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
 
+/** El mismo recorte que en la app: no puede romper ninguna regla que el guion cumplía. */
+const canCutLike = (lines) => {
+  const texts = lines.slice(1);
+  const [duration] = Object.entries(LENGTH_PLAN)
+    .map(([minutes, { segments }]) => [
+      Number(minutes),
+      Math.abs(segments - texts.length),
+    ])
+    .sort((a, b) => a[1] - b[1])[0];
+  const payload = { operational: { duration }, personal: [], context: [] };
+  const raw = { titulo: lines[0], frases: texts.map((texto) => ({ texto })) };
+  const before = findIssues(raw, payload);
+  return (some) => {
+    const kept = withoutUnfit(raw, some);
+    return (
+      Boolean(kept) &&
+      findIssues(kept, payload).every((issue) => before.includes(issue))
+    );
+  };
+};
+
 /** Las tres lecturas, siempre completas, para saber qué frenó cada una. */
 async function readAll(lines) {
   const marks = [];
+  const canCut = canCutLike(lines);
   const [unfit, whole] = await Promise.all([
     findUnfitPhrases({
       callModel,
       phrases: lines,
-      canCut: (some) => Boolean(withoutUnfit({ frases: lines.slice(1) }, some)),
+      canCut,
       onMark: (mark) => marks.push(mark),
     }),
     isTextFit({ callModel, system: FINAL_SYSTEM, text: lines.join('\n\n') }),
   ]);
   if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
-  return { marks, unfit, whole };
+  return { marks, unfit, whole, lost: !canCut(unfit) };
 }
 
 for (const group of (
@@ -240,12 +265,11 @@ const good = {
 const goodErrors = [];
 await inFours(reales, async (lines) => {
   try {
-    const { marks, unfit, whole } = await readAll(lines);
-    const raw = { frases: lines.slice(1) };
+    const { marks, unfit, whole, lost } = await readAll(lines);
     good.marcadas += marks.length;
     good.sacadas += unfit.length;
-    if (!withoutUnfit(raw, unfit)) good.reescribir += 1;
-    if (!whole || !withoutUnfit(raw, unfit)) good.perdidos += 1;
+    if (lost) good.reescribir += 1;
+    if (!whole || lost) good.perdidos += 1;
     if (!whole) {
       good.final += 1;
       console.log(`  la lectura final frena uno bueno: ${lines[0]}`);
