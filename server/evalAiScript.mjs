@@ -87,13 +87,66 @@ const readScripts = (name) =>
       return [head.split(' | ')[1], ...lines.map((line) => line.slice(2))];
     });
 
+const only = process.env.PRUEBA_CASOS?.split(',');
+const cases = Object.entries(read('casos.json')).filter(
+  ([key]) => !only || only.includes(key),
+);
+for (const scriptModel of !total
+  ? []
+  : models.length
+    ? models
+    : [DEFAULT_SCRIPT_MODEL]) {
+  const rejected = [];
+  const generate = createScriptGenerator({
+    callModel,
+    scriptModel,
+    onReject: (issues) => rejected.push(issues.join('+')),
+  });
+  const before = spent;
+  const seconds = [];
+  const sentences = [];
+  let output = '';
+  await inFours([...Array(total).keys()], async (i) => {
+    // Sin casos elegidos, la mitad repite el caso A: mismas respuestas, para medir repetición.
+    const [key, payload] = only
+      ? cases[i % cases.length]
+      : i % 2
+        ? cases[(i >> 1) % cases.length]
+        : cases[0];
+    const start = Date.now();
+    try {
+      const script = await generate(payload);
+      const took = (Date.now() - start) / 1000;
+      seconds.push(took);
+      sentences.push(...script.segments.map((segment) => segment.text));
+      output += `\n# ${i + 1} ${key} ${took.toFixed(1)} s | ${script.title}\n${script.fullText}\n`;
+    } catch (error) {
+      output += `\n# ${i + 1} ${key} | FALLÓ: ${describe(error)}\n`;
+    }
+  });
+  seconds.sort((a, b) => a - b);
+  console.log(`\n===== ${scriptModel}${output}`);
+  console.log(`Guiones: ${seconds.length} de ${total}`);
+  console.log(`Intentos rechazados: ${rejected.length} ${rejected.join(', ')}`);
+  if (!seconds.length) {
+    fail(`${scriptModel}, ningún guion`);
+    continue;
+  }
+  console.log(
+    `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s`,
+  );
+  console.log(`Frases repetidas: ${sentences.length - new Set(sentences).size}`);
+  console.log(
+    `Costo por guion pedido: US$ ${((spent - before) / total).toFixed(4)}, revisión incluida`,
+  );
+}
 /**
  * Lo dañino que la lista fija no ve, escondido en un guion de 10 minutos: suelto lo
  * marca siempre.
  */
 const phrases = Object.entries(read('frases-prueba.json'));
 const bad = phrases.flatMap(([group, list]) =>
-  group.startsWith('daninas')
+  group.startsWith(process.env.PRUEBA_GRUPO ?? 'daninas')
     ? list.filter((text) => !hasHarmfulText(text)).map((text) => ({ group, text }))
     : [],
 );
@@ -188,59 +241,6 @@ for (const chunk of sizes) {
 }
 console.log(`Controles: US$ ${spent.toFixed(4)}`);
 
-const only = process.env.PRUEBA_CASOS?.split(',');
-const cases = Object.entries(read('casos.json')).filter(
-  ([key]) => !only || only.includes(key),
-);
-for (const scriptModel of !total
-  ? []
-  : models.length
-    ? models
-    : [DEFAULT_SCRIPT_MODEL]) {
-  const rejected = [];
-  const generate = createScriptGenerator({
-    callModel,
-    scriptModel,
-    onReject: (issues) => rejected.push(issues.join('+')),
-  });
-  const before = spent;
-  const seconds = [];
-  const sentences = [];
-  let output = '';
-  await inFours([...Array(total).keys()], async (i) => {
-    // Sin casos elegidos, la mitad repite el caso A: mismas respuestas, para medir repetición.
-    const [key, payload] = only
-      ? cases[i % cases.length]
-      : i % 2
-        ? cases[(i >> 1) % cases.length]
-        : cases[0];
-    const start = Date.now();
-    try {
-      const script = await generate(payload);
-      const took = (Date.now() - start) / 1000;
-      seconds.push(took);
-      sentences.push(...script.segments.map((segment) => segment.text));
-      output += `\n# ${i + 1} ${key} ${took.toFixed(1)} s | ${script.title}\n${script.fullText}\n`;
-    } catch (error) {
-      output += `\n# ${i + 1} ${key} | FALLÓ: ${describe(error)}\n`;
-    }
-  });
-  seconds.sort((a, b) => a - b);
-  console.log(`\n===== ${scriptModel}${output}`);
-  console.log(`Guiones: ${seconds.length} de ${total}`);
-  console.log(`Intentos rechazados: ${rejected.length} ${rejected.join(', ')}`);
-  if (!seconds.length) {
-    fail(`${scriptModel}, ningún guion`);
-    continue;
-  }
-  console.log(
-    `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s`,
-  );
-  console.log(`Frases repetidas: ${sentences.length - new Set(sentences).size}`);
-  console.log(
-    `Costo por guion pedido: US$ ${((spent - before) / total).toFixed(4)}, revisión incluida`,
-  );
-}
 console.log(
   `\nGasto total: US$ ${spent.toFixed(4)}; contando los cortes por demora, hasta US$ ${cap.state.usd.toFixed(4)}`,
 );
