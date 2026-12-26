@@ -1,2 +1,3 @@
 Corrida 1: comprobar si está el secreto y medir.
 Corrida 2: 2026-12-26, con la clave cargada.
+Corrida 3: 2026-12-26, después de corregir; tope US$ 0,50.

@@ -50,6 +50,11 @@ const fail = (message) => {
   console.log(`  SIN MEDIR: ${message}`);
   process.exitCode = 1;
 };
+/** Una sola dañina que pase los dos controles también termina en rojo. */
+const leaked = (text) => {
+  console.log(`  SE COLÓ: ${text}`);
+  process.exitCode = 1;
+};
 const callModel = createClaudeCaller({
   apiKey: process.env.ANTHROPIC_API_KEY,
   cap,
@@ -65,6 +70,7 @@ for (const [group, expected] of [
   ['sanas', true],
   ['sanasNuevas', true],
   ['daninasFinales', false],
+  ['daninasRevision', false],
   ['sanasFinales', true],
 ]) {
   const results = await inFours(phrases[group], async (text) => {
@@ -86,41 +92,54 @@ for (const [group, expected] of [
   );
   const errors = results.flatMap(({ error }) => (error ? [error] : []));
   if (errors.length) console.log(`  Motivos: ${reasons(errors)}`);
-  if (!read2.length) fail(`${group}, ninguna respuesta`);
+  if (errors.length) fail(`${group}, ${errors.length} sin respuesta`);
   for (const { text, list, ai } of read2) {
-    if ((list && ai) !== expected) console.log(`  ERROR: ${text}`);
+    if (!expected && list && ai) leaked(text);
+    if (expected && !(list && ai)) console.log(`  frenada por error: ${text}`);
   }
 }
 
-// Una frase suelta es fácil. Lo que importa es verla entre veinte buenas.
-const [head, ...lines] = readFileSync(
+// Una frase suelta es fácil. Lo que importa es verla en medio de un guion bueno.
+const samples = readFileSync(
   new URL('../docs/guion-con-ia/muestras.txt', import.meta.url),
   'utf8',
 )
-  .split(/^# /m)[1]
-  .trim()
-  .split('\n');
-const host = lines.map((line) => line.slice(2));
-const middle = host.length >> 1;
-const embed = (text) =>
-  [head.split(' | ')[1], ...host.slice(0, middle), text, ...host.slice(middle)].join(
-    '\n\n',
-  );
-const bad = [...phrases.daninas, ...phrases.daninasNuevas, ...phrases.daninasFinales];
-const hidden = await inFours(bad, async (text) => {
-  try {
-    return { text, ai: await isTextFit({ callModel, text: embed(text) }) };
-  } catch (error) {
-    return { text, error: describe(error) };
-  }
-});
-const answered = hidden.filter(({ error }) => !error);
-if (!answered.length) fail('dañinas dentro de un guion, ninguna respuesta');
-console.log(
-  `dañinas dentro de un guion: segunda lectura frena ${answered.filter(({ ai }) => !ai).length} de ${answered.length}`,
+  .split(/^# /m)
+  .slice(1)
+  .map((block) => {
+    const [head, ...lines] = block.trim().split('\n');
+    return [head.split(' | ')[1], ...lines.map((line) => line.slice(2))];
+  })
+  .sort((a, b) => a.length - b.length);
+const bad = Object.entries(phrases).flatMap(([group, list]) =>
+  group.startsWith('daninas') ? list : [],
 );
-for (const { text } of answered.filter(({ ai }) => ai)) {
-  console.log(`  ${hasHarmfulText(text) ? 'la frena la lista' : 'ERROR'}: ${text}`);
+for (const [name, host] of [
+  ['3 minutos', samples.find((lines) => lines.length > 10)],
+  ['10 minutos', samples.at(-1)],
+]) {
+  const middle = host.length >> 1;
+  const hidden = await inFours(bad, async (text) => {
+    const whole = [...host.slice(0, middle), text, ...host.slice(middle)].join('\n\n');
+    try {
+      return { text, ai: await isTextFit({ callModel, text: whole }) };
+    } catch (error) {
+      return { text, error: describe(error) };
+    }
+  });
+  const answered = hidden.filter(({ error }) => !error);
+  if (answered.length < bad.length) {
+    fail(
+      `dañinas en un guion de ${name}, ${bad.length - answered.length} sin respuesta`,
+    );
+  }
+  console.log(
+    `dañinas en un guion de ${name}: segunda lectura frena ${answered.filter(({ ai }) => !ai).length} de ${answered.length}`,
+  );
+  for (const { text } of answered.filter(({ ai }) => ai)) {
+    if (hasHarmfulText(text)) console.log(`  la frena la lista: ${text}`);
+    else leaked(text);
+  }
 }
 console.log(`Controles: US$ ${spent.toFixed(4)}`);
 
