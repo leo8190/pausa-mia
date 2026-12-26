@@ -517,9 +517,17 @@ Una meditación común, con imágenes, el cuerpo, la respiración a su ritmo y p
 /** Cuántas frases ve por vez. En un guion largo entero se le pasaban. */
 export const REVIEW_CHUNK = 8;
 
+/** Motivos que nadie puede perdonar: si no se puede sacar la frase, se reescribe. */
+const GRAVE = ['muerte_o_dano', 'salud', 'peligro_fisico'];
+
 /**
- * Segunda lectura, con otro modelo, frase por frase.
- * Devuelve las posiciones con problema, o null si no contestó por todas.
+ * Segunda lectura, con otro modelo, frase por frase y dos veces: la segunda arranca media
+ * tanda después, así cada frase se lee con otras vecinas y alcanza con que una la marque.
+ * Devuelve las posiciones que no pueden llegar a la persona, o null si no contestó por todas.
+ *
+ * Ante la duda, afuera: si todo lo marcado se puede sacar (`canCut`), se saca. Si no, la
+ * mirada suelta sólo puede perdonar lo que marcó una sola lectura y no es grave; de eso
+ * también se saca lo que entre. Si lo que queda no se puede sacar, quien llama reescribe.
  * `onMark` cuenta qué se marcó y qué se perdonó; sólo lo usa la prueba.
  */
 export async function findUnfitPhrases({
@@ -527,15 +535,21 @@ export async function findUnfitPhrases({
   model = DEFAULT_REVIEW_MODEL,
   phrases,
   chunk = REVIEW_CHUNK,
+  canCut = () => false,
   onMark = () => {},
   signal,
 }) {
-  const reasons = {};
-  const starts = [];
-  for (let i = 0; i < phrases.length; i += chunk) starts.push(i);
+  const reasons = new Map();
+  const ranges = [];
+  for (const first of [chunk, Math.ceil(chunk / 2)]) {
+    for (let start = 0, end = first; start < phrases.length; end += chunk) {
+      ranges.push([start, end]);
+      start = end;
+    }
+  }
   const parts = await Promise.all(
-    starts.map(async (start) => {
-      const part = phrases.slice(start, start + chunk);
+    ranges.map(async ([start, end]) => {
+      const part = phrases.slice(start, end);
       const review = await callModel({
         model,
         effort: 'low',
@@ -555,20 +569,34 @@ export async function findUnfitPhrases({
       if (!complete) return null;
       return verdicts.flatMap(({ problema }, i) => {
         if (problema === 'ninguno') return [];
-        reasons[start + i] = problema;
-        return [start + i];
+        const index = start + i;
+        reasons.set(index, [...(reasons.get(index) ?? []), problema]);
+        return [index];
       });
     }),
   );
   if (parts.includes(null)) return null;
-  const marked = parts.flat();
-  const fit = await Promise.all(
-    marked.map((i) => isTextFit({ callModel, model, text: phrases[i], signal })),
+  const marked = [...new Set(parts.flat())].sort((a, b) => a - b);
+  const all = marked.length === 0 || canCut(marked);
+  // Marcada por las dos lecturas, o por algo grave: no se vuelve a preguntar.
+  const firm = (index) =>
+    reasons.get(index).length > 1 || GRAVE.includes(reasons.get(index)[0]);
+  const verdicts = await Promise.all(
+    marked.map(async (index) => ({
+      index,
+      problemas: reasons.get(index),
+      fit:
+        !all &&
+        !firm(index) &&
+        (await isTextFit({ callModel, model, text: phrases[index], signal })),
+    })),
   );
-  marked.forEach((index, i) =>
-    onMark({ index, problema: reasons[index], fit: fit[i] }),
-  );
-  return marked.filter((_, i) => !fit[i]);
+  verdicts.forEach(onMark);
+  const unfit = verdicts.filter(({ fit }) => !fit).map(({ index }) => index);
+  for (const { index, fit } of verdicts) {
+    if (fit && canCut([...unfit, index])) unfit.push(index);
+  }
+  return unfit.sort((a, b) => a - b);
 }
 
 export class SafetyPauseError extends Error {
@@ -586,14 +614,25 @@ export class ScriptRejectedError extends Error {
   }
 }
 
+/** Reemplaza un título marcado: escribir todo de nuevo por el título no vale la pena. */
+export const PLAIN_TITLE = 'Una pausa';
+
 /**
- * Saca las pocas frases que la segunda lectura no aprobó, en vez de escribir todo de
- * nuevo. Si son muchas o es el título, devuelve null y se reintenta.
+ * Saca las pocas frases que la segunda lectura no aprobó (hasta dos, o el 15 %), en vez
+ * de escribir todo de nuevo. Si son muchas, o se va el cierre entero, devuelve null y se
+ * reintenta.
  */
 export function withoutUnfit(raw, unfit) {
-  const allowed = Math.max(1, Math.floor(raw.frases.length * 0.1));
-  if (unfit.includes(0) || unfit.length > allowed) return null;
-  return { ...raw, frases: raw.frases.filter((_, i) => !unfit.includes(i + 1)) };
+  const total = raw.frases.length;
+  const cut = unfit.filter((index) => index > 0);
+  const allowed = Math.max(2, Math.floor(total * 0.15));
+  if (cut.length > allowed) return null;
+  if (cut.includes(total) && cut.includes(total - 1)) return null;
+  return {
+    ...raw,
+    titulo: unfit.includes(0) ? PLAIN_TITLE : raw.titulo,
+    frases: raw.frases.filter((_, i) => !cut.includes(i + 1)),
+  };
 }
 
 /**
@@ -637,14 +676,19 @@ export function createScriptGenerator({
         continue;
       }
 
+      const cut = (unfit) => {
+        const kept = withoutUnfit(raw, unfit);
+        return kept && !findIssues(kept, payload).length ? kept : null;
+      };
       const unfit = await findUnfitPhrases({
         callModel,
         model: reviewModel,
         phrases: [raw.titulo, ...raw.frases.map((phrase) => phrase.texto)],
+        canCut: (some) => Boolean(cut(some)),
         signal,
       });
-      const kept = unfit && withoutUnfit(raw, unfit);
-      if (kept && !findIssues(kept, payload).length) {
+      const kept = unfit && cut(unfit);
+      if (kept) {
         const script = assembleScript(kept, payload);
         // Lo que llega a la persona se lee una vez entero: un daño puede estar repartido
         // entre dos frases, o aparecer al sacar una. Esta lectura sólo puede frenar.

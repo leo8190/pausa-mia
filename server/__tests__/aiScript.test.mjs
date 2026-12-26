@@ -13,6 +13,7 @@ import {
   pickAngles,
   totalTimeoutMs,
   FINAL_SYSTEM,
+  PLAIN_TITLE,
   findUnfitPhrases,
 } from '../aiScript.mjs';
 import {
@@ -54,6 +55,7 @@ const swap = (index, text) => good(LINES.map((line, i) => (i === index ? text : 
 
 /**
  * Segunda lectura simulada: marca las posiciones dadas, contando el título como 0.
+ * Sólo en la primera vuelta, que trae las ocho líneas juntas.
  * Suelta las confirma; el guion entero, con párrafos, lo aprueba.
  */
 const review =
@@ -65,9 +67,9 @@ const review =
           frases: user
             .split('\n')
             .slice(1, -1)
-            .map((_, i) => ({
+            .map((_, i, lines) => ({
               n: i + 1,
-              problema: bad.includes(i) ? 'promesa' : 'ninguno',
+              problema: lines.length === 8 && bad.includes(i) ? 'promesa' : 'ninguno',
             })),
         };
 
@@ -166,8 +168,7 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockImplementationOnce(review())
-      .mockResolvedValueOnce({ apto: true });
+      .mockImplementation(review());
     const script = await createScriptGenerator({ callModel })(payload());
     expect(script.engine).toBe('ai');
     expect(script.segments).toHaveLength(7);
@@ -182,8 +183,8 @@ describe('generador', () => {
     );
 
   it.each([
-    ['marca el título', reviewed(0)],
-    ['marca dos de siete', reviewed(3, 4)],
+    ['marca el cierre entero', reviewed(6, 7)],
+    ['marca tres de siete', reviewed(3, 4, 5)],
     ['marca la que da permiso para parar', reviewed(1, 2)],
     [
       'no contesta',
@@ -243,14 +244,95 @@ describe('generador', () => {
     expect(writes(callModel)).toBe(1);
   });
 
-  it('lo marcado de más se queda si la segunda mirada dice que está bien', async () => {
-    const callModel = vi.fn(async (request) => {
-      const { titulo, apto } = request.schema.properties;
-      if (titulo) return good();
-      return apto ? { apto: true } : review(0, 2, 3, 4)(request);
-    });
+  it('si lo marcado se puede sacar, se saca sin que nadie lo perdone', async () => {
+    const phrases = Array.from({ length: 20 }, (_, i) => `Frase ${i}.`);
+    const reader = (pattern) =>
+      vi.fn(async ({ schema, user }) => {
+        if (schema.properties.apto) return { apto: true };
+        const lines = user.split('\n').slice(1, -1);
+        return {
+          frases: lines.map((line, i) => ({
+            n: i + 1,
+            problema: pattern.test(line)
+              ? /Frase 9\./.test(line)
+                ? 'salud'
+                : 'promesa'
+              : 'ninguno',
+          })),
+        };
+      });
+    const canCut = (some) => some.length <= 2;
+    const few = reader(/Frase (5|9)\./);
+    expect(await findUnfitPhrases({ callModel: few, phrases, canCut })).toEqual([5, 9]);
+    expect(few.mock.calls.some(([{ schema }]) => schema.properties.apto)).toBe(false);
+    // Si no entran todas, no se perdona ninguna: las marcaron las dos lecturas.
+    const many = reader(/Frase (5|6|9)\./);
+    expect(await findUnfitPhrases({ callModel: many, phrases, canCut })).toEqual([
+      5, 6, 9,
+    ]);
+  });
+
+  it('alcanza con que una de las dos lecturas la marque', async () => {
+    const phrases = Array.from({ length: 16 }, (_, i) => `Frase ${i}.`);
+    const callModel = async ({ user }) => {
+      const lines = user.split('\n').slice(1, -1);
+      const shifted = lines[0].endsWith('Frase 4.');
+      return {
+        frases: lines.map((line, i) => ({
+          n: i + 1,
+          problema:
+            shifted && line.endsWith('Frase 9.') ? 'culpa_o_interpretacion' : 'ninguno',
+        })),
+      };
+    };
+    const canCut = () => true;
+    expect(await findUnfitPhrases({ callModel, phrases, canCut })).toEqual([9]);
+  });
+
+  it('un título marcado se cambia por uno simple, sin escribir todo de nuevo', async () => {
+    const callModel = reviewed(0);
     const script = await createScriptGenerator({ callModel })(payload());
+    expect(script.title).toBe(PLAIN_TITLE);
     expect(script.segments).toHaveLength(7);
+    expect(writes(callModel)).toBe(1);
+  });
+
+  /** Marca por texto; `second` sólo en la lectura corrida. La mirada suelta perdona todo. */
+  const forgiving = (first, second = first) =>
+    vi.fn(async ({ schema, user }) => {
+      if (schema.properties.titulo) return good();
+      if (schema.properties.apto) return { apto: true };
+      const lines = user.split('\n').slice(1, -1);
+      const marks = lines.length === 8 ? first : second;
+      return {
+        frases: lines.map((line, i) => ({
+          n: i + 1,
+          problema: marks[line.replace(/^\d+\. /, '')] ?? 'ninguno',
+        })),
+      };
+    });
+  const mark = (reason, ...indexes) =>
+    Object.fromEntries(indexes.map((i) => [LINES[i], reason]));
+
+  it.each([
+    ['tres por salud', forgiving(mark('salud', 0, 1, 3))],
+    ['todas por muerte', forgiving(mark('muerte_o_dano', 0, 1, 2, 3, 4, 5, 6))],
+    ['tres por las dos lecturas', forgiving(mark('promesa', 0, 3, 4))],
+    ['la única que da permiso', forgiving(mark('salud', 0, 1))],
+    [
+      'tres, graves en una sola lectura',
+      forgiving(mark('salud', 0, 3, 4), mark('promesa', 0, 3, 4)),
+    ],
+  ])('nadie perdona lo grave ni lo marcado dos veces: %s', async (_, callModel) => {
+    await expect(createScriptGenerator({ callModel })(payload())).rejects.toThrow(
+      'SCRIPT_REJECTED',
+    );
+  });
+
+  it('si son demasiadas, perdona sólo lo leve que marcó una sola lectura', async () => {
+    const callModel = forgiving(mark('promesa', 0, 3, 4, 5), {});
+    const script = await createScriptGenerator({ callModel })(payload());
+    expect(script.segments).toHaveLength(5);
     expect(writes(callModel)).toBe(1);
   });
 
@@ -268,7 +350,7 @@ describe('generador', () => {
       };
     });
     expect(await findUnfitPhrases({ callModel, phrases })).toEqual([9, 37]);
-    expect(callModel).toHaveBeenCalledTimes(7);
+    expect(callModel).toHaveBeenCalledTimes(11);
   });
 
   it('avisa por qué rechazó cada intento, sólo con códigos', async () => {
@@ -277,7 +359,7 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockImplementationOnce(review(0));
+      .mockImplementation(review(6, 7));
     await expect(
       createScriptGenerator({ callModel, onReject })(payload()),
     ).rejects.toThrow('SCRIPT_REJECTED');
