@@ -143,6 +143,8 @@ export function activatePackVoice(code: string): void {
   voiceCode = code;
 }
 
+export const packVoiceActive = (): boolean => voiceCode !== null;
+
 export function clearPackVoice(): void {
   voiceCode = null;
 }

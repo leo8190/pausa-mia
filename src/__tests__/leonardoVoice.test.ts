@@ -286,6 +286,33 @@ describe('Leonardo voice consent and provider contract', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('tells a busy minute from the daily limit, and reports what is left', async () => {
+    const speak = (answer: Response) => {
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(capabilities())
+          .mockResolvedValueOnce(accessToken())
+          .mockResolvedValueOnce(answer),
+      );
+      return synthesizeLeonardoVoice('Respirá con calma.', { consent: true });
+    };
+    const refused = (code: string) =>
+      Response.json({ code }, { status: 429, headers: { 'Retry-After': '25' } });
+    await expect(speak(refused('rate_limited'))).rejects.toMatchObject({
+      code: 'busy',
+      retryAfterMs: 25_000,
+    });
+    await expect(speak(refused('budget_exhausted'))).rejects.toMatchObject({
+      code: 'limit_reached',
+    });
+    await expect(
+      speak(audioResponse({ 'X-Pausa-Voice-Remaining': '120' })),
+    ).resolves.toMatchObject({ remainingChars: 120 });
+    expect(await speak(audioResponse())).not.toHaveProperty('remainingChars');
+  });
+
   const guestToken = (token: string, remainingChars = 1200) =>
     Response.json({ token, remainingChars, dailyCharLimit: 1200 });
   const guestStart = () =>

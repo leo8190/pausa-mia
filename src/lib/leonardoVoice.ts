@@ -11,6 +11,8 @@ export class LeonardoVoiceError extends Error {
   constructor(
     public readonly code: string,
     message: string,
+    /** Sólo con «busy»: cuánto pide esperar el servicio. */
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'LeonardoVoiceError';
@@ -76,7 +78,29 @@ export type LeonardoAudio = {
   provider: 'heygen';
   voiceId: typeof LEONARDO_VOICE_ID;
   deliverySpeed: typeof LEONARDO_DELIVERY_SPEED;
+  /** Letras que quedan por generar hoy, si el servicio lo dice. */
+  remainingChars?: number;
 };
+
+export function limitReachedError(): LeonardoVoiceError {
+  return new LeonardoVoiceError(
+    'limit_reached',
+    'La voz de Leonardo llegó a su límite por ahora. Probá más tarde o elegí otra voz.',
+  );
+}
+
+const MAX_BUSY_WAIT_SECONDS = 60;
+/** Muchos pedidos en un minuto: no se generó ni se cobró nada, y alcanza con esperar. */
+async function busyOrLimit(response: Response): Promise<LeonardoVoiceError> {
+  const body = (await response.json().catch(() => null)) as { code?: string } | null;
+  if (body?.code !== 'rate_limited') return limitReachedError();
+  const seconds = Number(response.headers.get('Retry-After')) || 10;
+  return new LeonardoVoiceError(
+    'busy',
+    'La voz de Leonardo está muy pedida. Probá de nuevo en un minuto.',
+    Math.min(MAX_BUSY_WAIT_SECONDS, seconds) * 1000,
+  );
+}
 
 /** Prepared integration: nothing calls this until a real service is enabled.
  * Consent is per session. A capability check precedes any personal script.
@@ -230,11 +254,7 @@ export async function synthesizeLeonardoVoice(
       response = await requestSpeech(await requestGuestToken());
     }
     checkAbort(controller.signal);
-    if (response.status === 429)
-      throw new LeonardoVoiceError(
-        'limit_reached',
-        'La voz de Leonardo llegó a su límite por ahora. Probá más tarde o elegí otra voz.',
-      );
+    if (response.status === 429) throw await busyOrLimit(response);
     if (!response.ok)
       throw new LeonardoVoiceError(
         'provider_error',
@@ -293,7 +313,9 @@ export async function synthesizeLeonardoVoice(
     }
     validateAudio(bytes, type);
     checkAbort(controller.signal);
+    const remaining = response.headers.get('X-Pausa-Voice-Remaining');
     return {
+      ...(remaining === null ? {} : { remainingChars: Number(remaining) }),
       audio: new Blob([bytes], { type }),
       provider: 'heygen',
       voiceId: LEONARDO_VOICE_ID,

@@ -28,7 +28,7 @@ export function applyCors(
     );
     res.setHeader(
       'Access-Control-Expose-Headers',
-      'X-Pausa-Voice-Provider, X-Pausa-Voice-Id, X-Pausa-Voice-Speed, Retry-After',
+      'X-Pausa-Voice-Provider, X-Pausa-Voice-Id, X-Pausa-Voice-Speed, X-Pausa-Voice-Remaining, Retry-After',
     );
     res.setHeader('Access-Control-Max-Age', '600');
     return true;

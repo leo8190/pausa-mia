@@ -11,7 +11,7 @@ export const AI_TEXT_MAX_LENGTH = 200;
 export const AI_MAX_CONTEXT_SOURCES = 10;
 
 /** Máximo de campos personales en un envío */
-export const AI_MAX_PERSONAL_FIELDS = 7;
+export const AI_MAX_PERSONAL_FIELDS = 8;
 
 export type AiPersonalFieldKey =
   | 'name'
@@ -20,7 +20,8 @@ export type AiPersonalFieldKey =
   | 'perceivedState'
   | 'intention'
   | 'experience'
-  | 'style';
+  | 'style'
+  | 'avoidTopics';
 
 export interface AiPersonalField {
   label: string;
@@ -67,7 +68,10 @@ const PERSONAL_FIELD_KEYS: AiPersonalFieldKey[] = [
   'intention',
   'experience',
   'style',
+  'avoidTopics',
 ];
+
+const FREE_TEXT_KEYS = new Set<AiPersonalFieldKey>(['recentSituation', 'avoidTopics']);
 
 /**
  * Corta entre palabras. El servidor vuelve a buscar señales de crisis en lo que recibe,
@@ -102,7 +106,7 @@ export function buildAiTransmissionData(
     if (excluded.has(field)) continue;
     const rawValue = getCheckInSummaryValue(field, checkIn);
     if (!rawValue) continue;
-    const value = field === 'recentSituation' ? truncateForAi(rawValue) : rawValue;
+    const value = FREE_TEXT_KEYS.has(field) ? truncateForAi(rawValue) : rawValue;
     personal.push({
       label: FIELD_LABELS[field],
       value,
