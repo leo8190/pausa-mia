@@ -67,8 +67,8 @@ Hay tres llaves separadas: el secreto `ANTHROPIC_API_KEY` en Fly (sin él, el se
 vende ni escribe con IA), el despliegue de los servidores y la variable `VITE_PACKS_ENABLED`
 de GitHub (sin ella, la web no muestra nada). No pasar a un paso si falla el anterior.
 
-1. **IA aprobada.** La prueba real de `docs/GUION_CON_IA.md` termina en verde y otro hilo da
-   el apto para encender.
+1. **IA aprobada: hecho.** Pasó la prueba real del 26/12/2026 (`docs/GUION_CON_IA.md`). Si
+   después cambian los pedidos, los modelos o la revisión, hay que repetirla.
 2. **Mezclar** el cambio de `fly.toml`, `voice-service/fly.toml` y la política de privacidad,
    con la fecha de vigencia de ese día. Si el encendido no sigue enseguida, no mezclar: la
    política ya habla en presente y el próximo despliegue de la voz sube el cupo.
