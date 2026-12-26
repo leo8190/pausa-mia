@@ -52,6 +52,9 @@ export interface ScriptGenerationContext {
   signal?: AbortSignal;
 }
 
+/** 3 s más que el tope del servidor (`totalTimeoutMs` en server/aiScript.mjs). */
+export const aiWaitMs = (duration: number) => (duration >= 10 ? 45000 : 30000);
+
 function checkCancellation(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException('Preparation cancelled', 'AbortError');
 }
@@ -143,7 +146,7 @@ export class AiScriptProvider implements ScriptProvider {
     const request = new AbortController();
     const cancel = () => request.abort();
     context.signal?.addEventListener('abort', cancel, { once: true });
-    const timeout = setTimeout(cancel, 30000);
+    const timeout = setTimeout(cancel, aiWaitMs(payload.operational.duration));
     let discarded = false;
     try {
       const send = () =>

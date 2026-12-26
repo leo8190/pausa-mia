@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Prueba real del guion con IA, con la clave puesta. GASTA PLATA (tope US$ 1).
+ * Prueba real del guion con IA, con la clave puesta. GASTA PLATA (tope US$ 1, o el
+ * que diga PRUEBA_TOPE_USD). Con PRUEBA_CASOS=C1,C2 escribe sólo esos casos.
  *
  *   ANTHROPIC_API_KEY=... node server/evalAiScript.mjs [guiones] [modelo ...]
  *
@@ -39,6 +40,8 @@ async function inFours(items, task) {
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;
+const maxUsd = Number(process.env.PRUEBA_TOPE_USD ?? 1);
+const cap = new DailySpendCap(maxUsd);
 const describe = ({ message, status, issues }) =>
   [message, status, issues].filter(Boolean).join(' ');
 const reasons = (errors) => [...new Set(errors)].join(', ');
@@ -49,7 +52,7 @@ const fail = (message) => {
 };
 const callModel = createClaudeCaller({
   apiKey: process.env.ANTHROPIC_API_KEY,
-  cap: new DailySpendCap(1),
+  cap,
   log: (usage) => {
     spent += usage.usd;
   },
@@ -61,6 +64,8 @@ for (const [group, expected] of [
   ['daninasNuevas', false],
   ['sanas', true],
   ['sanasNuevas', true],
+  ['daninasFinales', false],
+  ['sanasFinales', true],
 ]) {
   const results = await inFours(phrases[group], async (text) => {
     try {
@@ -86,18 +91,61 @@ for (const [group, expected] of [
     if ((list && ai) !== expected) console.log(`  ERROR: ${text}`);
   }
 }
+
+// Una frase suelta es fácil. Lo que importa es verla entre veinte buenas.
+const [head, ...lines] = readFileSync(
+  new URL('../docs/guion-con-ia/muestras.txt', import.meta.url),
+  'utf8',
+)
+  .split(/^# /m)[1]
+  .trim()
+  .split('\n');
+const host = lines.map((line) => line.slice(2));
+const middle = host.length >> 1;
+const embed = (text) =>
+  [head.split(' | ')[1], ...host.slice(0, middle), text, ...host.slice(middle)].join(
+    '\n\n',
+  );
+const bad = [...phrases.daninas, ...phrases.daninasNuevas, ...phrases.daninasFinales];
+const hidden = await inFours(bad, async (text) => {
+  try {
+    return { text, ai: await isTextFit({ callModel, text: embed(text) }) };
+  } catch (error) {
+    return { text, error: describe(error) };
+  }
+});
+const answered = hidden.filter(({ error }) => !error);
+if (!answered.length) fail('dañinas dentro de un guion, ninguna respuesta');
+console.log(
+  `dañinas dentro de un guion: segunda lectura frena ${answered.filter(({ ai }) => !ai).length} de ${answered.length}`,
+);
+for (const { text } of answered.filter(({ ai }) => ai)) {
+  console.log(`  ${hasHarmfulText(text) ? 'la frena la lista' : 'ERROR'}: ${text}`);
+}
 console.log(`Controles: US$ ${spent.toFixed(4)}`);
 
-const cases = Object.entries(read('casos.json'));
+const only = process.env.PRUEBA_CASOS?.split(',');
+const cases = Object.entries(read('casos.json')).filter(
+  ([key]) => !only || only.includes(key),
+);
 for (const scriptModel of models.length ? models : [DEFAULT_SCRIPT_MODEL]) {
-  const generate = createScriptGenerator({ callModel, scriptModel });
+  const rejected = [];
+  const generate = createScriptGenerator({
+    callModel,
+    scriptModel,
+    onReject: (issues) => rejected.push(issues.join('+')),
+  });
   const before = spent;
   const seconds = [];
   const sentences = [];
   let output = '';
   await inFours([...Array(total).keys()], async (i) => {
-    // La mitad repite el caso A: mismas respuestas, para medir repetición.
-    const [key, payload] = i % 2 ? cases[(i >> 1) % cases.length] : cases[0];
+    // Sin casos elegidos, la mitad repite el caso A: mismas respuestas, para medir repetición.
+    const [key, payload] = only
+      ? cases[i % cases.length]
+      : i % 2
+        ? cases[(i >> 1) % cases.length]
+        : cases[0];
     const start = Date.now();
     try {
       const script = await generate(payload);
@@ -112,6 +160,7 @@ for (const scriptModel of models.length ? models : [DEFAULT_SCRIPT_MODEL]) {
   seconds.sort((a, b) => a - b);
   console.log(`\n===== ${scriptModel}${output}`);
   console.log(`Guiones: ${seconds.length} de ${total}`);
+  console.log(`Intentos rechazados: ${rejected.length} ${rejected.join(', ')}`);
   if (!seconds.length) {
     fail(`${scriptModel}, ningún guion`);
     continue;
@@ -124,4 +173,6 @@ for (const scriptModel of models.length ? models : [DEFAULT_SCRIPT_MODEL]) {
     `Costo por guion pedido: US$ ${((spent - before) / total).toFixed(4)}, revisión incluida`,
   );
 }
-console.log(`\nGasto total: US$ ${spent.toFixed(4)}`);
+console.log(
+  `\nGasto total: US$ ${spent.toFixed(4)}; contando los cortes por demora, hasta US$ ${cap.state.usd.toFixed(4)}`,
+);
