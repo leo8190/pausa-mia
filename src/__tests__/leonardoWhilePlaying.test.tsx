@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
+import recordedPhrases from '../lib/recordedPhrases.json';
 import { LeonardoVoiceError, type LeonardoAudio } from '../lib/leonardoVoice';
 
 const synthesize = vi.hoisted(() => vi.fn());
@@ -41,7 +42,7 @@ let pending: {
   fail: (e: Error) => void;
 }[];
 const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-const deliver = async (part = {}) => {
+const deliver = async (part: object = { remainingChars: 9999 }) => {
   pending.shift()!.done(part);
   await flush();
 };
@@ -92,7 +93,9 @@ describe('la voz de Leonardo se prepara mientras suena', () => {
 
     for (let i = 0; i < 4; i++) await finishPart();
     expect(FakeAudio.played).toHaveLength(4);
+    expect(player.current.state.waiting).toBe(true);
     await deliver();
+    expect(player.current.state.waiting).toBe(false);
     expect(FakeAudio.played).toHaveLength(5);
     expect(player.current.state.currentSegmentIndex).toBe(4);
 
@@ -192,6 +195,20 @@ describe('la voz de Leonardo se prepara mientras suena', () => {
     });
     expect(FakeAudio.played).toEqual([]);
     expect(synthesize).toHaveBeenCalledOnce();
+  });
+
+  it('si empieza con una frase grabada, espera a conocer el cupo', async () => {
+    const hook = renderHook(() => useLeonardoVoicePlayer());
+    const recorded = { text: recordedPhrases[0], pauseAfterMs: 1000 };
+    act(() => hook.result.current.play([recorded, ...items], true));
+    await deliver({});
+    expect(FakeAudio.played).toEqual([]);
+    await deliver({ remainingChars: 5 });
+    expect(FakeAudio.played).toEqual([]);
+    expect(hook.result.current.state).toMatchObject({
+      status: 'error',
+      error: expect.stringContaining('llegó a su límite'),
+    });
   });
 
   it('si el servicio pide esperar, espera y repite esa parte', async () => {

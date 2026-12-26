@@ -76,6 +76,8 @@ export function useLeonardoVoicePlayer() {
     currentSegmentIndex: 0,
     completed: 0,
     error: null as string | null,
+    /** Suena, pero la parte que sigue todavía no llegó. */
+    waiting: false,
   });
   const [nativeReady, setNativeReady] = useState(!native);
   const request = useRef<string | null>(null);
@@ -199,6 +201,7 @@ export function useLeonardoVoicePlayer() {
         between.current = true;
         if (prepareError.current === null) {
           waiting.current = i;
+          setState((p) => ({ ...p, waiting: true }));
           return;
         }
         const error = prepareError.current;
@@ -239,7 +242,12 @@ export function useLeonardoVoicePlayer() {
           // También se sigue desde los controles del reproductor o los auriculares.
           if (!player.paused) paused.current = false;
           markStarted(i);
-          setState((p) => ({ ...p, status: 'playing', currentSegmentIndex: i }));
+          setState((p) => ({
+            ...p,
+            status: 'playing',
+            currentSegmentIndex: i,
+            waiting: false,
+          }));
         }
       };
       player.onpause = () => {
@@ -339,9 +347,11 @@ export function useLeonardoVoicePlayer() {
         currentSegmentIndex: 0,
         completed: cache.current.length,
         error: null,
+        waiting: false,
       });
       void (async () => {
         let started = false;
+        let balanceKnown = false;
         try {
           if (
             !items.length ||
@@ -377,7 +387,8 @@ export function useLeonardoVoicePlayer() {
               // missing parts without generating the successful ones again.
               cache.current.push(...results.map(({ audio }) => audio));
               setState((p) => ({ ...p, completed: cache.current.length }));
-              // Si hoy no alcanza para lo que falta, se avisa antes de empezar.
+              // Si hoy no alcanza para lo que falta, se avisa antes de empezar. Las frases
+              // grabadas no informan el saldo: se espera a una que sí.
               const missing = charsToGenerate(
                 items.slice(cache.current.length).map((p) => p.text),
               );
@@ -387,11 +398,13 @@ export function useLeonardoVoicePlayer() {
                 )
               )
                 throw limitReachedError();
+              balanceKnown ||= results.some((r) => r.remainingChars !== undefined);
               if (started) {
                 if (waiting.current !== null && !paused.current)
                   playBrowser(waiting.current);
               } else if (
                 !native &&
+                (balanceKnown || missing === 0) &&
                 cache.current.length < items.length &&
                 cache.current.length >= from + READY_TO_START
               ) {
