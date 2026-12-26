@@ -259,3 +259,8 @@ summary,
     color-scheme: light;
   }
 }
+
+.welcome-guides a {
+  display: inline-block;
+  padding: 12px 2px;
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useAddToHome } from '../hooks/useAddToHome';
 import {
@@ -7,7 +7,7 @@ import {
   collectionCheckInFields,
   type CollectionCheckInFields,
 } from '../lib/collections';
-import { giftFromSearch, giftMinutes } from '../lib/giftPause';
+import { giftFromSearch, giftMinutes, isGuideLink } from '../lib/giftPause';
 import { isCheckInComplete } from '../lib/session';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { AccountPanel } from './AccountPanel';
@@ -17,6 +17,14 @@ import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 /** Primera pausa de quien llega sin haber elegido nada: corta y para principiantes. */
 const FIRST_PAUSE = COLLECTIONS.find((preset) => preset.id === 'principiantes')!;
+
+/** Guías escritas de public/: también son la puerta de entrada desde los buscadores. */
+const GUIDES = [
+  ['meditacion-de-un-minuto', 'un minuto'],
+  ['meditacion-para-principiantes', 'primera vez'],
+  ['meditacion-para-dormir', 'antes de dormir'],
+  ['meditacion-en-el-trabajo', 'en el trabajo'],
+] as const;
 
 const formatMinutes = (minutes: number) => `${minutes} min`;
 
@@ -32,10 +40,13 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
 
   const { checkIn } = sessionApi.session;
   const [gift] = useState(() => giftFromSearch(window.location.search));
+  const [fromGuide] = useState(() => isGuideLink(window.location.search));
   const canRepeat = !gift && isCheckInComplete(checkIn);
   const mainPause = gift ?? (canRepeat ? checkIn : FIRST_PAUSE);
   const mainLabel = gift
-    ? 'Escuchar mi regalo'
+    ? fromGuide
+      ? 'Escuchar ahora'
+      : 'Escuchar mi regalo'
     : canRepeat
       ? 'Repetir mi pausa'
       : 'Empezar ahora';
@@ -49,14 +60,16 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
     <StepLayout
       title={
         gift
-          ? 'Te regalaron una pausa'
+          ? fromGuide
+            ? gift.title
+            : 'Te regalaron una pausa'
           : guestCount > 0
             ? 'Qué bueno que volviste'
             : 'Pará un minuto'
       }
       lead={
         gift
-          ? `«${gift.title}», una meditación guiada de ${giftMinutes(gift)}${usesLeonardo ? ', con la voz de Leonardo generada con IA' : ''}. Gratis y sin cuenta.`
+          ? `${fromGuide ? 'Una' : `«${gift.title}», una`} meditación guiada de ${giftMinutes(gift)}${usesLeonardo ? ', con la voz de Leonardo generada con IA' : ''}. Gratis y sin cuenta.`
           : usesLeonardo
             ? 'Una meditación guiada en español, con la voz de Leonardo generada con IA. Gratis y sin cuenta.'
             : 'Una meditación guiada en español. Gratis y sin cuenta.'
@@ -167,6 +180,15 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
             </button>
           ))}
         </div>
+        <p className="field-hint welcome-guides">
+          ¿Sin audio? Hacela leyendo:{' '}
+          {GUIDES.map(([path, label], index) => (
+            <Fragment key={path}>
+              {index > 0 && ' · '}
+              <a href={`${import.meta.env.BASE_URL}${path}/`}>{label}</a>
+            </Fragment>
+          ))}
+        </p>
       </section>
 
       <WhoMakesThis />

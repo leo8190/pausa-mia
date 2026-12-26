@@ -35,6 +35,7 @@ const COUNTER_SOURCES = new Set([
   'okara',
   'newsletter',
   'shared',
+  'buscador',
 ]);
 
 const NAMESPACE_PATTERN = /^[A-Za-z0-9_.-]{3,64}$/;

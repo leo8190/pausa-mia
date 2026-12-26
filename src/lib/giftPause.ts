@@ -49,6 +49,11 @@ export function giftFor(checkIn: CollectionCheckInFields): CollectionPreset {
   );
 }
 
+/** Las guías escritas (public/meditacion-*) abren una pausa, pero nadie la regaló. */
+export function isGuideLink(search: string): boolean {
+  return new URLSearchParams(search).get('pm_source') === 'buscador';
+}
+
 export function giftUrl(preset: CollectionPreset): string {
   return `${SITE_URL}?${GIFT_PARAM}=${GIFT_NAMES[preset.id]}&pm_source=shared`;
 }
