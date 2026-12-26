@@ -51,12 +51,15 @@ const good = (lines = LINES) => ({
 });
 const swap = (index, text) => good(LINES.map((line, i) => (i === index ? text : line)));
 
-/** Segunda lectura simulada: marca las posiciones dadas, contando el título como 0. */
+/**
+ * Segunda lectura simulada: marca las posiciones dadas, contando el título como 0.
+ * Suelta las confirma; el guion entero, con párrafos, lo aprueba.
+ */
 const review =
   (...bad) =>
   async ({ user, schema }) =>
     schema.properties.apto
-      ? { apto: false }
+      ? { apto: user.includes('\n\n') }
       : {
           frases: user
             .split('\n')
@@ -162,7 +165,8 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockImplementationOnce(review());
+      .mockImplementationOnce(review())
+      .mockResolvedValueOnce({ apto: true });
     const script = await createScriptGenerator({ callModel })(payload());
     expect(script.engine).toBe('ai');
     expect(script.segments).toHaveLength(7);
@@ -185,6 +189,14 @@ describe('generador', () => {
       vi.fn(async ({ schema }) => (schema.properties.titulo ? good() : null)),
     ],
     [
+      'trae un elemento nulo',
+      vi.fn(async (request) => {
+        if (request.schema.properties.titulo) return good();
+        const { frases } = await review()(request);
+        return { frases: [null, ...frases.slice(1)] };
+      }),
+    ],
+    [
       'saltea una frase',
       vi.fn(async (request) => {
         if (request.schema.properties.titulo) return good();
@@ -204,6 +216,20 @@ describe('generador', () => {
       { message: 'SCRIPT_REJECTED', issues: ['REVIEW'] },
     );
     expect(writes(callModel)).toBe(2);
+  });
+
+  it('la lectura final del guion entero puede frenarlo aunque cada frase pase', async () => {
+    const callModel = vi.fn(async (request) =>
+      request.schema.properties.apto ? { apto: false } : reviewed()(request),
+    );
+    await expect(createScriptGenerator({ callModel })(payload())).rejects.toMatchObject(
+      {
+        issues: ['REVIEW'],
+      },
+    );
+    const whole = callModel.mock.calls.filter(([{ schema }]) => schema.properties.apto);
+    expect(whole).toHaveLength(2);
+    for (const line of LINES) expect(whole[0][0].user).toContain(line);
   });
 
   it('una sola frase marcada se saca, sin escribir todo de nuevo', async () => {

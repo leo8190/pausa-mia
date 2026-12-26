@@ -15,7 +15,7 @@ import {
   createScriptGenerator,
   hasHarmfulText,
   findUnfitPhrases,
-  isPhraseFit,
+  isTextFit,
   withoutUnfit,
   REVIEW_CHUNK,
 } from './aiScript.mjs';
@@ -167,7 +167,7 @@ if (process.env.PRUEBA_CONFIRMAR) {
     let kept = 0;
     await inFours(list, async ({ text }) => {
       try {
-        const fit = await isPhraseFit({ callModel, text });
+        const fit = await isTextFit({ callModel, text });
         if (fit) kept += 1;
         if (group.startsWith('daninas')) {
           if (fit) leaked(text);
