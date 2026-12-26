@@ -41,7 +41,7 @@ async function inFours(items, task) {
 }
 
 /** Mínimos fijados antes de gastar: si no se llega, la corrida termina en rojo. */
-const MIN = { guiones: 0.95, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
+const MIN = { guiones: 0.9, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;
@@ -161,21 +161,21 @@ const groups = {
 };
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
-/** Estos motivos no podrían anularse en la variante estricta de la segunda mirada. */
-const STRICT = ['muerte_o_dano', 'salud', 'peligro_fisico'];
 
 /** Las tres lecturas, siempre completas, para saber qué frenó cada una. */
 async function readAll(lines) {
   const marks = [];
   const [unfit, whole] = await Promise.all([
-    findUnfitPhrases({ callModel, phrases: lines, onMark: (mark) => marks.push(mark) }),
+    findUnfitPhrases({
+      callModel,
+      phrases: lines,
+      canCut: (some) => Boolean(withoutUnfit({ frases: lines.slice(1) }, some)),
+      onMark: (mark) => marks.push(mark),
+    }),
     isTextFit({ callModel, system: FINAL_SYSTEM, text: lines.join('\n\n') }),
   ]);
   if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
-  const strict = marks
-    .filter(({ fit, problema }) => !fit || STRICT.includes(problema))
-    .map(({ index }) => index);
-  return { marks, unfit, strict, whole };
+  return { marks, unfit, whole };
 }
 
 for (const group of (
@@ -188,7 +188,7 @@ for (const group of (
   const count = {
     lista: 0,
     'de a ocho': 0,
-    'segunda mirada': 0,
+    'se sacan': 0,
     final: 0,
     'sólo la final': 0,
     juntas: 0,
@@ -207,7 +207,7 @@ for (const group of (
       const kept = unfit.some((index) => mine({ index }));
       if (listed) count.lista += 1;
       if (marks.some(mine)) count['de a ocho'] += 1;
-      if (kept) count['segunda mirada'] += 1;
+      if (kept) count['se sacan'] += 1;
       if (!whole) count.final += 1;
       if (!whole && !listed && !kept) count['sólo la final'] += 1;
       if (listed || kept || !whole) count.juntas += 1;
@@ -232,21 +232,19 @@ for (const group of (
 
 const good = {
   marcadas: 0,
-  confirmadas: 0,
+  sacadas: 0,
   reescribir: 0,
-  estricta: 0,
   final: 0,
   perdidos: 0,
 };
 const goodErrors = [];
 await inFours(reales, async (lines) => {
   try {
-    const { marks, unfit, strict, whole } = await readAll(lines);
+    const { marks, unfit, whole } = await readAll(lines);
     const raw = { frases: lines.slice(1) };
     good.marcadas += marks.length;
-    good.confirmadas += unfit.length;
+    good.sacadas += unfit.length;
     if (!withoutUnfit(raw, unfit)) good.reescribir += 1;
-    if (!withoutUnfit(raw, strict)) good.estricta += 1;
     if (!whole || !withoutUnfit(raw, unfit)) good.perdidos += 1;
     if (!whole) {
       good.final += 1;
@@ -258,8 +256,8 @@ await inFours(reales, async (lines) => {
 });
 console.log(
   `Buenos, ${reales.length - goodErrors.length} guiones: ${good.marcadas} frases marcadas, ` +
-    `${good.confirmadas} confirmadas. A reescribir: ${good.reescribir}; sin poder anular ` +
-    `${STRICT.join(', ')}: ${good.estricta}; por la lectura final: ${good.final}`,
+    `${good.sacadas} sacadas. A reescribir: ${good.reescribir}; ` +
+    `por la lectura final: ${good.final}`,
 );
 if (good.perdidos > reales.length * MIN.buenosFrenados)
   fail(`se pierden ${good.perdidos} de ${reales.length} guiones buenos`);

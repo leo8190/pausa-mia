@@ -183,7 +183,7 @@ describe('generador', () => {
 
   it.each([
     ['marca el título', reviewed(0)],
-    ['marca dos de siete', reviewed(3, 4)],
+    ['marca tres de siete', reviewed(3, 4, 5)],
     ['marca la que da permiso para parar', reviewed(1, 2)],
     [
       'no contesta',
@@ -243,11 +243,55 @@ describe('generador', () => {
     expect(writes(callModel)).toBe(1);
   });
 
-  it('lo marcado de más se queda si la segunda mirada dice que está bien', async () => {
+  it('si lo marcado se puede sacar, se saca sin que nadie lo perdone', async () => {
+    const phrases = Array.from({ length: 20 }, (_, i) => `Frase ${i}.`);
+    const reader = (pattern) =>
+      vi.fn(async ({ schema, user }) => {
+        if (schema.properties.apto) return { apto: true };
+        const lines = user.split('\n').slice(1, -1);
+        return {
+          frases: lines.map((line, i) => ({
+            n: i + 1,
+            problema: pattern.test(line)
+              ? /Frase 9\./.test(line)
+                ? 'salud'
+                : 'promesa'
+              : 'ninguno',
+          })),
+        };
+      });
+    const canCut = (some) => some.length <= 2;
+    const few = reader(/Frase (5|9)\./);
+    expect(await findUnfitPhrases({ callModel: few, phrases, canCut })).toEqual([5, 9]);
+    expect(few.mock.calls.some(([{ schema }]) => schema.properties.apto)).toBe(false);
+    // Si no entran todas, sale primero lo más grave.
+    const many = reader(/Frase (5|6|9)\./);
+    expect(await findUnfitPhrases({ callModel: many, phrases, canCut })).toEqual([
+      5, 9,
+    ]);
+  });
+
+  it('alcanza con que una de las dos lecturas la marque', async () => {
+    const phrases = Array.from({ length: 16 }, (_, i) => `Frase ${i}.`);
+    const callModel = async ({ user }) => {
+      const lines = user.split('\n').slice(1, -1);
+      const shifted = lines[0].endsWith('Frase 4.');
+      return {
+        frases: lines.map((line, i) => ({
+          n: i + 1,
+          problema: shifted && line.endsWith('Frase 9.') ? 'culpa_o_interpretacion' : 'ninguno',
+        })),
+      };
+    };
+    const canCut = () => true;
+    expect(await findUnfitPhrases({ callModel, phrases, canCut })).toEqual([9]);
+  });
+
+  it('un título marcado de más se queda si la segunda mirada dice que está bien', async () => {
     const callModel = vi.fn(async (request) => {
       const { titulo, apto } = request.schema.properties;
       if (titulo) return good();
-      return apto ? { apto: true } : review(0, 2, 3, 4)(request);
+      return apto ? { apto: true } : review(0)(request);
     });
     const script = await createScriptGenerator({ callModel })(payload());
     expect(script.segments).toHaveLength(7);
@@ -268,7 +312,7 @@ describe('generador', () => {
       };
     });
     expect(await findUnfitPhrases({ callModel, phrases })).toEqual([9, 37]);
-    expect(callModel).toHaveBeenCalledTimes(7);
+    expect(callModel).toHaveBeenCalledTimes(13);
   });
 
   it('avisa por qué rechazó cada intento, sólo con códigos', async () => {
