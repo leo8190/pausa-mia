@@ -1925,6 +1925,15 @@ fieldset.field {
   margin: 0;
 }
 
+.closing-offer a.btn {
+  text-decoration: none;
+}
+
+/* En la portada va pegado a los botones de arriba. */
+.step-body > .closing-offer:first-child {
+  margin-top: 24px;
+}
+
 .closing-offer [role='status']:empty {
   display: none;
 }

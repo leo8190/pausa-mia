@@ -1,6 +1,8 @@
 import { Fragment, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useAddToHome } from '../hooks/useAddToHome';
+import { isReminderLink } from '../lib/reminder';
+import { ReminderCard } from './ReminderCard';
 import {
   COLLECTIONS,
   RAPIDA_1_MIN,
@@ -50,6 +52,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
     : canRepeat
       ? 'Repetir mi pausa'
       : 'Empezar ahora';
+  const [fromReminderLink] = useState(() => isReminderLink(window.location.search));
   const usesLeonardo = checkIn.voiceVariant === 'leonardo';
 
   const startPause = (fields: CollectionCheckInFields) => {
@@ -157,6 +160,8 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
         </>
       }
     >
+      {fromReminderLink && <ReminderCard sessionApi={sessionApi} arriving />}
+
       <section className="welcome-packs" aria-labelledby="welcome-packs-title">
         <h3 id="welcome-packs-title" className="welcome-packs-title">
           Otras pausas

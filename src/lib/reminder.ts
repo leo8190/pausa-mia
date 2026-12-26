@@ -6,9 +6,24 @@
  * calendario suele estar a la vista de otros.
  */
 const RETURN_URL = 'https://leo8190.github.io/pausa-mia/?pm_source=recordatorio';
+/** Abre la portada con el recordatorio a mano, para quien viene de otra app. */
+const REMINDER_PARAM = 'recordar';
+export const REMINDER_URL = `https://leo8190.github.io/pausa-mia/?${REMINDER_PARAM}=1`;
 const TITLE = 'Un rato para mí';
 const DETAILS = `Abrí tu pausa: ${RETURN_URL}`;
 const EVENT_MINUTES = 10;
+
+export function isReminderLink(search: string): boolean {
+  return new URLSearchParams(search).get(REMINDER_PARAM) === '1';
+}
+
+/** Al salir de la portada el enlace ya cumplió: recargar no vuelve a ofrecerlo. */
+export function removeReminderFromAddress(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(REMINDER_PARAM)) return;
+  url.searchParams.delete(REMINDER_PARAM);
+  window.history.replaceState(window.history.state, '', url);
+}
 
 /** Mañana a esta hora, redondeado para abajo a 5 minutos: nunca salta de día. */
 export function reminderDate(now = new Date()): Date {
