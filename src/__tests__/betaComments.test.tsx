@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BetaComments } from '../components/BetaComments';
 
-const EMAIL = 'leonardo23322@gmail.com';
+const EMAIL = 'leo@leonardoapollonio.com';
 const BODY =
   'Mi comentario sobre Pausa Mía:\n\n¿Pude abrir la página?\n¿Hasta dónde llegué: página, guion o audio?\n¿Qué mejoraría?\n\nNo incluyas datos personales, tu diario ni el guion generado.';
 

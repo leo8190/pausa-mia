@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-const CONTACT_EMAIL = 'leonardo23322@gmail.com';
+const CONTACT_EMAIL = 'leo@leonardoapollonio.com';
 const SUBJECT = 'Pausa Mía — contacto';
 const CONTACT_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(SUBJECT)}`;
 

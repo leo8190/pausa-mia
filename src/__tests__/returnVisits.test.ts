@@ -93,6 +93,7 @@ describe('el contador suma regresos sólo con permiso', () => {
     expect(keys()).toEqual([]);
     counter.setConsent(true, { includeCurrent: true });
     expect(keys()).toEqual([
+      'v1-inicio-directo',
       'v1-creada-directo',
       'v1-escuchada-directo',
       'v1-completa-directo',
@@ -100,7 +101,7 @@ describe('el contador suma regresos sólo con permiso', () => {
     ]);
     counter.setConsent(false);
     counter.setConsent(true, { includeCurrent: true });
-    expect(keys()).toHaveLength(4);
+    expect(keys()).toHaveLength(5);
   });
 
   it('con el permiso ya dado suma el regreso cuando empieza el audio', () => {
@@ -108,9 +109,10 @@ describe('el contador suma regresos sólo con permiso', () => {
     const { counter, keys } = setup();
     counter.setConsent(true);
     counter.count('script_generated');
-    expect(keys()).toEqual(['v1-creada-directo']);
+    expect(keys()).toEqual(['v1-inicio-directo', 'v1-creada-directo']);
     counter.count('audio_started');
     expect(keys()).toEqual([
+      'v1-inicio-directo',
       'v1-creada-directo',
       'v1-escuchada-directo',
       'v1-volvio-directo',

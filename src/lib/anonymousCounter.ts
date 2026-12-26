@@ -37,6 +37,14 @@ const COUNTER_SOURCES = new Set([
   'shared',
   'recordatorio',
   'buscador',
+  'iprofesional',
+  'wwwhatsnew',
+  'mindfulness',
+  'sysarmy',
+  'appstore',
+  'producthunt',
+  'alternativeto',
+  'shipitsoon',
 ]);
 
 const NAMESPACE_PATTERN = /^[A-Za-z0-9_.-]{3,64}$/;
@@ -119,6 +127,13 @@ export function createAnonymousCounter({
     }
   }
 
+  /** Una vez por pestaña. Incluye las pausas de un toque, que no pasan por el cuestionario. */
+  function countStart() {
+    if (!isActive() || started) return;
+    started = true;
+    hit('inicio');
+  }
+
   function countReturn() {
     if (isActive() && takeReturn()) hit('volvio');
   }
@@ -134,14 +149,13 @@ export function createAnonymousCounter({
     const milestone = COUNTER_MILESTONES[event];
     if (!milestone) return;
     if (milestone === 'inicio') {
-      if (!isActive() || started) return;
-      started = true;
-      hit(milestone);
+      countStart();
       return;
     }
     if (milestone === 'creada') {
       reached = new Set();
       counted = new Set();
+      countStart();
     } else if (!reached.has('creada')) {
       return;
     }
@@ -159,6 +173,7 @@ export function createAnonymousCounter({
     if (consented === next) return;
     consented = next;
     if (consented && includeCurrent) {
+      if (reached.has('creada')) countStart();
       reached.forEach(countInPractice);
       countReturn();
     }

@@ -74,7 +74,7 @@ describe('FeedbackStep repeat choice', () => {
       screen.getByRole('link', { name: 'Escribir comentario por correo' }),
     ).toHaveAttribute(
       'href',
-      expect.stringContaining('mailto:leonardo23322@gmail.com?'),
+      expect.stringContaining('mailto:leo@leonardoapollonio.com?'),
     );
     expect(
       screen.getByRole('button', { name: 'Copiar dirección de contacto' }),

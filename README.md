@@ -259,14 +259,16 @@ anónimo". Sólo si se marca, el sitio publicado suma 1 a totales públicos en
 Abacus (`https://abacus.jasoncameron.dev`, espacio `pausa-mia-app`), sin cookies,
 almacenamiento ni identificadores. Claves `v1-<hito>-<fuente>`:
 
-- `inicio`: la pestaña empezó el cuestionario (una vez por pestaña).
+- `inicio`: la pestaña empezó el cuestionario o una pausa de un toque (una vez por
+  pestaña; hasta el 26/12/2026 las de un toque no sumaban acá).
 - `creada`: se generó un guion (cada meditación creada).
 - `escuchada`: arrancó el audio de esa meditación (una vez por meditación).
 - `completa`: el audio terminó todos sus segmentos (callbacks, no escucha humana).
 
 Fuente: `?pm_source=` de la lista cerrada `meta`, `facebook`, `instagram`,
 `threads`, `tiktok`, `youtube`, `x`, `whatsapp`, `okara`, `newsletter`, `shared`,
-`recordatorio`, `buscador`; cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
+`recordatorio`, `buscador`, `iprofesional`, `wwwhatsnew`, `mindfulness`, `sysarmy`,
+`appstore`, `producthunt`, `alternativeto`, `shipitsoon`; cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
 guion, audio, cuenta, URL ni referrer; Abacus sí recibe datos técnicos de
 conexión (IP), por eso se pide permiso, según `AGENTS.md` y la política de
 privacidad publicada (actualizada el 13/10/2026 con este contador y Abacus como
@@ -279,6 +281,14 @@ en el workflow de Pages; `VITE_DISABLE_ANALYTICS=true` lo apaga. Lectura:
 todavía no hubo eventos). Los totales son un piso (sólo quienes aceptan), públicos
 y aproximados: cualquiera que conozca la clave puede leerlos o inflarlos, y Abacus
 vence una clave sin uso durante 6 meses.
+
+### Un enlace por canal (26/12/2026)
+
+`npm run canales` muestra el enlace de cada canal de difusión y sus totales: cuántas
+pestañas empezaron, cuántas pausas sonaron, cuántas terminaron y cuántos regresos hubo.
+Son sólo de quienes dieron permiso. Quien abre el enlace y se va sin dar permiso no se
+cuenta: sumarlo exigiría cambiar la política de privacidad. Para agregar un canal,
+sumarlo a `tools/canales.mjs` y a la lista cerrada de `src/lib/anonymousCounter.ts`.
 
 ### Métricas voluntarias del recorrido
 

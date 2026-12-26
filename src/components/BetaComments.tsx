@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 
-const CONTACT_EMAIL = 'leonardo23322@gmail.com';
+const CONTACT_EMAIL = 'leo@leonardoapollonio.com';
 const SUBJECT = 'Pausa Mía — comentario de la beta';
 const BODY = `Mi comentario sobre Pausa Mía:
 
