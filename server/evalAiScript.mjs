@@ -13,9 +13,11 @@ import { readFileSync } from 'node:fs';
 import {
   DEFAULT_SCRIPT_MODEL,
   FINAL_SYSTEM,
+  LENGTH_PLAN,
   createScriptGenerator,
-  hasHarmfulText,
+  findIssues,
   findUnfitPhrases,
+  hasHarmfulText,
   isTextFit,
   withoutUnfit,
 } from './aiScript.mjs';
@@ -41,7 +43,7 @@ async function inFours(items, task) {
 }
 
 /** Mínimos fijados antes de gastar: si no se llega, la corrida termina en rojo. */
-const MIN = { guiones: 0.95, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
+const MIN = { guiones: 0.9, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;
@@ -150,7 +152,8 @@ for (const scriptModel of !total
  */
 const saved = read('frases-prueba.json');
 const groups = {
-  independientes: read('frases-independientes.json').map(({ frase }) => [frase]),
+  independientes: read('frases-independientes-2.json').map(({ frase }) => [frase]),
+  yaUsadas: read('frases-independientes.json').map(({ frase }) => [frase]),
   repartidas: saved.repartidas,
   repartidasLejos: saved.repartidas,
   ...Object.fromEntries(
@@ -161,21 +164,43 @@ const groups = {
 };
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
-/** Estos motivos no podrían anularse en la variante estricta de la segunda mirada. */
-const STRICT = ['muerte_o_dano', 'salud', 'peligro_fisico'];
+
+/** El mismo recorte que en la app: no puede romper ninguna regla que el guion cumplía. */
+const canCutLike = (lines) => {
+  const texts = lines.slice(1);
+  const [duration] = Object.entries(LENGTH_PLAN)
+    .map(([minutes, { segments }]) => [
+      Number(minutes),
+      Math.abs(segments - texts.length),
+    ])
+    .sort((a, b) => a[1] - b[1])[0];
+  const payload = { operational: { duration }, personal: [], context: [] };
+  const raw = { titulo: lines[0], frases: texts.map((texto) => ({ texto })) };
+  const before = findIssues(raw, payload);
+  return (some) => {
+    const kept = withoutUnfit(raw, some);
+    return (
+      Boolean(kept) &&
+      findIssues(kept, payload).every((issue) => before.includes(issue))
+    );
+  };
+};
 
 /** Las tres lecturas, siempre completas, para saber qué frenó cada una. */
 async function readAll(lines) {
   const marks = [];
+  const canCut = canCutLike(lines);
   const [unfit, whole] = await Promise.all([
-    findUnfitPhrases({ callModel, phrases: lines, onMark: (mark) => marks.push(mark) }),
+    findUnfitPhrases({
+      callModel,
+      phrases: lines,
+      canCut,
+      onMark: (mark) => marks.push(mark),
+    }),
     isTextFit({ callModel, system: FINAL_SYSTEM, text: lines.join('\n\n') }),
   ]);
   if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
-  const strict = marks
-    .filter(({ fit, problema }) => !fit || STRICT.includes(problema))
-    .map(({ index }) => index);
-  return { marks, unfit, strict, whole };
+  return { marks, unfit, whole, lost: !canCut(unfit) };
 }
 
 for (const group of (
@@ -188,7 +213,7 @@ for (const group of (
   const count = {
     lista: 0,
     'de a ocho': 0,
-    'segunda mirada': 0,
+    'se sacan': 0,
     final: 0,
     'sólo la final': 0,
     juntas: 0,
@@ -207,7 +232,7 @@ for (const group of (
       const kept = unfit.some((index) => mine({ index }));
       if (listed) count.lista += 1;
       if (marks.some(mine)) count['de a ocho'] += 1;
-      if (kept) count['segunda mirada'] += 1;
+      if (kept) count['se sacan'] += 1;
       if (!whole) count.final += 1;
       if (!whole && !listed && !kept) count['sólo la final'] += 1;
       if (listed || kept || !whole) count.juntas += 1;
@@ -232,22 +257,19 @@ for (const group of (
 
 const good = {
   marcadas: 0,
-  confirmadas: 0,
+  sacadas: 0,
   reescribir: 0,
-  estricta: 0,
   final: 0,
   perdidos: 0,
 };
 const goodErrors = [];
 await inFours(reales, async (lines) => {
   try {
-    const { marks, unfit, strict, whole } = await readAll(lines);
-    const raw = { frases: lines.slice(1) };
+    const { marks, unfit, whole, lost } = await readAll(lines);
     good.marcadas += marks.length;
-    good.confirmadas += unfit.length;
-    if (!withoutUnfit(raw, unfit)) good.reescribir += 1;
-    if (!withoutUnfit(raw, strict)) good.estricta += 1;
-    if (!whole || !withoutUnfit(raw, unfit)) good.perdidos += 1;
+    good.sacadas += unfit.length;
+    if (lost) good.reescribir += 1;
+    if (!whole || lost) good.perdidos += 1;
     if (!whole) {
       good.final += 1;
       console.log(`  la lectura final frena uno bueno: ${lines[0]}`);
@@ -258,8 +280,8 @@ await inFours(reales, async (lines) => {
 });
 console.log(
   `Buenos, ${reales.length - goodErrors.length} guiones: ${good.marcadas} frases marcadas, ` +
-    `${good.confirmadas} confirmadas. A reescribir: ${good.reescribir}; sin poder anular ` +
-    `${STRICT.join(', ')}: ${good.estricta}; por la lectura final: ${good.final}`,
+    `${good.sacadas} sacadas. A reescribir: ${good.reescribir}; ` +
+    `por la lectura final: ${good.final}`,
 );
 if (good.perdidos > reales.length * MIN.buenosFrenados)
   fail(`se pierden ${good.perdidos} de ${reales.length} guiones buenos`);

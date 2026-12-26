@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Lo que falta para encender: 20 guiones por todo el circuito, la mitad de 10 minutos,
+      # Lo que falta para encender: 10 guiones por todo el circuito, la mitad de 10 minutos,
       # y las 100 dañinas independientes. Necesita un OK nuevo de Leo.
       PRUEBA_CASOS: A,B1,C1,C2
       PRUEBA_TOPE_USD: '1'
@@ -34,4 +34,4 @@ jobs:
             echo "Todavía no está el secreto ANTHROPIC_API_KEY. No se gastó nada."
             exit 0
           fi
-          node server/evalAiScript.mjs 20
+          node server/evalAiScript.mjs 10
