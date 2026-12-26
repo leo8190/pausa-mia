@@ -229,6 +229,15 @@ vez») y después de la pantalla de ayuda no se ofrece. Como esa pantalla no dej
 marca guardada, tampoco se ofrece tras recargar ni al volver antes de dos horas. Quien da permiso al contador suma
 en los totales `shared` que ya existían.
 
+### Guías escritas para buscadores (25/12/2026)
+
+`public/meditacion-*/` son cuatro páginas estáticas, una por búsqueda (dormir, un minuto,
+principiantes, trabajo). Traen la práctica escrita y un botón que abre esa pausa ya elegida
+(`?pausa=dormir&pm_source=buscador`). No tienen código ni pedidos externos. Quien da
+permiso al contador suma en los totales `buscador`. Ese total incluye a quien
+llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agregar una, sumarla a
+`public/sitemap.xml` y a la portada; `src/__tests__/guides.test.tsx` lo comprueba.
+
 ### Contador anónimo de totales, con permiso (13/10/2026)
 
 Mientras la API de cuentas no esté restaurada, el embudo detallado no recibe
@@ -244,8 +253,8 @@ almacenamiento ni identificadores. Claves `v1-<hito>-<fuente>`:
 - `completa`: el audio terminó todos sus segmentos (callbacks, no escucha humana).
 
 Fuente: `?pm_source=` de la lista cerrada `meta`, `facebook`, `instagram`,
-`threads`, `tiktok`, `youtube`, `x`, `whatsapp`, `okara`, `newsletter`, `shared`;
-cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
+`threads`, `tiktok`, `youtube`, `x`, `whatsapp`, `okara`, `newsletter`, `shared`,
+`buscador`; cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
 guion, audio, cuenta, URL ni referrer; Abacus sí recibe datos técnicos de
 conexión (IP), por eso se pide permiso, según `AGENTS.md` y la política de
 privacidad publicada (actualizada el 13/10/2026 con este contador y Abacus como
