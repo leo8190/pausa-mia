@@ -119,5 +119,7 @@ footer a {
 /* Teléfonos de ayuda: 44 px o más para tocar. */
 .help a {
   display: inline-block;
+  min-width: 44px;
   padding: 10px 4px;
+  text-align: center;
 }
