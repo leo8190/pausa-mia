@@ -82,8 +82,10 @@ de GitHub (sin ella, la web no muestra nada). No pasar a un paso si falla el ant
    api=https://pausa-mia-api.fly.dev/api/pack
    web='Origin: https://leo8190.github.io'
    json='Content-Type: application/json'
-   curl -s "$api/offer" -H "$web"   # {"enabled":true,"priceArs":4900,"credits":5}
+   curl -s "$api/offer" -H "$web"   # {"enabled":true,"sales":true,"priceArs":4900,"credits":5}
    ```
+
+   Lo que cuenta es `"sales":true`: `enabled` sigue en `true` aunque la venta esté en pausa.
 
 6. **Una compra real, todavía sin botón.** Quien paga tiene que usar otra cuenta de Mercado
    Pago: nadie puede pagarse a sí mismo.
