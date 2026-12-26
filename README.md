@@ -234,7 +234,8 @@ en los totales `shared` que ya existían.
 `public/meditacion-*/` son cuatro páginas estáticas, una por búsqueda (dormir, un minuto,
 principiantes, trabajo). Traen la práctica escrita y un botón que abre esa pausa ya elegida
 (`?pausa=dormir&pm_source=buscador`). No tienen código ni pedidos externos. Quien da
-permiso al contador suma en los totales `buscador`. Al agregar una, sumarla a
+permiso al contador suma en los totales `buscador`. Ese total incluye a quien
+llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agregar una, sumarla a
 `public/sitemap.xml` y a la portada; `src/__tests__/guides.test.tsx` lo comprueba.
 
 ### Contador anónimo de totales, con permiso (13/10/2026)

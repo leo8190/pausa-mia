@@ -7,10 +7,11 @@
   --text: #1c2623;
   --muted: #44524d;
   --border: #d7e0db;
-  --font: 'Avenir Next', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system,
+  --font:
+    'Avenir Next', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system,
     'Helvetica Neue', sans-serif;
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
-    Georgia, serif;
+  --font-display:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
 }
 * {
   box-sizing: border-box;
@@ -114,4 +115,9 @@ footer {
 }
 footer a {
   margin-right: 16px;
+}
+/* Teléfonos de ayuda: 44 px o más para tocar. */
+.help a {
+  display: inline-block;
+  padding: 10px 4px;
 }
