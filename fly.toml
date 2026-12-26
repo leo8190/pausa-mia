@@ -14,6 +14,14 @@ primary_region = "gru"
   # Sitio, espejo, app Android y app iPhone. Sin su origen, esa app no puede pedir voz ni cuenta.
   ACCOUNT_ALLOWED_ORIGINS = "https://leo8190.github.io,https://pausa-mia.pages.dev,https://localhost,capacitor://localhost"
   LEONARDO_GUESTS_ENABLED = "true"
+  # Guion con IA y paquete de 5. Nada de esto enciende solo: sin el secreto
+  # ANTHROPIC_API_KEY, la IA y la venta siguen apagadas.
+  AI_SCRIPT_ENGINE = "claude"
+  AI_SCRIPT_SPEND_PATH = "/data/ai-spend.json"
+  AI_SCRIPT_MAX_USD_PER_DAY = "1"
+  PACK_PRICE_ARS = "4900"
+  PACK_RETURN_URLS = "https://leo8190.github.io/pausa-mia/"
+  PACK_LEDGER_PATH = "/data/packs.json"
 
 [http_service]
   internal_port = 3001
