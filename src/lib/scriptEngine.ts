@@ -274,10 +274,11 @@ function buildArrivalBlock(
   checkIn: CheckInData,
   excluded: Set<string>,
   variant: VoiceVariant,
+  variation: number,
 ): { segments: ScriptSegment[]; detailSegments: DetailSegmentMap } {
   const detailSegments: DetailSegmentMap = {};
   const segments: ScriptSegment[] = [];
-  const seed = hashString(JSON.stringify(checkIn));
+  const seed = hashString(JSON.stringify(checkIn)) + variation;
 
   const openings =
     variant === 'es-AR'
@@ -314,7 +315,9 @@ function buildArrivalBlock(
   }
 
   const experience = checkIn.experience as Experience | '';
-  if (!excluded.has('experience') && experience) {
+  // «Si es tu primera vez…» deja de ser cierto cuando ya terminó una pausa.
+  const heardBefore = experience === 'primera-vez' && variation > 0;
+  if (!excluded.has('experience') && experience && !heardBefore) {
     const segment = toSegment(EXPERIENCE_ADAPTATION[experience], variant);
     segments.push(segment);
     addDetailSegment(detailSegments, 'experience', segment);
@@ -1008,6 +1011,44 @@ const STYLE_FOCUS: Record<MeditationStyle, TimedPhrase[]> = {
   ],
 };
 
+/**
+ * Otros órdenes de las mismas indicaciones, para que la pausa siguiente no repita la
+ * anterior. Están escritos a mano: «contá cuatro ciclos» va antes de «si contar se
+ * vuelve un trabajo».
+ */
+const STYLE_ORDERS: Record<MeditationStyle, number[][]> = {
+  'respiracion-natural': [
+    [4, 6, 7, 10, 11, 1, 0, 2, 5, 8, 3, 9],
+    [5, 8, 11, 2, 1, 3, 9, 0, 4, 6, 7, 10],
+  ],
+  // El recorrido siempre sube: sólo cambia dónde empieza (manos o espalda).
+  'recorrido-corporal': [
+    [3, 4, 5, 6, 7, 8, 9, 10, 11],
+    [5, 6, 7, 8, 9, 10, 11],
+  ],
+  'atencion-abierta': [
+    [5, 6, 7, 4, 8, 9, 10, 11, 0, 1, 2, 3],
+    [8, 9, 10, 11, 0, 3, 5, 6, 7, 1, 2, 4],
+  ],
+  autocompasion: [
+    [6, 7, 9, 11, 2, 1, 0, 3, 4, 5, 8, 10],
+    [5, 4, 8, 10, 3, 1, 2, 0, 6, 7, 9, 11],
+  ],
+};
+
+function styleFocusFor(
+  style: MeditationStyle,
+  duration: Duration,
+  variation: number,
+): TimedPhrase[] {
+  const phrases = STYLE_FOCUS[style];
+  const orders = STYLE_ORDERS[style];
+  const turn = variation % (orders.length + 1);
+  // En diez minutos hay tiempo para recorrer el cuerpo entero: no se saltea nada.
+  if (turn === 0 || (style === 'recorrido-corporal' && duration > 5)) return phrases;
+  return orders[turn - 1].map((index) => phrases[index]);
+}
+
 const INTENTION_FOCUS: Record<Intention, TimedPhrase[]> = {
   'calmar-ritmo': [
     {
@@ -1638,8 +1679,9 @@ function buildAutonomyBlock(variant: VoiceVariant, avoidTopics = ''): ScriptSegm
 function buildDistractionBlock(
   checkIn: CheckInData,
   variant: VoiceVariant,
+  variation: number,
 ): ScriptSegment[] {
-  const seed = hashString(checkIn.intention + checkIn.style);
+  const seed = hashString(checkIn.intention + checkIn.style) + variation;
   const reminders =
     variant === 'es-AR'
       ? [
@@ -1829,10 +1871,14 @@ interface FocusComposition {
   detailSegments: DetailSegmentMap;
 }
 
+/** Cuántas indicaciones de intención se avanza por pausa; con ocho, recorre todas. */
+const INTENTION_STEP = 3;
+
 function buildFocusComposition(
   checkIn: CheckInData,
   excluded: Set<string>,
   variant: VoiceVariant,
+  variation = 0,
 ): FocusComposition {
   const chosenStyle =
     !excluded.has('style') && checkIn.style ? (checkIn.style as MeditationStyle) : '';
@@ -1859,15 +1905,17 @@ function buildFocusComposition(
     addDetailSegment(detailSegments, 'experience', support);
   }
 
-  const stylePhrases = STYLE_FOCUS[practiceStyle].map((phrase) =>
-    toSegment(phrase, variant),
+  const stylePhrases = styleFocusFor(practiceStyle, checkIn.duration, variation).map(
+    (phrase) => toSegment(phrase, variant),
   );
   const intentionOverrideKey = intention ? `${practiceStyle}|${intention}` : '';
   const intentionSource =
     (intentionOverrideKey && INTENTION_FOCUS_BY_STYLE[intentionOverrideKey]) ||
     (intention ? INTENTION_FOCUS[intention] : undefined);
   const intentionPhrases = intentionSource
-    ? intentionSource.map((phrase) => toSegment(phrase, variant))
+    ? rotate(intentionSource, variation * INTENTION_STEP).map((phrase) =>
+        toSegment(phrase, variant),
+      )
     : [];
 
   return {
@@ -1890,8 +1938,10 @@ function rotate<T>(items: T[], seed: number): T[] {
 function buildCommonPhrases(
   checkIn: CheckInData,
   variant: VoiceVariant,
+  variation: number,
 ): ScriptSegment[] {
-  const seed = hashString(`${checkIn.moment}|${checkIn.style}|${checkIn.duration}`);
+  const seed =
+    hashString(`${checkIn.moment}|${checkIn.style}|${checkIn.duration}`) + variation;
   const orientationSource =
     checkIn.style === 'atencion-abierta'
       ? OPEN_FIELD_ORIENTATION_PHRASES
@@ -2103,10 +2153,19 @@ function isDevelopmentEnvironment(): boolean {
 // Generación
 // ---------------------------------------------------------------------------
 
+/** Pausas hasta volver a la primera: múltiplo de todos los turnos de abajo (2, 3, 4, 6, 8). */
+const VARIATION_CYCLE = 24;
+
 export interface GenerateScriptOptions {
   sessionProcessing: boolean;
   contextSources?: ContextSource[];
   engine?: ScriptEngineType;
+  /**
+   * Cuántas pausas terminó antes la persona: cambia qué frases fijas suenan y en qué
+   * orden. Con 0 el guion es el de siempre. El cierre no cambia: los otros cierres no
+   * están grabados con la voz de Leonardo y habría que generarlos (y pagarlos).
+   */
+  variation?: number;
 }
 
 export function generateScript(
@@ -2125,13 +2184,14 @@ export function generateScript(
   const duration = checkIn.duration;
   const contextSources = options.contextSources ?? [];
 
-  const arrival = buildArrivalBlock(checkIn, excluded, variant);
+  const variation = (options.variation ?? 0) % VARIATION_CYCLE;
+  const arrival = buildArrivalBlock(checkIn, excluded, variant, variation);
   const recognition = buildRecognitionBlock(checkIn, excluded, variant, contextSources);
   const avoidTopics = excluded.has('avoidTopics') ? '' : checkIn.avoidTopics;
   const autonomy = buildAutonomyBlock(variant, avoidTopics);
-  const focus = buildFocusComposition(checkIn, excluded, variant);
-  const distraction = buildDistractionBlock(checkIn, variant);
-  const common = buildCommonPhrases(checkIn, variant);
+  const focus = buildFocusComposition(checkIn, excluded, variant, variation);
+  const distraction = buildDistractionBlock(checkIn, variant, variation);
+  const common = buildCommonPhrases(checkIn, variant, variation);
 
   const minFocus = Math.min(
     MIN_FOCUS_SEGMENTS_BY_DURATION[duration],
@@ -2162,9 +2222,10 @@ export function generateScript(
 
     if (!excluded.has('moment') && checkIn.moment) {
       const momentSeg: ScriptSegment = {
-        text: pick(MOMENT_ARRIVAL[checkIn.moment], hashString(String(duration)))[
-          variant
-        ],
+        text: pick(
+          MOMENT_ARRIVAL[checkIn.moment],
+          hashString(String(duration)) + variation,
+        )[variant],
         pauseAfterMs: 3000,
       };
       quickCoreSegs.push(momentSeg);
@@ -2219,6 +2280,12 @@ export function generateScript(
     const titleQuick = `Pausa de 1 minuto — ${intentionLabelQuick}`;
     const fullTextQuick = allSegments.map((s) => s.text).join('\n\n');
     const estimatedMinutesQuick = estimateMinutesFromSegments(allSegments);
+    if (
+      variation > 0 &&
+      estimatedMinutesQuick < duration - DURATION_TOLERANCE_MINUTES
+    ) {
+      return generateScript(checkIn, excluded, { ...options, variation: 0 });
+    }
     const forbiddenFreeTextQuick = collectLocalForbiddenFreeTextSources(
       checkIn,
       excluded,
@@ -2299,6 +2366,11 @@ export function generateScript(
   const title = `Pausa de ${duration} minutos — ${intentionLabel}`;
   const fullText = allSegments.map((s) => s.text).join('\n\n');
   const estimatedMinutes = estimateMinutesFromSegments(allSegments);
+
+  // Con muchos temas a evitar, un recorrido más corto puede no llenar el tiempo pedido.
+  if (variation > 0 && estimatedMinutes < duration - DURATION_TOLERANCE_MINUTES) {
+    return generateScript(checkIn, excluded, { ...options, variation: 0 });
+  }
 
   const forbiddenFreeText = collectLocalForbiddenFreeTextSources(
     checkIn,

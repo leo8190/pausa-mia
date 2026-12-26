@@ -32,9 +32,9 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
   const guestCount = loadGuestProgress()?.meditationCount ?? 0;
   const guestHabitLabel =
     guestCount === 1
-      ? 'Llevás 1 pausa en este dispositivo.'
+      ? 'Llevás 1 pausa en este dispositivo. Cada una cambia un poco.'
       : guestCount > 1
-        ? `Llevás ${guestCount} pausas en este dispositivo.`
+        ? `Llevás ${guestCount} pausas en este dispositivo. Cada una cambia un poco.`
         : null;
   const { canPrompt, isInstalled, promptInstall, hint } = useAddToHome();
 

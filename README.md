@@ -60,6 +60,8 @@ npm audit --omit=dev
 5. **Resumen editable** — quitar cualquier dato; IA opcional cuando está disponible.
 6. **Consentimiento IA** — si se elige IA, mostrar campos exactos a transmitir.
 7. **Generación** — motor local por reglas o IA vía servidor local con fallback.
+   El motor local cambia frases y orden según cuántas pausas terminó la persona, con
+   frases ya grabadas: no gasta voz ni guarda datos nuevos.
 8. **Pausa de seguridad** — detector conservador; línea Argentina **0800-999-0091**.
 9. **Revisión** — título, duración aproximada y texto completo.
 10. **Reproducción** — voz de Leonardo (servicio propio, con permiso), argentina
