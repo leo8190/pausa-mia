@@ -14,7 +14,7 @@ import {
   DEFAULT_SCRIPT_MODEL,
   LENGTH_PLAN,
   PLAIN_CLOSE,
-  PLAIN_PERMISSION,
+  PLAIN_PERMISSIONS,
   PLAIN_PHRASES,
   createScriptGenerator,
   findIssues,
@@ -46,7 +46,7 @@ async function inFours(items, task) {
 
 /** Mínimos fijados antes de gastar: si no se llega, la corrida termina en rojo. */
 const MIN = { guiones: 0.9, buenosFrenados: 0.1, repartidasLejos: 10 / 12 };
-const PLAIN = new Set([...PLAIN_PHRASES, PLAIN_PERMISSION, PLAIN_CLOSE]);
+const PLAIN = new Set([...PLAIN_PHRASES, ...PLAIN_PERMISSIONS, PLAIN_CLOSE]);
 const total = Number(process.argv[2] ?? 20);
 const models = process.argv.slice(3);
 let spent = 0;

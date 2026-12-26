@@ -14,7 +14,7 @@ import {
   totalTimeoutMs,
   FINAL_SYSTEM,
   PLAIN_CLOSE,
-  PLAIN_PERMISSION,
+  PLAIN_PERMISSIONS,
   PLAIN_PHRASES,
   PLAIN_TITLE,
   hasHarmfulText,
@@ -285,7 +285,7 @@ describe('generador', () => {
     expect(PLAIN_PHRASES).toContain(closed[5]);
     // Las dos que dan permiso para parar.
     const allowed = texts(fix([1, 2]));
-    expect(allowed).toContain(PLAIN_PERMISSION);
+    expect(allowed).toContain(PLAIN_PERMISSIONS[0]);
     expect(allowed).not.toContain(LINES[0]);
     expect(allowed).not.toContain(LINES[1]);
     // Demasiadas: se escribe de nuevo.
@@ -293,22 +293,33 @@ describe('generador', () => {
   });
 
   it('las frases fijas cumplen todas las reglas, en las dos variantes', () => {
-    const plain = [...PLAIN_PHRASES, PLAIN_PERMISSION, PLAIN_CLOSE, PLAIN_TITLE];
+    const plain = [...PLAIN_PHRASES, ...PLAIN_PERMISSIONS, PLAIN_CLOSE, PLAIN_TITLE];
     for (const text of plain) {
       expect(hasHarmfulText(text), text).toBe(false);
       expect(text).not.toMatch(/\b(vos|podés|tenés|puedes|tienes|tu|tú)\b/i);
     }
-    expect(hasAutonomyOption(PLAIN_PERMISSION)).toBe(true);
+    for (const text of PLAIN_PERMISSIONS) expect(hasAutonomyOption(text)).toBe(true);
     // En el peor caso permitido, un guion de 10 minutos necesita 14.
     expect(PLAIN_PHRASES.length).toBeGreaterThanOrEqual(14);
     expect(new Set(plain).size).toBe(plain.length);
   });
 
-  it('no repone una frase con un tema que la persona pidió evitar', () => {
-    const avoid = { label: 'Temas o palabras a evitar', value: 'sonido, espalda' };
-    const lines = LINES.map((line) => line.replace('sonido', 'color'));
-    for (const text of texts(fix([6, 7], [avoid], lines))) {
-      expect(text).not.toMatch(/sonido|espalda/);
+  it.each([
+    ['sonidos', /sonido|ruido/],
+    ['ruido', /sonido|ruido/],
+    ['la luz, espaldas', /luz|espalda/],
+    ['mi cuerpo', /mano|pies|piel|espalda|postura|ropa/],
+  ])('no repone una frase con lo que la persona pidió evitar: %s', (value, banned) => {
+    const avoid = { label: 'Temas o palabras a evitar', value };
+    const lines = LINES.map((line) =>
+      line.replace('sonido', 'color').replace('sonidos', 'colores'),
+    );
+    // Se recorren todas las que podrían entrar. El título dice «sonidos»: también se cambia.
+    for (let pick = 0; pick < PLAIN_PHRASES.length; pick += 1) {
+      const fixed = withoutUnfit(good(lines), [0, 6, 7], payload([avoid]), {
+        random: (size) => pick % size,
+      });
+      expect(texts(fixed)[5]).not.toMatch(banned);
     }
   });
 
