@@ -168,7 +168,9 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
         {preparing
           ? `Preparando tu voz: ${state.completed} de ${script.segments.length} partes`
           : playing
-            ? 'Disfrutá tu pausa'
+            ? state.waiting
+              ? 'Estamos preparando la frase que sigue'
+              : 'Disfrutá tu pausa'
             : paused
               ? 'Pausado'
               : state.status === 'needs-native-play'
