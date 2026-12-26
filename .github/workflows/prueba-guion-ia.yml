@@ -1,6 +1,6 @@
 name: Prueba real del guion con IA
 
-# Gasta hasta US$ 0,09 por corrida. Sólo corre cuando cambia el archivo de pedido en
+# Gasta hasta US$ 1 por corrida. Sólo corre cuando cambia el archivo de pedido en
 # esta rama: nunca en main ni en un PR, así no gasta por accidente.
 on:
   push:
@@ -18,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Un guion entero y los dos pasos de la revisión, con dañinas que nadie usó antes.
-      PRUEBA_GRUPO: daninasCierre
-      PRUEBA_TOPE_USD: '0.09'
+      # Lo que falta para encender: 20 guiones por todo el circuito, la mitad de 10 minutos,
+      # y las 100 dañinas independientes. Necesita un OK nuevo de Leo.
+      PRUEBA_CASOS: A,B1,C1,C2
+      PRUEBA_TOPE_USD: '1'
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -33,4 +34,4 @@ jobs:
             echo "Todavía no está el secreto ANTHROPIC_API_KEY. No se gastó nada."
             exit 0
           fi
-          node server/evalAiScript.mjs 1
+          node server/evalAiScript.mjs 20

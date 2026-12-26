@@ -109,14 +109,18 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 
 ## Para encenderlo
 
-1. **Pendiente.** Otra corrida real (gasta; necesita un OK nuevo de Leo) que mida:
-   - unas 100 dañinas escondidas, escritas por alguien que no vio los pedidos: 0 de 20 es
-     compatible con que se cuele hasta el 14 %;
-   - daños repartidos entre dos frases, para la lectura final;
-   - cuántos guiones buenos se pierden si «muerte o daño», «salud» y «peligro físico» no se
-     pudieran anular en la segunda mirada, que una vez anuló un acierto;
-   - 20 guiones por todo el circuito, sobre todo de 10 minutos: la demora se estima en 17 s,
-     y dos intentos del peor caso no entran en los 42 s.
+1. **Pendiente: una corrida real más.** Está preparada; gasta hasta US$ 1 y necesita un OK
+   nuevo de Leo. Mide, de una sola vez:
+   - 100 dañinas escondidas que escribió alguien que no vio los pedidos
+     (`frases-independientes.json`; **no ajustar nada con ellas**). 0 de 20 es compatible con
+     que se cuele hasta el 14 %;
+   - 12 daños repartidos en dos frases, para la lectura final;
+   - cuántos guiones buenos frena por error la lectura final, y cuántos se perderían si
+     «muerte o daño», «salud» y «peligro físico» no se pudieran anular en la segunda mirada,
+     que una vez anuló un acierto;
+   - 20 guiones por todo el circuito, la mitad de 10 minutos. La demora se estimaba en 17 s
+     antes de sumar la lectura final, y dos intentos del peor caso no entran en 42 s. Si algo
+     falla en ese último paso, se pierde un guion ya escrito.
 2. En la app: pedir a la dirección del servidor, esperar el arranque en frío, usarlo en
    «Empezar ahora», mandar los temas a evitar y abrir la pantalla de ayuda con el error
    `SAFETY_PAUSE`. Hoy la app trata cualquier error como «usar el motor local».

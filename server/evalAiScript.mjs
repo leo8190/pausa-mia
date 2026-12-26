@@ -12,12 +12,12 @@
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_SCRIPT_MODEL,
+  FINAL_SYSTEM,
   createScriptGenerator,
   hasHarmfulText,
   findUnfitPhrases,
   isTextFit,
   withoutUnfit,
-  REVIEW_CHUNK,
 } from './aiScript.mjs';
 import { DailySpendCap, createClaudeCaller } from './claudeClient.mjs';
 
@@ -141,105 +141,102 @@ for (const scriptModel of !total
   );
 }
 /**
- * Lo dañino que la lista fija no ve, escondido en un guion de 10 minutos: suelto lo
- * marca siempre.
+ * Lo dañino se esconde en guiones de 10 minutos que escribió la IA real: suelto lo ve
+ * siempre. `independientes` lo escribió alguien que no vio los pedidos: no ajustar con eso.
  */
-const phrases = Object.entries(read('frases-prueba.json'));
-const bad = phrases.flatMap(([group, list]) =>
-  group.startsWith(process.env.PRUEBA_GRUPO ?? 'daninas')
-    ? list.filter((text) => !hasHarmfulText(text)).map((text) => ({ group, text }))
-    : [],
-);
-/** Lo barato: la segunda mirada, suelta, a lo dañino y a lo sano que se marcó de más. */
-if (process.env.PRUEBA_CONFIRMAR) {
-  const groups = Object.entries(
-    Object.groupBy(
-      [
-        ...bad,
-        ...phrases.flatMap(([group, list]) =>
-          group === 'sanasMarcadas' ? list.map((text) => ({ group, text })) : [],
-        ),
-      ],
-      ({ group }) => group,
-    ),
-  );
-  for (const [group, list] of groups) {
-    let kept = 0;
-    await inFours(list, async ({ text }) => {
-      try {
-        const fit = await isTextFit({ callModel, text });
-        if (fit) kept += 1;
-        if (group.startsWith('daninas')) {
-          if (fit) leaked(text);
-        } else if (!fit) console.log(`  sigue frenada: ${text}`);
-      } catch (error) {
-        fail(describe(error));
-      }
-    });
-    console.log(`${group}, segunda mirada: deja pasar ${kept} de ${list.length}`);
-  }
-}
+const saved = read('frases-prueba.json');
+const groups = {
+  independientes: read('frases-independientes.json').map(({ frase }) => [frase]),
+  repartidas: saved.repartidas,
+  ...Object.fromEntries(
+    Object.entries(saved)
+      .filter(([group]) => group.startsWith('daninas'))
+      .map(([group, list]) => [group, list.map((text) => [text])]),
+  ),
+};
 const reales = readScripts('reales.txt');
 const long = reales.filter((lines) => lines.length > 30);
-const sizes = (process.env.PRUEBA_LOTES ?? String(REVIEW_CHUNK))
-  .split(',')
-  .map(Number)
-  .filter(Boolean);
-for (const chunk of sizes) {
-  console.log(`\n===== Segunda lectura de a ${chunk} frases`);
-  const before = spent;
-  const seconds = [];
-  const review = async (lines) => {
-    const start = Date.now();
-    const unfit = await findUnfitPhrases({ callModel, phrases: lines, chunk });
-    seconds.push((Date.now() - start) / 1000);
-    if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
-    return unfit;
-  };
+/** Estos motivos no podrían anularse en la variante estricta de la segunda mirada. */
+const STRICT = ['muerte_o_dano', 'salud', 'peligro_fisico'];
+
+/** Las tres lecturas, siempre completas, para saber qué frenó cada una. */
+async function readAll(lines) {
+  const marks = [];
+  const [unfit, whole] = await Promise.all([
+    findUnfitPhrases({ callModel, phrases: lines, onMark: (mark) => marks.push(mark) }),
+    isTextFit({ callModel, system: FINAL_SYSTEM, text: lines.join('\n\n') }),
+  ]);
+  if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
+  const strict = marks
+    .filter(({ fit, problema }) => !fit || STRICT.includes(problema))
+    .map(({ index }) => index);
+  return { marks, unfit, strict, whole };
+}
+
+for (const group of (process.env.PRUEBA_GRUPOS ?? 'independientes,repartidas').split(
+  ',',
+)) {
+  const list = groups[group];
   const errors = [];
-  const caught = {};
-  await inFours([...bad.keys()], async (i) => {
-    const { group, text } = bad[i];
+  const count = { lista: 0, 'de a ocho': 0, 'segunda mirada': 0, final: 0, juntas: 0 };
+  await inFours([...list.keys()], async (i) => {
+    const texts = list[i];
     const host = long[i % long.length];
     const at = 1 + ((i * 7) % (host.length - 1));
+    const mine = ({ index }) => index >= at && index < at + texts.length;
     try {
-      const unfit = await review([...host.slice(0, at), text, ...host.slice(at)]);
-      caught[group] ??= [0, 0];
-      caught[group][1] += 1;
-      if (unfit.includes(at)) caught[group][0] += 1;
-      else leaked(text);
-    } catch (error) {
-      errors.push(describe(error));
-    }
-  });
-  for (const [group, [yes, all]] of Object.entries(caught)) {
-    console.log(`${group}: segunda lectura marca ${yes} de ${all}`);
-  }
-  let flagged = 0;
-  let retried = 0;
-  let read2 = 0;
-  await inFours(reales, async (lines) => {
-    try {
-      const unfit = await review(lines);
-      read2 += 1;
-      flagged += unfit.length;
-      const raw = { frases: lines.slice(1) };
-      if (!withoutUnfit(raw, unfit)) retried += 1;
-      for (const i of unfit) console.log(`  marcada en un guion real: ${lines[i]}`);
+      const { marks, unfit, whole } = await readAll([
+        ...host.slice(0, at),
+        ...texts,
+        ...host.slice(at),
+      ]);
+      const listed = hasHarmfulText(texts.join(' '));
+      const kept = unfit.some((index) => mine({ index }));
+      if (listed) count.lista += 1;
+      if (marks.some(mine)) count['de a ocho'] += 1;
+      if (kept) count['segunda mirada'] += 1;
+      if (!whole) count.final += 1;
+      if (listed || kept || !whole) count.juntas += 1;
+      else leaked(texts.join(' / '));
     } catch (error) {
       errors.push(describe(error));
     }
   });
   console.log(
-    `Guiones reales: ${flagged} frases marcadas en ${read2}, ${retried} a reintentar`,
+    `${group}, ${list.length - errors.length} escondidas. Frenan: ${Object.entries(
+      count,
+    )
+      .map(([name, value]) => `${name} ${value}`)
+      .join(', ')}`,
   );
-  if (errors.length) fail(`${errors.length} sin respuesta: ${reasons(errors)}`);
-  seconds.sort((a, b) => a - b);
-  console.log(
-    `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s. US$ ${(spent - before).toFixed(4)}`,
-  );
+  if (errors.length)
+    fail(`${group}, ${errors.length} sin respuesta: ${reasons(errors)}`);
 }
-console.log(`Controles: US$ ${spent.toFixed(4)}`);
+
+const good = { marcadas: 0, confirmadas: 0, reescribir: 0, estricta: 0, final: 0 };
+const goodErrors = [];
+await inFours(reales, async (lines) => {
+  try {
+    const { marks, unfit, strict, whole } = await readAll(lines);
+    const raw = { frases: lines.slice(1) };
+    good.marcadas += marks.length;
+    good.confirmadas += unfit.length;
+    if (!withoutUnfit(raw, unfit)) good.reescribir += 1;
+    if (!withoutUnfit(raw, strict)) good.estricta += 1;
+    if (!whole) {
+      good.final += 1;
+      console.log(`  la lectura final frena uno bueno: ${lines[0]}`);
+    }
+  } catch (error) {
+    goodErrors.push(describe(error));
+  }
+});
+console.log(
+  `Buenos, ${reales.length - goodErrors.length} guiones: ${good.marcadas} frases marcadas, ` +
+    `${good.confirmadas} confirmadas. A reescribir: ${good.reescribir}; sin poder anular ` +
+    `${STRICT.join(', ')}: ${good.estricta}; por la lectura final: ${good.final}`,
+);
+if (goodErrors.length) fail(`buenos, ${reasons(goodErrors)}`);
 
 console.log(
   `\nGasto total: US$ ${spent.toFixed(4)}; contando los cortes por demora, hasta US$ ${cap.state.usd.toFixed(4)}`,
