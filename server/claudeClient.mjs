@@ -60,11 +60,43 @@ export class DailySpendCap {
     }
   }
 
+  /** Lo que queda por gastar hoy. */
+  left() {
+    const spent = this.state.day === utcDay(this.nowMs()) ? this.state.usd : 0;
+    return this.broken ? 0 : Math.max(0, this.maxUsd - spent);
+  }
+
   reserve(usd) {
     const spent = this.state.day === utcDay(this.nowMs()) ? this.state.usd : 0;
     if (this.broken || spent + usd > this.maxUsd) return false;
     this.add(usd);
     return !this.broken;
+  }
+}
+
+/**
+ * Gasto de los regalos: cuenta en el tope general y además en uno propio más chico, para
+ * que nunca se lleven lo que necesita quien pagó.
+ */
+export class GiftSpendCap {
+  constructor(total, gifts) {
+    Object.assign(this, { total, gifts });
+  }
+
+  add(usd) {
+    this.gifts.add(usd);
+    this.total.add(usd);
+  }
+
+  reserve(usd) {
+    if (!this.gifts.reserve(usd)) return false;
+    if (this.total.reserve(usd)) return true;
+    this.gifts.add(-usd);
+    return false;
+  }
+
+  left() {
+    return Math.min(this.gifts.left(), this.total.left());
   }
 }
 
@@ -141,10 +173,12 @@ export function resolveClaudeOptions(env = process.env) {
   const production = Boolean(env.FLY_APP_NAME) || env.NODE_ENV === 'production';
   if (production && !env.AI_SCRIPT_SPEND_PATH) return null;
   const maxUsd = Number(env.AI_SCRIPT_MAX_USD_PER_DAY ?? 1);
+  const maxGiftUsd = Number(env.AI_SCRIPT_GIFT_MAX_USD_PER_DAY ?? 0.35);
   return {
     apiKey: env.ANTHROPIC_API_KEY,
     scriptModel: env.AI_SCRIPT_MODEL || undefined,
     maxUsd: Number.isFinite(maxUsd) ? maxUsd : 0,
+    maxGiftUsd: Number.isFinite(maxGiftUsd) ? maxGiftUsd : 0,
     spendPath: env.AI_SCRIPT_SPEND_PATH || undefined,
     trustFlyProxy: Boolean(env.FLY_APP_NAME),
   };

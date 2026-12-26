@@ -19,6 +19,11 @@ import {
 
 const CONNECTION_ERROR = 'No pudimos conectar. Probá de nuevo en un rato.';
 
+const ERROR_MESSAGES: Record<string, string> = {
+  TRIALS_EXHAUSTED: 'Por hoy se terminaron las pausas de regalo. Mañana hay más.',
+  SALES_PAUSED: 'Ahora no estamos vendiendo pausas. No se te cobró nada.',
+};
+
 interface PackCardProps {
   sessionApi: SessionApi;
   /**
@@ -87,11 +92,8 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
     try {
       await action();
     } catch (error) {
-      setMessage(
-        error instanceof PackRequestError && error.code === 'TRIALS_EXHAUSTED'
-          ? 'Por hoy se terminaron las pausas de regalo. Mañana hay más.'
-          : CONNECTION_ERROR,
-      );
+      const reason = error instanceof PackRequestError ? error.code : '';
+      setMessage(ERROR_MESSAGES[reason] ?? CONNECTION_ERROR);
     } finally {
       setBusy(false);
     }
@@ -155,7 +157,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   const unheard = (status?.credits ?? 0) > 0 && hasUnheardPackPause();
   const canCreate = unheard || (status?.remaining ?? 0) > 0;
   if (place === 'form' && !canCreate) return null;
-  const buyButton = offer && (
+  const buyButton = offer?.sales && (
     <>
       <button
         type="button"
@@ -179,7 +181,12 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
       ) : pending ? (
         <>
           <h3 id="pack-title">Estamos esperando tu pago</h3>
-          <p>Si ya pagaste, tocá «Ya pagué». Si no, podés retomarlo cuando quieras.</p>
+          <p>
+            Si ya pagaste, tocá «Ya pagué».{' '}
+            {offer.sales
+              ? 'Si no, podés retomarlo cuando quieras.'
+              : 'Si no, no pagues ahora: la venta está en pausa.'}
+          </p>
           <button
             type="button"
             className="btn btn-primary"
@@ -205,6 +212,14 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
           <button type="button" className="btn btn-primary" onClick={createPause}>
             {unheard ? 'Volver a crearla' : 'Crear una pausa nueva'}
           </button>
+        </>
+      ) : !offer.sales ? (
+        <>
+          <h3 id="pack-title">Pausas escritas de cero para vos</h3>
+          <p>
+            Ahora no hay nuevas. Si ya tenés un paquete, lo podés usar con tu código.
+            Las pausas de siempre siguen gratis.
+          </p>
         </>
       ) : status ? (
         <>

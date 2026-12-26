@@ -47,6 +47,10 @@ Cada conexión puede pedir 2 regalos por día y empezar 10 compras por hora, par
 script no deje a todos sin nada. La dirección se usa en memoria y no se guarda. El
 registro de cada regalo se borra a los 90 días.
 
+La IA tiene un tope de US$ 1 por día y los regalos pueden usar hasta US$ 0,35, también si
+sus pedidos fallan: el resto queda para quien pagó. Si hoy ya no alcanza para escribir las 5
+de un paquete, no se vende ni se regala hasta el día siguiente (hora UTC).
+
 Los regalos usan la voz de la parte gratuita, nunca la apartada para quien pagó. Si no hay
 más regalos, la app lo dice y las pausas de siempre siguen igual.
 
@@ -92,18 +96,43 @@ de GitHub (sin ella, la web no muestra nada). No pasar a un paso si falla el ant
    Abrir `checkoutUrl`, ver $4.900 en una cuota y sin efectivo, y pagar. `status` tiene que
    decir `paid: true` y `remaining: 5`.
 
-7. **Encender la web:** variable del repo `VITE_PACKS_ENABLED` en `true` y volver a correr
-   «Publicar Pausa Mía en GitHub Pages». Cargar el código de la compra, crear una pausa,
-   escucharla con la voz de Leonardo y ver que queden 4.
+7. **Una entrega real, todavía sin botón.** Pide un guion y un tramo de voz con ese código,
+   y comprueba que quede una pausa menos. Escuchar el audio.
+
+   ```bash
+   PAQUETE_CODIGO=PAUSA-… node server/probarEntrega.mjs
+   ```
+
 8. **Devolver esa compra** desde Mercado Pago. El paquete se revisa una vez por día; para
    verlo en el momento, repetir `checkout` con ese código en el cuerpo: tiene que dar un
    código nuevo, y `status` del viejo, `remaining: 0`. No pagar el enlace nuevo.
+9. **Recién ahí, encender la web:** variable del repo `VITE_PACKS_ENABLED` en `true` y
+   volver a correr «Publicar Pausa Mía en GitHub Pages». Recorrerla en el celular con una
+   pausa de regalo.
 
 ## Para apagarlo
 
-- **Sólo la venta:** sacar `VITE_PACKS_ENABLED` y volver a publicar la web. Ojo: también
-  esconde las pausas ya compradas, así que antes devolver la plata a quien le queden.
-- **Todo, IA incluida:** sacar el secreto `ANTHROPIC_API_KEY` de Fly. Rige en cuanto reinicia.
+Un enlace de Mercado Pago sigue cobrando hasta 3 días después de creado, así que nunca se
+empieza por sacar la clave de la IA ni el botón.
+
+1. **Frenar ventas y regalos nuevos:** en `fly.toml`, `PACK_SALES_PAUSED = "true"`, mezclar
+   y desplegar la API. La web deja de vender y lo ya pagado se sigue entregando. Para una
+   pausa corta, alcanza con esto.
+2. **Esperar 3 días**, a que venzan los enlaces.
+3. **Devolver la plata** desde Mercado Pago de cada paquete con pausas sin usar. Los números
+   de pago y las pausas usadas están en `/data/packs.json`.
+4. **Esconder el paquete:** sacar `VITE_PACKS_ENABLED` y volver a publicar la web.
+5. **Sacar el secreto `ANTHROPIC_API_KEY`** de `pausa-mia-api`. Apaga la IA.
+6. **Bajar la voz y volver la política**, en un PR nuevo: no sirve revertir el del encendido,
+   porque el despliegue se frena si faltan variables que Fly ya tiene. En
+   `voice-service/fly.toml`, `LEONARDO_DAILY_CHAR_BUDGET` en 3.000 y las otras tres
+   (`LEONARDO_PACK_RESERVED_CHARS`, `LEONARDO_PACK_DAILY_CHAR_BUDGET` y
+   `LEONARDO_GIFT_DAILY_CHAR_BUDGET`) en 0, sin borrarlas; desplegar la voz. En la política,
+   volver las dos frases a «Cuando esté disponible» y cambiar la fecha.
+
+**Urgencia** (la IA escribió algo dañino): sacar primero la clave, que corta todo al
+reiniciar. Quien pagó queda sin pausas: devolver toda compra pendiente, y revisar Mercado
+Pago durante 3 días por pagos que entren después.
 
 El registro (`/data/packs.json`) se copia en cada despliegue y con las copias automáticas
 de Fly, que duran unos 5 días.

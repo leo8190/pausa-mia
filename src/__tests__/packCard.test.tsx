@@ -47,7 +47,7 @@ beforeEach(() => {
   removePackCode();
   vi.stubEnv('VITE_PACKS_ENABLED', 'true');
   routes = {
-    offer: () => reply({ enabled: true, priceArs: 4900, credits: 5 }),
+    offer: () => reply({ enabled: true, sales: true, priceArs: 4900, credits: 5 }),
     trial: () => reply({ code: CODE }, 201),
   };
   vi.stubGlobal(
@@ -80,6 +80,32 @@ describe('PackCard', () => {
     );
     expect(container).toBeEmptyDOMElement();
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('con la venta en pausa no cobra ni regala, pero deja usar lo pagado', async () => {
+    routes.offer = () =>
+      reply({ enabled: true, sales: false, priceArs: 4900, credits: 5 });
+    const { unmount } = render(<PackCard sessionApi={api()} place="closing" />);
+    expect(await screen.findByText('Ya tengo un código')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Probar|Comprar/ }),
+    ).not.toBeInTheDocument();
+    unmount();
+
+    savePackCode(CODE);
+    routes.status = packStatus('paid', 0, 0);
+    const pending = render(<PackCard sessionApi={api()} place="home" />);
+    expect(await screen.findByText(/no pagues ahora/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ya pagué' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Mercado Pago/ }),
+    ).not.toBeInTheDocument();
+    pending.unmount();
+
+    routes.status = packStatus('paid', 5, 3);
+    render(<PackCard sessionApi={api()} place="home" />);
+    expect(
+      await screen.findByRole('button', { name: 'Crear una pausa nueva' }),
+    ).toBeInTheDocument();
   });
   it('primero ofrece una gratis, sin precio', async () => {
     const session = api();
@@ -119,7 +145,8 @@ describe('PackCard', () => {
     routes.status = () => reply({ error: 'NOT_FOUND' }, 404);
     render(<PackCard sessionApi={api()} place="home" />);
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeVisible();
-    routes.offer = () => reply({ enabled: true, priceArs: 4900, credits: 5 });
+    routes.offer = () =>
+      reply({ enabled: true, sales: true, priceArs: 4900, credits: 5 });
     routes.status = packStatus('paid', 5, 4);
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText(/te quedan 4 pausas/i)).toBeInTheDocument();

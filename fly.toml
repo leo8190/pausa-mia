@@ -19,9 +19,13 @@ primary_region = "gru"
   AI_SCRIPT_ENGINE = "claude"
   AI_SCRIPT_SPEND_PATH = "/data/ai-spend.json"
   AI_SCRIPT_MAX_USD_PER_DAY = "1"
+  # Parte de ese dólar que pueden usar los regalos. El resto es de quien pagó.
+  AI_SCRIPT_GIFT_MAX_USD_PER_DAY = "0.35"
   PACK_PRICE_ARS = "4900"
   PACK_RETURN_URLS = "https://leo8190.github.io/pausa-mia/"
   PACK_LEDGER_PATH = "/data/packs.json"
+  # "true" frena ventas y regalos nuevos y sigue entregando lo ya pagado.
+  PACK_SALES_PAUSED = "false"
 
 [http_service]
   internal_port = 3001

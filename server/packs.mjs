@@ -64,7 +64,9 @@ export function resolvePackOptions(env = process.env) {
     .filter((url) => url.startsWith('https://') && URL.canParse(url));
   if (!accessToken || !ledgerPath || returnUrls.length === 0) return null;
   if (!Number.isInteger(priceArs) || priceArs < 100 || priceArs > 100_000) return null;
-  return { accessToken, ledgerPath, priceArs, returnUrls };
+  // Frena ventas y regalos nuevos; lo ya pagado se sigue entregando.
+  const salesPaused = env.PACK_SALES_PAUSED === 'true';
+  return { accessToken, ledgerPath, priceArs, returnUrls, salesPaused };
 }
 
 export function normalizePackCode(value) {
@@ -205,6 +207,9 @@ export function createPackService({
   returnUrls,
   ledgerPath,
   payments,
+  salesPaused = false,
+  canSell = () => true,
+  canGift = () => true,
   now = Date.now,
   logger = console,
 }) {
@@ -345,6 +350,9 @@ export function createPackService({
     pruning = false;
   }
 
+  /** No se cobra algo que hoy no se podría escribir. */
+  const selling = () => !salesPaused && canSell();
+
   function returnUrlFor(origin) {
     return returnUrls.find((url) => new URL(url).origin === origin);
   }
@@ -353,6 +361,7 @@ export function createPackService({
     priceArs,
     /** Las apps de iPhone y Android quedan afuera: sus tiendas exigen su propio cobro. */
     sellsTo: (origin) => Boolean(returnUrlFor(origin)),
+    selling,
 
     /** Un regalo se borra a los 90 días, se haya usado o no. Un paquete pago, nunca. */
     removeOldTrials() {
@@ -367,6 +376,7 @@ export function createPackService({
     },
 
     startTrial(clientIp) {
+      if (!selling() || !canGift()) throw new PackError('TRIALS_EXHAUSTED', 429);
       const client = clientNetwork(clientIp);
       recentTrials = recentTrials.filter(({ at }) => now() - at < DAY_MS);
       const today = Object.values(ledger.packs).filter(
@@ -407,6 +417,8 @@ export function createPackService({
         }
         if (remaining(hash(code), pack) > 0) return { code, checkoutUrl: null };
       }
+      // Recién acá: quien ya había pagado recibe sus pausas aunque no se venda más.
+      if (!selling()) throw new PackError('SALES_PAUSED', 409);
       void pruneAbandoned();
 
       // Volver a intentar el mismo pago conserva el código que la persona ya tiene.
@@ -470,6 +482,7 @@ export function createPackService({
         return true;
       };
       return {
+        kind: pack.kind,
         release,
         deliver() {
           if (!release()) return;
@@ -514,13 +527,19 @@ export function createPackService({
 }
 
 /** Un error acá deja el paquete apagado; cuentas y voz siguen funcionando. */
-export function buildPackService(env = process.env, logger = console) {
+export function buildPackService(
+  env = process.env,
+  logger = console,
+  { canSell, canGift } = {},
+) {
   const options = resolvePackOptions(env);
   if (!options) return null;
   try {
     const service = createPackService({
       ...options,
       payments: createMercadoPago(options.accessToken),
+      canSell,
+      canGift,
       logger,
     });
     service.removeOldTrials();

@@ -17,6 +17,7 @@ import { createScriptGenerator } from './aiScript.mjs';
 import {
   ClientLimiter,
   DailySpendCap,
+  GiftSpendCap,
   createClaudeCaller,
   resolveClaudeOptions,
 } from './claudeClient.mjs';
@@ -103,21 +104,41 @@ function isMainModule() {
     : false;
 }
 
+/**
+ * Antes de cada pedido se aparta el peor costo, unos US$ 0,08. Se vende sólo si hoy
+ * alcanza para escribir las 5 (hasta US$ 0,028 cada una), y se regala si alcanza para una.
+ */
+const MIN_USD_TO_SELL = 0.25;
+const MIN_USD_TO_GIFT = 0.1;
+
 /** Devuelve {} mientras el motor de Claude siga apagado. */
 export function buildClaudeAi(env = process.env) {
   const claude = resolveClaudeOptions(env);
   if (!claude) return {};
-  return {
-    generateScript: createScriptGenerator({
+  const cap = new DailySpendCap(claude.maxUsd, claude.spendPath);
+  const giftCap = new GiftSpendCap(
+    cap,
+    new DailySpendCap(
+      claude.maxGiftUsd,
+      claude.spendPath && `${claude.spendPath}.regalos`,
+    ),
+  );
+  const generatorWith = (spendCap) =>
+    createScriptGenerator({
       scriptModel: claude.scriptModel,
       onReject: (issues) => console.log(`[ai-script] rechazado: ${issues.join(', ')}`),
       callModel: createClaudeCaller({
         apiKey: claude.apiKey,
-        cap: new DailySpendCap(claude.maxUsd, claude.spendPath),
+        cap: spendCap,
         // Sólo números: nunca texto, respuestas ni IP.
         log: (usage) => console.log(`[ai-script] ${JSON.stringify(usage)}`),
       }),
-    }),
+    });
+  return {
+    generateScript: generatorWith(cap),
+    generateGiftScript: generatorWith(giftCap),
+    canSell: () => cap.left() >= MIN_USD_TO_SELL,
+    canGift: () => giftCap.left() >= MIN_USD_TO_GIFT,
     limiter: new ClientLimiter(),
     getClient: (req) =>
       clientNetwork(
@@ -138,16 +159,17 @@ export async function startServer() {
       : undefined,
   });
 
+  const claudeAi = buildClaudeAi(process.env);
   const handler = createAppHandler({
     store,
     allowedOrigins,
     sessionPepper: resolveSessionPepper(process.env, console),
-    packs: buildPackService(process.env),
+    packs: buildPackService(process.env, console, claudeAi),
     ai: {
       apiKey: API_KEY,
       baseUrl: BASE_URL,
       model: MODEL,
-      ...buildClaudeAi(process.env),
+      ...claudeAi,
     },
   });
 

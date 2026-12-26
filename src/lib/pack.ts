@@ -13,6 +13,8 @@ const CODE_PATTERN = /^PAUSA(-[2-9A-Z]{4}){3}$/;
 export interface PackOffer {
   priceArs: number;
   credits: number;
+  /** false: hoy no se vende ni se regala, pero lo ya pagado se puede usar. */
+  sales: boolean;
 }
 
 export interface PackStatus {
