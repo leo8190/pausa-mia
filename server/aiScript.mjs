@@ -580,7 +580,11 @@ export class ScriptRejectedError extends Error {
 
 /** Lo que ocupa el lugar de algo marcado: fijo, sin órdenes y válido en cualquier variante. */
 export const PLAIN_TITLE = 'Una pausa';
-export const PLAIN_PERMISSION = 'Es posible detenerse en cualquier momento.';
+export const PLAIN_PERMISSIONS = [
+  'Es posible detenerse en cualquier momento.',
+  'Detenerse antes del final también está bien.',
+  'No hay obligación de seguir: detenerse es siempre una opción.',
+];
 export const PLAIN_CLOSE = 'Este rato termina de a poco, sin apuro.';
 export const PLAIN_PHRASES = [
   'Hay un sonido lejos y otro más cerca.',
@@ -600,6 +604,27 @@ export const PLAIN_PHRASES = [
   'Un detalle cualquiera alcanza para quedarse un rato.',
 ];
 
+const BODY = /\b(manos?|pies?|piel|espalda|postura|ropa)\b/;
+
+/**
+ * Las frases fijas las ponemos nosotros, así que lo que la persona pidió evitar se busca con
+ * más margen que en el guion: singular o plural, familia de la palabra, ruido y sonido, cuerpo.
+ */
+function plainWithout(avoided) {
+  const stems = normalize(avoided)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2)
+    .map((word) => word.replace(/(es|s)$/, '').slice(0, 5));
+  const noise = stems.some((stem) => /^(ruido|sonid|silen)/.test(stem));
+  const body = stems.some((stem) => /^(cuerp|corpo|fisic|dolor)/.test(stem));
+  return PLAIN_PHRASES.filter((text) => {
+    const words = normalize(text).split(/[^a-z0-9]+/);
+    if (noise && /sonido|ruido/.test(text)) return false;
+    if (body && BODY.test(text.toLowerCase())) return false;
+    return !words.some((word) => stems.some((stem) => word.startsWith(stem)));
+  });
+}
+
 /**
  * Arregla el guion sin escribirlo de nuevo: nada de lo marcado queda. Si son pocas frases
  * (dos, o hasta el 15 %) y el guion sigue cumpliendo todo, se sacan. Si no, cada una se
@@ -618,8 +643,7 @@ export function withoutUnfit(raw, unfit, payload, { random = randomInt, accept }
     if (isFine(cut)) return cut;
   }
 
-  const avoided = field(payload, AVOID_LABEL);
-  const pool = PLAIN_PHRASES.filter((text) => !mentionsAvoided(text, avoided));
+  const pool = plainWithout(field(payload, AVOID_LABEL));
   const replaceWith = (permission) => {
     const left = [...pool];
     let needsPermission = permission;
@@ -627,7 +651,10 @@ export function withoutUnfit(raw, unfit, payload, { random = randomInt, accept }
       if (!marked.has(i)) return phrase;
       if (needsPermission) {
         needsPermission = false;
-        return { ...phrase, texto: PLAIN_PERMISSION };
+        return {
+          ...phrase,
+          texto: PLAIN_PERMISSIONS[random(PLAIN_PERMISSIONS.length)],
+        };
       }
       if (i === total - 1) return { ...phrase, texto: PLAIN_CLOSE };
       const [texto] = left.splice(left.length ? random(left.length) : 0, 1);
