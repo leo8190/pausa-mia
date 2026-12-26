@@ -82,12 +82,13 @@ afterEach(() => {
 });
 
 describe('la voz de Leonardo se prepara mientras suena', () => {
-  it('empieza con cuatro partes, espera la que falta y termina entera', async () => {
+  it('empieza con la primera parte, espera la que falta y termina entera', async () => {
     const player = start();
-    for (let i = 0; i < 3; i++) await deliver();
+    await flush();
     expect(player.current.state.status).toBe('preparing');
     await deliver();
     expect(player.current.state.status).toBe('playing');
+    for (let i = 0; i < 3; i++) await deliver();
 
     for (let i = 0; i < 4; i++) await finishPart();
     expect(FakeAudio.played).toHaveLength(4);

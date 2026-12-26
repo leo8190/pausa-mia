@@ -172,5 +172,5 @@ juntas. De este lado está hecho:
 - El servidor revisa el texto libre con el mismo detector que la app (`server/safety/`,
   copia de `src/lib/`) antes de llamar a la IA. Si `src/lib/safety*.ts` cambia, correr
   `npm run sync:safety`; una prueba falla si la copia quedó vieja.
-- En el navegador, la voz de Leonardo empieza con cuatro partes listas y prepara el resto
+- En el navegador, la voz de Leonardo empieza con la primera parte lista y prepara el resto
   mientras suena. Si el cupo del día no alcanza para la pausa entera, avisa antes de empezar.

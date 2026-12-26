@@ -28,9 +28,10 @@ type Status =
 let serial = 0;
 /**
  * En el navegador la pausa empieza con estas partes listas y el resto se prepara mientras
- * suena: los silencios del guion dan tiempo de sobra.
+ * suena. Medido con la voz real: cada parte tarda unos 6 s en llegar y dura unos 15, con su
+ * silencio. Si una se demora, sólo se alarga el silencio.
  */
-const READY_TO_START = 4;
+const READY_TO_START = 1;
 const MAX_BUSY_WAITS = 3;
 const PREPARE_ERROR =
   'No pudimos preparar la voz de Leonardo. Podés volver a intentar o leer el guion.';
