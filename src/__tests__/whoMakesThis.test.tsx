@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { WhoMakesThis } from '../components/WhoMakesThis';
 
-const EMAIL = 'leonardo23322@gmail.com';
+const EMAIL = 'leo@leonardoapollonio.com';
 
 describe('WhoMakesThis trust strip', () => {
   it('renders the heading Quién hace esto', () => {
@@ -23,7 +23,7 @@ describe('WhoMakesThis trust strip', () => {
     expect(text).toMatch(/terapia/i);
   });
 
-  it('has a mailto contact to leonardo23322@gmail.com', () => {
+  it('has a mailto contact to leo@leonardoapollonio.com', () => {
     render(<WhoMakesThis />);
     const link = screen.getByRole('link', { name: /escribir al equipo/i });
     expect(link).toBeVisible();

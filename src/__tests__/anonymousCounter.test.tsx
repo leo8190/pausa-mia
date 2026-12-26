@@ -58,10 +58,28 @@ describe('anonymous total counter', () => {
     ]);
   });
 
+  it('counts a one-tap pause as a start, once per tab', () => {
+    const { counter, urls } = setup({
+      search: '?pausa=un-minuto&pm_source=whatsapp',
+      consent: false,
+    });
+    counter.count('script_generated');
+    counter.count('audio_started');
+    counter.setConsent(true, { includeCurrent: true });
+    counter.count('script_generated');
+    expect(urls().map((url) => url.split('/').pop())).toEqual([
+      'v1-inicio-whatsapp',
+      'v1-creada-whatsapp',
+      'v1-escuchada-whatsapp',
+      'v1-creada-whatsapp',
+    ]);
+  });
+
   it('never sends cookies, referrer or content, only the total name', () => {
     const { counter, fetchImpl } = setup();
+    counter.count('questionnaire_started');
     counter.count('script_generated');
-    const [url, init = {}] = fetchImpl.mock.calls[0];
+    const [url, init = {}] = fetchImpl.mock.calls[1];
     expect(url).toBe('https://abacus.example.org/hit/pausa-mia-app/v1-creada-directo');
     expect(init).toMatchObject({
       method: 'GET',
@@ -81,6 +99,7 @@ describe('anonymous total counter', () => {
     counter.count('audio_started');
     counter.count('script_generated');
     expect(urls()).toEqual([
+      'https://abacus.example.org/hit/pausa-mia-app/v1-inicio-directo',
       'https://abacus.example.org/hit/pausa-mia-app/v1-creada-directo',
     ]);
     expect(getCounterSource('?pm_source=tiktok')).toBe('tiktok');
@@ -99,10 +118,10 @@ describe('anonymous total counter', () => {
     fresh.counter.subscribe(listener);
     fresh.counter.setConsent(true);
     fresh.counter.count('script_generated');
-    expect(fresh.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fresh.fetchImpl).toHaveBeenCalledTimes(2);
     fresh.counter.setConsent(false);
     fresh.counter.count('script_generated');
-    expect(fresh.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fresh.fetchImpl).toHaveBeenCalledTimes(2);
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
@@ -205,7 +224,7 @@ describe('anonymous total counter', () => {
     expect(counter.isConsented()).toBe(true);
     expect(box).toBeChecked();
     act(() => counter.count('script_generated'));
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Dejar de contar' }));
     expect(counter.isConsented()).toBe(false);
