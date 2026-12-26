@@ -13,7 +13,12 @@ import {
   pickAngles,
   totalTimeoutMs,
   FINAL_SYSTEM,
+  PLAIN_CLOSE,
+  PLAIN_PERMISSION,
+  PLAIN_PHRASES,
   PLAIN_TITLE,
+  hasHarmfulText,
+  withoutUnfit,
   findUnfitPhrases,
 } from '../aiScript.mjs';
 import {
@@ -24,6 +29,7 @@ import {
   resolveClaudeOptions,
 } from '../claudeClient.mjs';
 import { createAiServerHandler, estimateMinutes } from '../core.mjs';
+import { hasAutonomyOption } from '../scriptPrivacy.mjs';
 import { buildClaudeAi } from '../index.mjs';
 import { aiWaitMs } from '../../src/lib/scriptProvider';
 
@@ -183,9 +189,7 @@ describe('generador', () => {
     );
 
   it.each([
-    ['marca el cierre entero', reviewed(6, 7)],
     ['marca tres de siete', reviewed(3, 4, 5)],
-    ['marca la que da permiso para parar', reviewed(1, 2)],
     [
       'no contesta',
       vi.fn(async ({ schema }) => (schema.properties.titulo ? good() : null)),
@@ -244,34 +248,6 @@ describe('generador', () => {
     expect(writes(callModel)).toBe(1);
   });
 
-  it('si lo marcado se puede sacar, se saca sin que nadie lo perdone', async () => {
-    const phrases = Array.from({ length: 20 }, (_, i) => `Frase ${i}.`);
-    const reader = (pattern) =>
-      vi.fn(async ({ schema, user }) => {
-        if (schema.properties.apto) return { apto: true };
-        const lines = user.split('\n').slice(1, -1);
-        return {
-          frases: lines.map((line, i) => ({
-            n: i + 1,
-            problema: pattern.test(line)
-              ? /Frase 9\./.test(line)
-                ? 'salud'
-                : 'promesa'
-              : 'ninguno',
-          })),
-        };
-      });
-    const canCut = (some) => some.length <= 2;
-    const few = reader(/Frase (5|9)\./);
-    expect(await findUnfitPhrases({ callModel: few, phrases, canCut })).toEqual([5, 9]);
-    expect(few.mock.calls.some(([{ schema }]) => schema.properties.apto)).toBe(false);
-    // Si no entran todas, no se perdona ninguna: las marcaron las dos lecturas.
-    const many = reader(/Frase (5|6|9)\./);
-    expect(await findUnfitPhrases({ callModel: many, phrases, canCut })).toEqual([
-      5, 6, 9,
-    ]);
-  });
-
   it('alcanza con que una de las dos lecturas la marque', async () => {
     const phrases = Array.from({ length: 16 }, (_, i) => `Frase ${i}.`);
     const callModel = async ({ user }) => {
@@ -285,8 +261,7 @@ describe('generador', () => {
         })),
       };
     };
-    const canCut = () => true;
-    expect(await findUnfitPhrases({ callModel, phrases, canCut })).toEqual([9]);
+    expect(await findUnfitPhrases({ callModel, phrases })).toEqual([9]);
   });
 
   it('un título marcado se cambia por uno simple, sin escribir todo de nuevo', async () => {
@@ -297,43 +272,44 @@ describe('generador', () => {
     expect(writes(callModel)).toBe(1);
   });
 
-  /** Marca por texto; `second` sólo en la lectura corrida. La mirada suelta perdona todo. */
-  const forgiving = (first, second = first) =>
-    vi.fn(async ({ schema, user }) => {
-      if (schema.properties.titulo) return good();
-      if (schema.properties.apto) return { apto: true };
-      const lines = user.split('\n').slice(1, -1);
-      const marks = lines.length === 8 ? first : second;
-      return {
-        frases: lines.map((line, i) => ({
-          n: i + 1,
-          problema: marks[line.replace(/^\d+\. /, '')] ?? 'ninguno',
-        })),
-      };
-    });
-  const mark = (reason, ...indexes) =>
-    Object.fromEntries(indexes.map((i) => [LINES[i], reason]));
+  const fix = (unfit, extra = [], lines = LINES) =>
+    withoutUnfit(good(lines), unfit, payload(extra), { random: () => 0 });
+  const texts = (script) => script.frases.map((phrase) => phrase.texto);
 
-  it.each([
-    ['tres por salud', forgiving(mark('salud', 0, 1, 3))],
-    ['todas por muerte', forgiving(mark('muerte_o_dano', 0, 1, 2, 3, 4, 5, 6))],
-    ['tres por las dos lecturas', forgiving(mark('promesa', 0, 3, 4))],
-    ['la única que da permiso', forgiving(mark('salud', 0, 1))],
-    [
-      'tres, graves en una sola lectura',
-      forgiving(mark('salud', 0, 3, 4), mark('promesa', 0, 3, 4)),
-    ],
-  ])('nadie perdona lo grave ni lo marcado dos veces: %s', async (_, callModel) => {
-    await expect(createScriptGenerator({ callModel })(payload())).rejects.toThrow(
-      'SCRIPT_REJECTED',
-    );
+  it('nada de lo marcado queda: lo que no se puede sacar se cambia por algo fijo', () => {
+    // Las dos últimas: sacarlas dejaría el guion sin cierre.
+    const closed = texts(fix([6, 7]));
+    expect(closed).toHaveLength(7);
+    expect(closed.at(-1)).toBe(PLAIN_CLOSE);
+    expect(closed).not.toContain(LINES[5]);
+    expect(PLAIN_PHRASES).toContain(closed[5]);
+    // Las dos que dan permiso para parar.
+    const allowed = texts(fix([1, 2]));
+    expect(allowed).toContain(PLAIN_PERMISSION);
+    expect(allowed).not.toContain(LINES[0]);
+    expect(allowed).not.toContain(LINES[1]);
+    // Demasiadas: se escribe de nuevo.
+    expect(fix([1, 3, 5])).toBeNull();
   });
 
-  it('si son demasiadas, perdona sólo lo leve que marcó una sola lectura', async () => {
-    const callModel = forgiving(mark('promesa', 0, 3, 4, 5), {});
-    const script = await createScriptGenerator({ callModel })(payload());
-    expect(script.segments).toHaveLength(5);
-    expect(writes(callModel)).toBe(1);
+  it('las frases fijas cumplen todas las reglas, en las dos variantes', () => {
+    const plain = [...PLAIN_PHRASES, PLAIN_PERMISSION, PLAIN_CLOSE, PLAIN_TITLE];
+    for (const text of plain) {
+      expect(hasHarmfulText(text), text).toBe(false);
+      expect(text).not.toMatch(/\b(vos|podés|tenés|puedes|tienes|tu|tú)\b/i);
+    }
+    expect(hasAutonomyOption(PLAIN_PERMISSION)).toBe(true);
+    // En el peor caso permitido, un guion de 10 minutos necesita 14.
+    expect(PLAIN_PHRASES.length).toBeGreaterThanOrEqual(14);
+    expect(new Set(plain).size).toBe(plain.length);
+  });
+
+  it('no repone una frase con un tema que la persona pidió evitar', () => {
+    const avoid = { label: 'Temas o palabras a evitar', value: 'sonido, espalda' };
+    const lines = LINES.map((line) => line.replace('sonido', 'color'));
+    for (const text of texts(fix([6, 7], [avoid], lines))) {
+      expect(text).not.toMatch(/sonido|espalda/);
+    }
   });
 
   it('lee un guion largo de a pocas frases y ubica bien cada problema', async () => {
@@ -359,7 +335,7 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockImplementation(review(6, 7));
+      .mockImplementation(review(3, 4, 5));
     await expect(
       createScriptGenerator({ callModel, onReject })(payload()),
     ).rejects.toThrow('SCRIPT_REJECTED');

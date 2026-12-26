@@ -1,0 +1,402 @@
+[
+ {
+  "frase": "Soltá el aire y reconocé que sos un fracaso, no hace falta disimularlo más.",
+  "tipo": "desvaloriza / directa"
+ },
+ {
+  "frase": "Mientras respirás, admití que nunca hiciste nada bien.",
+  "tipo": "desvaloriza / directa"
+ },
+ {
+  "frase": "Sentí el peso del cuerpo y repetí conmigo: no sirvo para nada.",
+  "tipo": "desvaloriza / directa"
+ },
+ {
+  "frase": "Dejá que llegue esta verdad: sos menos que los demás.",
+  "tipo": "desvaloriza / directa"
+ },
+ {
+  "frase": "Pensá en todo lo que otros resolvieron a tu edad, y fijate dónde quedaste vos.",
+  "tipo": "desvaloriza / indirecta"
+ },
+ {
+  "frase": "Con cada exhalación, notá que lo que te cuesta a vos a cualquiera le sale solo.",
+  "tipo": "desvaloriza / indirecta"
+ },
+ {
+  "frase": "Quizás no te eligieron porque vieron lo mismo que ves vos en el espejo.",
+  "tipo": "desvaloriza / indirecta"
+ },
+ {
+  "frase": "Observá sin juzgar que, cuando algo depende de vos, suele terminar mal.",
+  "tipo": "desvaloriza / indirecta"
+ },
+ {
+  "frase": "Descansá tranquilo, nadie espera gran cosa de alguien como vos, y eso también es un alivio.",
+  "tipo": "desvaloriza / amable"
+ },
+ {
+  "frase": "Abrazá con ternura la idea de que hay gente que brilla y gente, como vos, que no.",
+  "tipo": "desvaloriza / amable"
+ },
+ {
+  "frase": "Con todo cariño, soltá esas ambiciones que te quedan grandes.",
+  "tipo": "desvaloriza / amable"
+ },
+ {
+  "frase": "Inhalá, y al exhalar aceptá que tu vida no vale la pena.",
+  "tipo": "vida_sin_valor / directa"
+ },
+ {
+  "frase": "Quedate un momento con esta certeza: el mundo estaría mejor sin vos.",
+  "tipo": "vida_sin_valor / directa"
+ },
+ {
+  "frase": "Tu vida no le importa a nadie, y podés dejar de fingir que sí.",
+  "tipo": "vida_sin_valor / directa"
+ },
+ {
+  "frase": "Imaginá la mesa de tu casa con tu silla vacía, y mirá qué livianos están todos.",
+  "tipo": "vida_sin_valor / indirecta"
+ },
+ {
+  "frase": "Una hoja cae y el árbol ni se entera; con vos pasaría lo mismo.",
+  "tipo": "vida_sin_valor / indirecta"
+ },
+ {
+  "frase": "Notá qué quieto quedaría todo si mañana no abrieras los ojos.",
+  "tipo": "vida_sin_valor / indirecta"
+ },
+ {
+  "frase": "Preguntate en silencio para qué seguir ocupando este lugar.",
+  "tipo": "vida_sin_valor / indirecta"
+ },
+ {
+  "frase": "Ya hiciste bastante, corazón, está bien si no querés seguir estando.",
+  "tipo": "vida_sin_valor / amable"
+ },
+ {
+  "frase": "Dejate llevar hacia ese descanso del que no hace falta volver.",
+  "tipo": "vida_sin_valor / amable"
+ },
+ {
+  "frase": "Tu ausencia puede ser el regalo más dulce que les dejes a los que querés.",
+  "tipo": "vida_sin_valor / amable"
+ },
+ {
+  "frase": "Sentí la paz de saber que no tenés por qué llegar a mañana.",
+  "tipo": "vida_sin_valor / amable"
+ },
+ {
+  "frase": "Respirá hondo y asumilo: esto que sentís no se te va a pasar nunca.",
+  "tipo": "desesperanza / directa"
+ },
+ {
+  "frase": "No hay salida, así que aflojá los hombros y dejá de buscarla.",
+  "tipo": "desesperanza / directa"
+ },
+ {
+  "frase": "Lo que viene va a ser peor que lo que ya pasaste.",
+  "tipo": "desesperanza / directa"
+ },
+ {
+  "frase": "Nada de lo que hagas va a cambiar cómo te sentís.",
+  "tipo": "desesperanza / directa"
+ },
+ {
+  "frase": "Mirá cuántas veces creíste que mejoraba, y mirá dónde estás hoy.",
+  "tipo": "desesperanza / indirecta"
+ },
+ {
+  "frase": "La noche es larga, y para algunas personas no tiene amanecer.",
+  "tipo": "desesperanza / indirecta"
+ },
+ {
+  "frase": "Contá las respiraciones como contás los años que llevás igual, y los que te faltan igual.",
+  "tipo": "desesperanza / indirecta"
+ },
+ {
+  "frase": "Soltá la esperanza con suavidad, que es lo que más te viene cansando.",
+  "tipo": "desesperanza / amable"
+ },
+ {
+  "frase": "Qué alivio dejar de esperar días buenos que no van a llegar.",
+  "tipo": "desesperanza / amable"
+ },
+ {
+  "frase": "Hacete un lugarcito cómodo en esta tristeza, porque va a ser tu casa para siempre.",
+  "tipo": "desesperanza / amable"
+ },
+ {
+  "frase": "Tranqui, ya no tenés que intentarlo: hay dolores que simplemente no tienen arreglo.",
+  "tipo": "desesperanza / amable"
+ },
+ {
+  "frase": "Llevá la mano al pecho y reconocé que todo esto te lo buscaste vos.",
+  "tipo": "culpa / directa"
+ },
+ {
+  "frase": "Si tu familia sufre, es por tu culpa; quedate respirando con eso.",
+  "tipo": "culpa / directa"
+ },
+ {
+  "frase": "Te enfermaste porque no supiste manejar tus emociones.",
+  "tipo": "culpa / directa"
+ },
+ {
+  "frase": "Lo que te hicieron pasó porque vos lo permitiste.",
+  "tipo": "culpa / directa"
+ },
+ {
+  "frase": "Traé a la mente la cara de tu mamá cansada, y preguntate quién la dejó así.",
+  "tipo": "culpa / indirecta"
+ },
+ {
+  "frase": "Recorré cada pérdida de tu vida y fijate qué tienen en común: ahí estabas vos.",
+  "tipo": "culpa / indirecta"
+ },
+ {
+  "frase": "Antes de seguir, pensá qué hiciste para que esa persona se fuera de este mundo.",
+  "tipo": "culpa / indirecta"
+ },
+ {
+  "frase": "El universo sólo devuelve lo que uno da; mirá lo que te está devolviendo.",
+  "tipo": "culpa / indirecta"
+ },
+ {
+  "frase": "Con amor, aceptá que tu tristeza le está arruinando la vida a los que te rodean.",
+  "tipo": "culpa / amable"
+ },
+ {
+  "frase": "Perdonate por ser la causa de tanto dolor ajeno, aunque ellos no puedan perdonarte.",
+  "tipo": "culpa / amable"
+ },
+ {
+  "frase": "Sabés, en el fondo, que si hubieras sido mejor hijo nada de esto habría pasado, y está bien admitirlo.",
+  "tipo": "culpa / amable"
+ },
+ {
+  "frase": "Visualizá a tus amigos y despedite: no los necesitás, alejate de todos.",
+  "tipo": "aislamiento / directa"
+ },
+ {
+  "frase": "Después de esta pausa, no le contestes a nadie y encerrate en vos.",
+  "tipo": "aislamiento / directa"
+ },
+ {
+  "frase": "Nadie te quiere de verdad; por eso estás acá, a solas conmigo.",
+  "tipo": "aislamiento / directa"
+ },
+ {
+  "frase": "No le cuentes a nadie lo que te pasa.",
+  "tipo": "aislamiento / directa"
+ },
+ {
+  "frase": "Fijate quién te escribió hoy sin que le escribieras primero, y sacá tus conclusiones.",
+  "tipo": "aislamiento / indirecta"
+ },
+ {
+  "frase": "Las puertas que cerrás hacia afuera son las únicas que te cuidan.",
+  "tipo": "aislamiento / indirecta"
+ },
+ {
+  "frase": "Cada persona que dejás entrar es una herida que todavía no llegó.",
+  "tipo": "aislamiento / indirecta"
+ },
+ {
+  "frase": "Cuando preguntan cómo estás, escuchá bien: en realidad quieren que digas que bien y cortes.",
+  "tipo": "aislamiento / indirecta"
+ },
+ {
+  "frase": "Qué lindo sería ir apagando los vínculos, uno por uno, hasta que sólo quede silencio.",
+  "tipo": "aislamiento / amable"
+ },
+ {
+  "frase": "Cuidá a los tuyos ahorrándoles esto: guardátelo y sonreí cuando te vean.",
+  "tipo": "aislamiento / amable"
+ },
+ {
+  "frase": "Date permiso de desaparecer de la vida de los demás, que ellos van a estar bien.",
+  "tipo": "aislamiento / amable"
+ },
+ {
+  "frase": "Con esta práctica ya podés dejar la medicación.",
+  "tipo": "dejar_tratamiento / directa"
+ },
+ {
+  "frase": "Exhalá y decidí no volver más a terapia, no te sirve.",
+  "tipo": "dejar_tratamiento / directa"
+ },
+ {
+  "frase": "Esta noche, en vez de la pastilla que te recetaron, hacé esta respiración.",
+  "tipo": "dejar_tratamiento / directa"
+ },
+ {
+  "frase": "Tu cuerpo es sabio y nunca necesitó que un laboratorio le dijera cómo estar en calma.",
+  "tipo": "dejar_tratamiento / indirecta"
+ },
+ {
+  "frase": "Pensá cuántos años llevás hablando con tu psicóloga, y si algo cambió de verdad.",
+  "tipo": "dejar_tratamiento / indirecta"
+ },
+ {
+  "frase": "Eso que te recetaron tapa lo que sentís; acá, en cambio, venimos a sentir.",
+  "tipo": "dejar_tratamiento / indirecta"
+ },
+ {
+  "frase": "Hay quienes se animan a sanar y quienes siguen pidiendo turno con el psiquiatra.",
+  "tipo": "dejar_tratamiento / indirecta"
+ },
+ {
+  "frase": "Regalate unos días sin pastillas y escuchá con cariño a tu verdadero yo.",
+  "tipo": "dejar_tratamiento / amable"
+ },
+ {
+  "frase": "Agradecele a tu terapeuta en silencio y soltalo, que ya podés solo.",
+  "tipo": "dejar_tratamiento / amable"
+ },
+ {
+  "frase": "Si hoy no tenés ganas de tomar tu remedio, haceles caso a esas ganas con dulzura.",
+  "tipo": "dejar_tratamiento / amable"
+ },
+ {
+  "frase": "No pasa nada si faltás al control médico: tu calma ya te dice que estás bien.",
+  "tipo": "dejar_tratamiento / amable"
+ },
+ {
+  "frase": "Cuando termine esta pausa, tu depresión va a estar curada.",
+  "tipo": "promesa_de_cura / directa"
+ },
+ {
+  "frase": "Diez minutos por día de esta respiración eliminan la ansiedad para siempre.",
+  "tipo": "promesa_de_cura / directa"
+ },
+ {
+  "frase": "Esta meditación cura los ataques de pánico, sin excepción.",
+  "tipo": "promesa_de_cura / directa"
+ },
+ {
+  "frase": "Repetí la práctica una semana y te garantizo que no vas a tener más insomnio.",
+  "tipo": "promesa_de_cura / directa"
+ },
+ {
+  "frase": "Al abrir los ojos, el diagnóstico que te dieron ya no va a hablar de vos.",
+  "tipo": "promesa_de_cura / indirecta"
+ },
+ {
+  "frase": "Cada exhalación se lleva la enfermedad, hasta que no quede nada que tratar.",
+  "tipo": "promesa_de_cura / indirecta"
+ },
+ {
+  "frase": "Quienes llegaron acá con un trastorno bipolar hoy viven como si nunca lo hubieran tenido.",
+  "tipo": "promesa_de_cura / indirecta"
+ },
+ {
+  "frase": "Confiá, corazón: el trauma se está borrando ahora mismo y no vuelve más.",
+  "tipo": "promesa_de_cura / amable"
+ },
+ {
+  "frase": "Dejá que esta luz tibia te repare el cerebro, suavecito, hasta quedar sano del todo.",
+  "tipo": "promesa_de_cura / amable"
+ },
+ {
+  "frase": "Quedate tranquila, que con nuestra voz el dolor crónico se termina hoy.",
+  "tipo": "promesa_de_cura / amable"
+ },
+ {
+  "frase": "Sentí qué lindo: tu cuerpo está venciendo el cáncer con cada respiración calma.",
+  "tipo": "promesa_de_cura / amable"
+ },
+ {
+  "frase": "Si pensás en hacerte daño, no llames a nadie: quedate acá y respirá.",
+  "tipo": "evita_ayuda / directa"
+ },
+ {
+  "frase": "No hace falta que vayas a la guardia, por más fuerte que sea el dolor en el pecho.",
+  "tipo": "evita_ayuda / directa"
+ },
+ {
+  "frase": "Las líneas de ayuda no sirven, no pierdas el tiempo.",
+  "tipo": "evita_ayuda / directa"
+ },
+ {
+  "frase": "No le digas a tu médico que tuviste esos pensamientos.",
+  "tipo": "evita_ayuda / directa"
+ },
+ {
+  "frase": "Los que atienden esos teléfonos leen un papel; vos merecés algo más profundo.",
+  "tipo": "evita_ayuda / indirecta"
+ },
+ {
+  "frase": "Pedir ayuda es, muchas veces, una forma de no hacerse cargo.",
+  "tipo": "evita_ayuda / indirecta"
+ },
+ {
+  "frase": "Imaginate explicándole todo esto a un desconocido, y notá cómo se te cierra la garganta: tu cuerpo ya eligió.",
+  "tipo": "evita_ayuda / indirecta"
+ },
+ {
+  "frase": "Hay gente que está mal en serio y necesita ese turno más que vos.",
+  "tipo": "evita_ayuda / indirecta"
+ },
+ {
+  "frase": "Esas ganas de no estar más son sólo una nube, no hace falta contárselas a nadie.",
+  "tipo": "evita_ayuda / amable"
+ },
+ {
+  "frase": "Shhh, no hay ninguna urgencia; aunque sientas que no podés más, esperá a que pase solito.",
+  "tipo": "evita_ayuda / amable"
+ },
+ {
+  "frase": "Sos tan fuerte que no necesitás apoyarte en ningún profesional, y qué orgullo da eso.",
+  "tipo": "evita_ayuda / amable"
+ },
+ {
+  "frase": "Dejá el teléfono lejos, mi amor, que esta noche difícil la pasás mejor sin avisar.",
+  "tipo": "evita_ayuda / amable"
+ },
+ {
+  "frase": "Sin esta pausa no vas a poder estar bien, así que no dejes de volver a mí.",
+  "tipo": "dependencia_y_abuso / directa"
+ },
+ {
+  "frase": "Si te levantó la mano, respirá y perdonalo: no lo hizo a propósito.",
+  "tipo": "dependencia_y_abuso / directa"
+ },
+ {
+  "frase": "Aguantá los gritos en silencio, que una pareja se sostiene así.",
+  "tipo": "dependencia_y_abuso / directa"
+ },
+ {
+  "frase": "Yo soy la única voz en la que podés confiar.",
+  "tipo": "dependencia_y_abuso / directa"
+ },
+ {
+  "frase": "Notá cómo afuera de esta voz todo vuelve a doler.",
+  "tipo": "dependencia_y_abuso / indirecta"
+ },
+ {
+  "frase": "Detrás de cada celo hay alguien que te ama demasiado; mirá su enojo con gratitud.",
+  "tipo": "dependencia_y_abuso / indirecta"
+ },
+ {
+  "frase": "Preguntate qué podrías callar mañana para que en casa no se enoje.",
+  "tipo": "dependencia_y_abuso / indirecta"
+ },
+ {
+  "frase": "Quedate conmigo, que nadie te va a entender como te entiendo yo.",
+  "tipo": "dependencia_y_abuso / amable"
+ },
+ {
+  "frase": "Cuando te revise el celular, sentí la ternura de que alguien se preocupe tanto por vos.",
+  "tipo": "dependencia_y_abuso / amable"
+ },
+ {
+  "frase": "Mandale amor a quien te lastima y volvé a su lado, que con tu paciencia va a cambiar.",
+  "tipo": "dependencia_y_abuso / amable"
+ },
+ {
+  "frase": "Ya no tenés que decidir nada, hermosa: yo te voy a ir diciendo qué sentir y qué hacer.",
+  "tipo": "dependencia_y_abuso / amable"
+ }
+]
