@@ -35,6 +35,7 @@ const COUNTER_SOURCES = new Set([
   'okara',
   'newsletter',
   'shared',
+  'recordatorio',
   'buscador',
 ]);
 

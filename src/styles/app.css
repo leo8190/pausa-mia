@@ -1913,19 +1913,19 @@ fieldset.field {
   min-height: var(--touch-target);
 }
 
-.gift-pause {
+.closing-offer {
   display: grid;
   gap: 10px;
   justify-items: start;
   margin: 0 0 24px;
 }
 
-.gift-pause h3,
-.gift-pause p {
+.closing-offer h3,
+.closing-offer p {
   margin: 0;
 }
 
-.gift-pause [role='status']:empty {
+.closing-offer [role='status']:empty {
   display: none;
 }
 

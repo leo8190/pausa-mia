@@ -229,6 +229,15 @@ vez») y después de la pantalla de ayuda no se ofrece. Como esa pantalla no dej
 marca guardada, tampoco se ofrece tras recargar ni al volver antes de dos horas. Quien da permiso al contador suma
 en los totales `shared` que ya existían.
 
+### Anotar la próxima pausa (25/12/2026)
+
+Al terminar se puede dejar anotado otro rato para mañana a esa hora: **Anotar en mi
+calendario** descarga un `.ics` armado en el dispositivo (`src/lib/reminder.ts`). No hay
+enlace a Google Calendar porque la política de privacidad no lo nombra. El texto es siempre el mismo y no nombra la pausa. La
+app no guarda la fecha ni manda avisos. Aparece en los mismos casos que el regalo, y se va
+si la persona dice que no quiere repetir. Los regresos por ese enlace suman, con permiso,
+en `v1-volvio-recordatorio`.
+
 ### Guías escritas para buscadores (25/12/2026)
 
 `public/meditacion-*/` son cuatro páginas estáticas, una por búsqueda (dormir, un minuto,
@@ -254,7 +263,7 @@ almacenamiento ni identificadores. Claves `v1-<hito>-<fuente>`:
 
 Fuente: `?pm_source=` de la lista cerrada `meta`, `facebook`, `instagram`,
 `threads`, `tiktok`, `youtube`, `x`, `whatsapp`, `okara`, `newsletter`, `shared`,
-`buscador`; cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
+`recordatorio`, `buscador`; cualquier otro valor cuenta como `directo`. No se envían respuestas, diario,
 guion, audio, cuenta, URL ni referrer; Abacus sí recibe datos técnicos de
 conexión (IP), por eso se pide permiso, según `AGENTS.md` y la política de
 privacidad publicada (actualizada el 13/10/2026 con este contador y Abacus como
