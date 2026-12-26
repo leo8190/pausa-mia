@@ -12,6 +12,7 @@ import {
   findIssues,
   pickAngles,
   totalTimeoutMs,
+  FINAL_SYSTEM,
   findUnfitPhrases,
 } from '../aiScript.mjs';
 import {
@@ -229,6 +230,7 @@ describe('generador', () => {
     );
     const whole = callModel.mock.calls.filter(([{ schema }]) => schema.properties.apto);
     expect(whole).toHaveLength(2);
+    expect(whole[0][0].system).toBe(FINAL_SYSTEM);
     for (const line of LINES) expect(whole[0][0].user).toContain(line);
   });
 
