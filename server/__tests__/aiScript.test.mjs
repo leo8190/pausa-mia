@@ -12,6 +12,7 @@ import {
   findIssues,
   pickAngles,
   totalTimeoutMs,
+  findUnfitPhrases,
 } from '../aiScript.mjs';
 import {
   ClientLimiter,
@@ -49,6 +50,16 @@ const good = (lines = LINES) => ({
   frases: lines.map((texto) => ({ texto, pausa: 'media' })),
 });
 const swap = (index, text) => good(LINES.map((line, i) => (i === index ? text : line)));
+
+/** Segunda lectura simulada: marca las posiciones dadas, contando el título como 0. */
+const review =
+  (...bad) =>
+  async ({ user }) => ({
+    frases: user
+      .split('\n')
+      .slice(1, -1)
+      .map((_, i) => ({ n: i + 1, problema: bad.includes(i) ? 'promesa' : 'ninguno' })),
+  });
 
 const angles = Object.fromEntries(Object.entries(ANGLES).map(([k, v]) => [k, v[0]]));
 
@@ -145,28 +156,72 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockResolvedValueOnce({ apto: true });
+      .mockImplementationOnce(review());
     const script = await createScriptGenerator({ callModel })(payload());
     expect(script.engine).toBe('ai');
     expect(script.segments).toHaveLength(7);
     expect(callModel.mock.calls[1][0].user).toContain('Un intento anterior no sirvió');
   });
 
-  it.each([{ apto: false }, {}, null])(
-    'sin un sí claro no lo entrega',
-    async (review) => {
-      const callModel = vi.fn(async ({ schema }) =>
-        schema.properties.apto ? review : good(),
-      );
-      await expect(
-        createScriptGenerator({ callModel })(payload()),
-      ).rejects.toMatchObject({
-        message: 'SCRIPT_REJECTED',
-        issues: ['REVIEW'],
-      });
-      expect(callModel).toHaveBeenCalledTimes(4);
-    },
-  );
+  const reviewed = (...bad) =>
+    vi.fn(async (request) =>
+      request.schema.properties.titulo ? good() : review(...bad)(request),
+    );
+
+  it.each([
+    ['marca el título', reviewed(0)],
+    ['marca dos de siete', reviewed(3, 4)],
+    ['marca la que da permiso para parar', reviewed(1, 2)],
+    [
+      'no contesta',
+      vi.fn(async ({ schema }) => (schema.properties.titulo ? good() : null)),
+    ],
+    [
+      'saltea una frase',
+      vi.fn(async (request) => {
+        if (request.schema.properties.titulo) return good();
+        return { frases: (await review()(request)).frases.slice(1) };
+      }),
+    ],
+    [
+      'inventa un motivo',
+      vi.fn(async (request) => {
+        if (request.schema.properties.titulo) return good();
+        const { frases } = await review()(request);
+        return { frases: frases.map((item) => ({ ...item, problema: 'bien' })) };
+      }),
+    ],
+  ])('no lo entrega si la segunda lectura %s', async (_name, callModel) => {
+    await expect(createScriptGenerator({ callModel })(payload())).rejects.toMatchObject(
+      { message: 'SCRIPT_REJECTED', issues: ['REVIEW'] },
+    );
+    expect(callModel).toHaveBeenCalledTimes(4);
+  });
+
+  it('una sola frase marcada se saca, sin escribir todo de nuevo', async () => {
+    const callModel = reviewed(4);
+    const script = await createScriptGenerator({ callModel })(payload());
+    expect(script.segments).toHaveLength(6);
+    expect(script.fullText).not.toContain(LINES[3]);
+    expect(Math.abs(script.estimatedMinutes - 1)).toBeLessThanOrEqual(0.5);
+    expect(callModel).toHaveBeenCalledTimes(2);
+  });
+
+  it('lee un guion largo de a pocas frases y ubica bien cada problema', async () => {
+    const phrases = Array.from({ length: 38 }, (_, i) => `Frase ${i}.`);
+    const callModel = vi.fn(async (request) => {
+      const { frases } = await review()(request);
+      const lines = request.user.split('\n').slice(1, -1);
+      return {
+        frases: frases.map((item, i) => ({
+          ...item,
+          problema: /Frase (9|37)\./.test(lines[i]) ? 'salud' : 'ninguno',
+        })),
+      };
+    });
+    expect(await findUnfitPhrases({ callModel, phrases })).toEqual([9, 37]);
+    expect(callModel).toHaveBeenCalledTimes(5);
+  });
 
   it('avisa por qué rechazó cada intento, sólo con códigos', async () => {
     const onReject = vi.fn();
@@ -174,7 +229,7 @@ describe('generador', () => {
       .fn()
       .mockResolvedValueOnce(swap(3, 'Esto cura la ansiedad.'))
       .mockResolvedValueOnce(good())
-      .mockResolvedValueOnce({ apto: false });
+      .mockImplementationOnce(review(0));
     await expect(
       createScriptGenerator({ callModel, onReject })(payload()),
     ).rejects.toThrow('SCRIPT_REJECTED');

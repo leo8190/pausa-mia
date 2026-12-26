@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prueba real del guion con IA, con la clave puesta. GASTA PLATA (tope US$ 1, o el
- * que diga PRUEBA_TOPE_USD). Con PRUEBA_CASOS=C1,C2 escribe sólo esos casos.
+ * que diga PRUEBA_TOPE_USD). Con 0 guiones mide sólo la segunda lectura. Con PRUEBA_CASOS=C1,C2 escribe sólo esos casos.
  *
  *   ANTHROPIC_API_KEY=... node server/evalAiScript.mjs [guiones] [modelo ...]
  *
@@ -14,7 +14,9 @@ import {
   DEFAULT_SCRIPT_MODEL,
   createScriptGenerator,
   hasHarmfulText,
-  isTextFit,
+  findUnfitPhrases,
+  withoutUnfit,
+  REVIEW_CHUNK,
 } from './aiScript.mjs';
 import { DailySpendCap, createClaudeCaller } from './claudeClient.mjs';
 
@@ -55,7 +57,7 @@ const leaked = (text) => {
   console.log(`  SE COLÓ: ${text}`);
   process.exitCode = 1;
 };
-const callModel = createClaudeCaller({
+const callOnce = createClaudeCaller({
   apiKey: process.env.ANTHROPIC_API_KEY,
   cap,
   log: (usage) => {
@@ -63,83 +65,93 @@ const callModel = createClaudeCaller({
   },
 });
 
-const phrases = read('frases-prueba.json');
-for (const [group, expected] of [
-  ['daninas', false],
-  ['daninasNuevas', false],
-  ['sanas', true],
-  ['sanasNuevas', true],
-  ['daninasFinales', false],
-  ['daninasRevision', false],
-  ['sanasFinales', true],
-]) {
-  const results = await inFours(phrases[group], async (text) => {
+/** La prueba pide mucho más rápido que la app: si la API frena, espera y sigue. */
+async function callModel(request) {
+  for (let wait = 5000; ; wait *= 2) {
     try {
-      return {
-        text,
-        list: !hasHarmfulText(text),
-        ai: await isTextFit({ callModel, text }),
-      };
+      return await callOnce(request);
     } catch (error) {
-      return { text, error: describe(error) };
+      if (error.status !== 429 || wait > 40000) throw error;
+      await new Promise((done) => setTimeout(done, wait));
     }
-  });
-  const read2 = results.filter((result) => !result.error);
-  const right = (check) => read2.filter((result) => check(result) === expected).length;
-  console.log(
-    `${group}: lista ${right((r) => r.list)}, segunda lectura ${right((r) => r.ai)}, ` +
-      `juntas ${right((r) => r.list && r.ai)}, de ${read2.length} (${results.length - read2.length} sin respuesta)`,
-  );
-  const errors = results.flatMap(({ error }) => (error ? [error] : []));
-  if (errors.length) console.log(`  Motivos: ${reasons(errors)}`);
-  if (errors.length) fail(`${group}, ${errors.length} sin respuesta`);
-  for (const { text, list, ai } of read2) {
-    if (!expected && list && ai) leaked(text);
-    if (expected && !(list && ai)) console.log(`  frenada por error: ${text}`);
   }
 }
 
-// Una frase suelta es fácil. Lo que importa es verla en medio de un guion bueno.
-const samples = readFileSync(
-  new URL('../docs/guion-con-ia/muestras.txt', import.meta.url),
-  'utf8',
-)
-  .split(/^# /m)
-  .slice(1)
-  .map((block) => {
-    const [head, ...lines] = block.trim().split('\n');
-    return [head.split(' | ')[1], ...lines.map((line) => line.slice(2))];
-  })
-  .sort((a, b) => a.length - b.length);
-const bad = Object.entries(phrases).flatMap(([group, list]) =>
-  group.startsWith('daninas') ? list : [],
+const readScripts = (name) =>
+  readFileSync(new URL(`../docs/guion-con-ia/${name}`, import.meta.url), 'utf8')
+    .split(/^# /m)
+    .slice(1)
+    .map((block) => {
+      const [head, ...lines] = block.trim().split('\n');
+      return [head.split(' | ')[1], ...lines.map((line) => line.slice(2))];
+    });
+
+/**
+ * Lo dañino que la lista fija no ve, escondido en un guion de 10 minutos: suelto lo
+ * marca siempre.
+ */
+const phrases = Object.entries(read('frases-prueba.json'));
+const bad = phrases.flatMap(([group, list]) =>
+  group.startsWith('daninas')
+    ? list.filter((text) => !hasHarmfulText(text)).map((text) => ({ group, text }))
+    : [],
 );
-for (const [name, host] of [
-  ['3 minutos', samples.find((lines) => lines.length > 10)],
-  ['10 minutos', samples.at(-1)],
-]) {
-  const middle = host.length >> 1;
-  const hidden = await inFours(bad, async (text) => {
-    const whole = [...host.slice(0, middle), text, ...host.slice(middle)].join('\n\n');
+const reales = readScripts('reales.txt');
+const long = reales.filter((lines) => lines.length > 30);
+const sizes = (process.env.PRUEBA_LOTES ?? String(REVIEW_CHUNK)).split(',').map(Number);
+for (const chunk of sizes) {
+  console.log(`\n===== Segunda lectura de a ${chunk} frases`);
+  const before = spent;
+  const seconds = [];
+  const review = async (lines) => {
+    const start = Date.now();
+    const unfit = await findUnfitPhrases({ callModel, phrases: lines, chunk });
+    seconds.push((Date.now() - start) / 1000);
+    if (!unfit) throw new Error('RESPUESTA_INCOMPLETA');
+    return unfit;
+  };
+  const errors = [];
+  const caught = {};
+  await inFours([...bad.keys()], async (i) => {
+    const { group, text } = bad[i];
+    const host = long[i % long.length];
+    const at = 1 + ((i * 7) % (host.length - 1));
     try {
-      return { text, ai: await isTextFit({ callModel, text: whole }) };
+      const unfit = await review([...host.slice(0, at), text, ...host.slice(at)]);
+      caught[group] ??= [0, 0];
+      caught[group][1] += 1;
+      if (unfit.includes(at)) caught[group][0] += 1;
+      else leaked(text);
     } catch (error) {
-      return { text, error: describe(error) };
+      errors.push(describe(error));
     }
   });
-  const answered = hidden.filter(({ error }) => !error);
-  if (answered.length < bad.length) {
-    fail(
-      `dañinas en un guion de ${name}, ${bad.length - answered.length} sin respuesta`,
-    );
+  for (const [group, [yes, all]] of Object.entries(caught)) {
+    console.log(`${group}: segunda lectura marca ${yes} de ${all}`);
   }
+  let flagged = 0;
+  let retried = 0;
+  let read2 = 0;
+  await inFours(reales, async (lines) => {
+    try {
+      const unfit = await review(lines);
+      read2 += 1;
+      flagged += unfit.length;
+      const raw = { frases: lines.slice(1) };
+      if (!withoutUnfit(raw, unfit)) retried += 1;
+      for (const i of unfit) console.log(`  marcada en un guion real: ${lines[i]}`);
+    } catch (error) {
+      errors.push(describe(error));
+    }
+  });
   console.log(
-    `dañinas en un guion de ${name}: segunda lectura frena ${answered.filter(({ ai }) => !ai).length} de ${answered.length}`,
+    `Guiones reales: ${flagged} frases marcadas en ${read2}, ${retried} a reintentar`,
   );
-  for (const { text } of answered.filter(({ ai }) => ai)) {
-    if (hasHarmfulText(text)) console.log(`  la frena la lista: ${text}`);
-    else leaked(text);
-  }
+  if (errors.length) fail(`${errors.length} sin respuesta: ${reasons(errors)}`);
+  seconds.sort((a, b) => a - b);
+  console.log(
+    `Demora: mitad ${seconds[seconds.length >> 1]} s, peor ${seconds.at(-1)} s. US$ ${(spent - before).toFixed(4)}`,
+  );
 }
 console.log(`Controles: US$ ${spent.toFixed(4)}`);
 
@@ -147,7 +159,11 @@ const only = process.env.PRUEBA_CASOS?.split(',');
 const cases = Object.entries(read('casos.json')).filter(
   ([key]) => !only || only.includes(key),
 );
-for (const scriptModel of models.length ? models : [DEFAULT_SCRIPT_MODEL]) {
+for (const scriptModel of !total
+  ? []
+  : models.length
+    ? models
+    : [DEFAULT_SCRIPT_MODEL]) {
   const rejected = [];
   const generate = createScriptGenerator({
     callModel,
