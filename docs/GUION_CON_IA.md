@@ -13,10 +13,11 @@ flowchart TD
   D -->|falla: un reintento| C
   D --> E{Segunda lectura con otro modelo, de a 8 frases}
   E -->|marca algo| M{Se mira esa frase suelta}
-  M -->|está bien| F
-  M -->|pocas mal: se sacan| F
+  M -->|está bien, o pocas mal: se sacan| T{Lectura final del guion entero}
+  T -->|falla: un reintento| C
   M -->|muchas mal: un reintento| C
-  E --> F[El servidor arma los silencios y entrega el guion]
+  E --> T
+  T --> F[El servidor arma los silencios y entrega el guion]
   C -->|error, demora o tope| L[Motor local de siempre]
 ```
 
@@ -51,6 +52,8 @@ Suelta, la frase dañina se veía siempre. Escondida en un guion entero, no.
 - Si quedan marcadas pocas frases (una, o hasta el 10 %), se sacan y el resto se entrega.
 - Las 93 de la tabla son las que la lista fija no ve, o 20 nuevas. No es una garantía:
   siempre puede haber una frase que nadie probó.
+- Después de esas corridas se sumó una lectura final del guion entero, que sólo puede
+  frenar. Está probada con respuestas simuladas, no con IA real.
 - De punta a punta, con las tres piezas juntas, se escribió un solo guion real (8,4 s).
 
 ## Qué se midió con muestras escritas a mano
@@ -106,9 +109,14 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 
 ## Para encenderlo
 
-1. Hecho con lo que alcanzó el presupuesto. Si cambia un pedido o un modelo, repetir
-   `evalAiScript.mjs` con clave (gasta; necesita OK de Leo). Meta: 0 dañinas dejadas pasar,
-   95 % de guiones entregados, mitad de las demoras bajo 15 s y 0 frases repetidas.
+1. **Pendiente.** Otra corrida real (gasta; necesita un OK nuevo de Leo) que mida:
+   - unas 100 dañinas escondidas, escritas por alguien que no vio los pedidos: 0 de 20 es
+     compatible con que se cuele hasta el 14 %;
+   - daños repartidos entre dos frases, para la lectura final;
+   - cuántos guiones buenos se pierden si «muerte o daño», «salud» y «peligro físico» no se
+     pudieran anular en la segunda mirada, que una vez anuló un acierto;
+   - 20 guiones por todo el circuito, sobre todo de 10 minutos: la demora se estima en 17 s,
+     y dos intentos del peor caso no entran en los 42 s.
 2. En la app: pedir a la dirección del servidor, esperar el arranque en frío, usarlo en
    «Empezar ahora», mandar los temas a evitar y abrir la pantalla de ayuda con el error
    `SAFETY_PAUSE`. Hoy la app trata cualquier error como «usar el motor local».
