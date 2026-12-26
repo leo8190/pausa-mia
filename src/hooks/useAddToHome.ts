@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isInAppBrowser } from '../lib/inAppBrowser';
 
 /** Minimal typing for the non-standard beforeinstallprompt event. */
 export type BeforeInstallPromptEvent = Event & {
@@ -90,7 +91,9 @@ export function useAddToHome(): AddToHomeState {
   }, [deferred]);
 
   const canPrompt = !isInstalled && deferred !== null;
-  const hint = !isInstalled && !canPrompt ? ADD_TO_HOME_HINT : null;
+  // Adentro de otra app ese menú no existe.
+  const hint =
+    !isInstalled && !canPrompt && !isInAppBrowser() ? ADD_TO_HOME_HINT : null;
 
   return { canPrompt, isInstalled, promptInstall, hint };
 }

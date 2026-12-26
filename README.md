@@ -241,6 +241,11 @@ app no guarda la fecha ni manda avisos. Aparece en los mismos casos que el regal
 si la persona dice que no quiere repetir. Los regresos por ese enlace suman, con permiso,
 en `v1-volvio-recordatorio`.
 
+Adentro de Instagram, Facebook, TikTok y similares ese archivo no baja (ver
+`src/lib/inAppBrowser.ts`). Ahí se ofrece abrir la web en el navegador (Android) o copiar
+el enlace; `?recordar=1` abre la portada con el recordatorio a mano. En TikTok y en iPhone
+sólo se copia, porque salir de la app no es confiable.
+
 ### Guías escritas para buscadores (25/12/2026)
 
 `public/meditacion-*/` son cuatro páginas estáticas, una por búsqueda (dormir, un minuto,

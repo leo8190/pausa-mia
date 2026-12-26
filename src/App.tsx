@@ -18,6 +18,7 @@ import { ProductFunnelConsent } from './components/ProductFunnelConsent';
 import { AnonymousCounterNotice } from './components/AnonymousCounterNotice';
 import { StepProgress } from './components/StepProgress';
 import { removeGiftFromAddress } from './lib/giftPause';
+import { removeReminderFromAddress } from './lib/reminder';
 import { useBackNavigation } from './hooks/useBackNavigation';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { prefetchPlaybackStep } from './lib/playbackChunk';
@@ -37,7 +38,9 @@ function App() {
 
   // Después de useBackNavigation: la entrada de la portada conserva el regalo, para «atrás».
   useEffect(() => {
-    if (step !== 'welcome') removeGiftFromAddress();
+    if (step === 'welcome') return;
+    removeGiftFromAddress();
+    removeReminderFromAddress();
   }, [step]);
 
   // Prefetch del chunk de voz antes de llegar a reproducción (no bloquea el UI).
