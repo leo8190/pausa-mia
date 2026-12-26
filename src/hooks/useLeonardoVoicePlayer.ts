@@ -9,6 +9,7 @@ import {
   LEONARDO_DELIVERY_SPEED,
   LEONARDO_VOICE_ID,
   LeonardoVoiceError,
+  limitReachedError,
   synthesizeLeonardoVoice,
 } from '../lib/leonardoVoice';
 import { registerSpeechCancel } from '../lib/speechController';
@@ -25,6 +26,48 @@ type Status =
   | 'error'
   | 'needs-native-play';
 let serial = 0;
+/**
+ * En el navegador la pausa empieza con estas partes listas y el resto se prepara mientras
+ * suena: los silencios del guion dan tiempo de sobra.
+ */
+const READY_TO_START = 4;
+const MAX_BUSY_WAITS = 3;
+const PREPARE_ERROR =
+  'No pudimos preparar la voz de Leonardo. Podés volver a intentar o leer el guion.';
+
+const waitFor = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const cancel = () => {
+      clearTimeout(id);
+      reject(new LeonardoVoiceError('aborted', 'Preparación de voz cancelada.'));
+    };
+    const id = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+  });
+
+/** Repite sólo si el servicio pidió esperar: ahí todavía no generó ni cobró nada. */
+async function synthesizeWhenFree(
+  text: string,
+  options: { consent: boolean; signal: AbortSignal; charsToGenerate: number },
+) {
+  for (let waits = 0; ; waits += 1) {
+    try {
+      return await synthesizeLeonardoVoice(text, options);
+    } catch (error) {
+      if (
+        !(error instanceof LeonardoVoiceError) ||
+        error.code !== 'busy' ||
+        waits >= MAX_BUSY_WAITS
+      )
+        throw error;
+      await waitFor(error.retryAfterMs ?? 10_000, options.signal);
+    }
+  }
+}
 export function useLeonardoVoicePlayer() {
   const native = isNativeAndroidVoice();
   const [state, setState] = useState({
@@ -47,6 +90,12 @@ export function useLeonardoVoicePlayer() {
   const remainingPause = useRef(0);
   const between = useRef(false);
   const paused = useRef(false);
+  /** Parte que toca y todavía no llegó. */
+  const waiting = useRef<number | null>(null);
+  /** Falló la preparación con la pausa sonando: se avisa al terminar lo que ya está. */
+  const prepareError = useRef<string | null>(null);
+  /** Dónde se cortó, para seguir desde ahí. */
+  const resumeAt = useRef(0);
   const observed = useRef(-1);
   const observation = useRef<ReturnType<typeof createAudioObservation> | null>(null);
   const next = useRef<(i: number) => void>(() => {});
@@ -65,6 +114,8 @@ export function useLeonardoVoicePlayer() {
     url.current = null;
     between.current = false;
     paused.current = false;
+    waiting.current = null;
+    prepareError.current = null;
   }, []);
   const stop = useCallback(() => {
     request.current = null;
@@ -142,6 +193,21 @@ export function useLeonardoVoicePlayer() {
     (i: number) => {
       const id = request.current;
       if (!id || paused.current) return;
+      waiting.current = null;
+      if (i >= cache.current.length && i < scripts.current.length) {
+        between.current = true;
+        if (prepareError.current === null) {
+          waiting.current = i;
+          return;
+        }
+        const error = prepareError.current;
+        request.current = null;
+        resumeAt.current = i;
+        observation.current?.failed();
+        release();
+        setState((p) => ({ ...p, status: 'error', error }));
+        return;
+      }
       if (i >= cache.current.length) {
         if (observed.current >= 0) observation.current?.ended(observed.current);
         observation.current?.complete();
@@ -169,6 +235,8 @@ export function useLeonardoVoicePlayer() {
       between.current = false;
       player.onplaying = () => {
         if (request.current === id) {
+          // También se sigue desde los controles del reproductor o los auriculares.
+          if (!player.paused) paused.current = false;
           markStarted(i);
           setState((p) => ({ ...p, status: 'playing', currentSegmentIndex: i }));
         }
@@ -193,6 +261,7 @@ export function useLeonardoVoicePlayer() {
       player.onerror = () => {
         if (request.current === id) {
           request.current = null;
+          abort.current?.abort();
           observation.current?.failed();
           release();
           setState((p) => ({
@@ -211,7 +280,9 @@ export function useLeonardoVoicePlayer() {
   );
   next.current = playBrowser;
   const startPrepared = useCallback(
-    async (id: string) => {
+    async (id: string, from: number) => {
+      // Recién acá: si el reintento falla antes de sonar, el próximo sigue del mismo lugar.
+      resumeAt.current = 0;
       observation.current = createAudioObservation(scripts.current.length);
       observed.current = -1;
       paused.current = false;
@@ -236,7 +307,7 @@ export function useLeonardoVoicePlayer() {
             deliverySpeed: LEONARDO_DELIVERY_SPEED,
             segments: parts,
           });
-      } else playBrowser(0);
+      } else playBrowser(from);
     },
     [native, playBrowser],
   );
@@ -251,7 +322,11 @@ export function useLeonardoVoicePlayer() {
             part.text === items[i].text && part.pauseAfterMs === items[i].pauseAfterMs,
         );
       stop();
-      if (!sameScript) cache.current = [];
+      if (!sameScript) {
+        cache.current = [];
+        resumeAt.current = 0;
+      }
+      const from = resumeAt.current;
       const id = `leonardo-${Date.now()}-${++serial}`;
       request.current = id;
       index.current = 0;
@@ -265,6 +340,7 @@ export function useLeonardoVoicePlayer() {
         error: null,
       });
       void (async () => {
+        let started = false;
         try {
           if (
             !items.length ||
@@ -286,7 +362,7 @@ export function useLeonardoVoicePlayer() {
               const pending = items.slice(cache.current.length).map((p) => p.text);
               const results = await Promise.all(
                 pending.slice(0, nextBatchSize(pending)).map((text) =>
-                  synthesizeLeonardoVoice(text, {
+                  synthesizeWhenFree(text, {
                     consent,
                     signal: abort.current!.signal,
                     charsToGenerate: charsToGenerate(pending),
@@ -300,30 +376,58 @@ export function useLeonardoVoicePlayer() {
               // missing parts without generating the successful ones again.
               cache.current.push(...results.map(({ audio }) => audio));
               setState((p) => ({ ...p, completed: cache.current.length }));
+              // Si hoy no alcanza para lo que falta, se avisa antes de empezar.
+              const missing = charsToGenerate(
+                items.slice(cache.current.length).map((p) => p.text),
+              );
+              if (
+                results.some(
+                  ({ remainingChars }) => (remainingChars ?? Infinity) < missing,
+                )
+              )
+                throw limitReachedError();
+              if (started) {
+                if (waiting.current !== null && !paused.current)
+                  playBrowser(waiting.current);
+              } else if (
+                !native &&
+                cache.current.length < items.length &&
+                cache.current.length >= from + READY_TO_START
+              ) {
+                started = true;
+                await startPrepared(id, from);
+              }
             }
           }
-          if (request.current !== id) return;
+          if (request.current !== id || started) return;
           setState((p) => ({ ...p, status: 'ready' }));
-          await startPrepared(id);
+          await startPrepared(id, from);
         } catch (err) {
           if (request.current !== id) return;
+          if (started) {
+            prepareError.current =
+              err instanceof LeonardoVoiceError && err.code === 'limit_reached'
+                ? err.message
+                : 'Se cortó la voz de Leonardo. Tocá «Reproducir» para seguir desde acá.';
+            if (waiting.current !== null && !paused.current)
+              playBrowser(waiting.current);
+            return;
+          }
           request.current = null;
           observation.current?.failed();
           release();
           const actionable =
             err instanceof LeonardoVoiceError &&
-            (err.code === 'auth_required' || err.code === 'limit_reached');
+            ['auth_required', 'limit_reached', 'busy'].includes(err.code);
           setState((p) => ({
             ...p,
             status: 'error',
-            error: actionable
-              ? err.message
-              : 'No pudimos preparar la voz de Leonardo. Podés volver a intentar o leer el guion.',
+            error: actionable ? err.message : PREPARE_ERROR,
           }));
         }
       })();
     },
-    [nativeReady, stop, startPrepared, release],
+    [native, nativeReady, playBrowser, stop, startPrepared, release],
   );
   const pause = useCallback(() => {
     if (!request.current) return;
@@ -349,7 +453,10 @@ export function useLeonardoVoicePlayer() {
       void NativeVoice.resume().catch(() => {});
       return;
     }
-    if (between.current) {
+    if (waiting.current !== null) {
+      setState((p) => ({ ...p, status: 'playing' }));
+      playBrowser(waiting.current);
+    } else if (between.current) {
       pauseStarted.current = Date.now();
       const id = request.current;
       timer.current = setTimeout(() => {
@@ -361,7 +468,7 @@ export function useLeonardoVoicePlayer() {
       void audio.current
         ?.play()
         .catch(() => setState((p) => ({ ...p, status: 'needs-native-play' })));
-  }, [native]);
+  }, [native, playBrowser]);
   const mountAudio = useCallback((host: HTMLDivElement | null) => {
     if (host && audio.current && audio.current.parentElement !== host)
       host.append(audio.current);

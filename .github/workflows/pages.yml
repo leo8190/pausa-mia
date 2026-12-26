@@ -73,6 +73,9 @@ jobs:
           # Contador anónimo de totales (sin cookies ni identificadores). No es secreto.
           VITE_ANON_COUNTER_URL: https://abacus.jasoncameron.dev
           VITE_ANON_COUNTER_NAMESPACE: pausa-mia-app
+          # Muestra la compra del paquete (docs/PAQUETE.md). Es una variable del repo:
+          # ponerla en 'true', o sacarla, y volver a publicar enciende o apaga sin mezclar.
+          VITE_PACKS_ENABLED: ${{ vars.VITE_PACKS_ENABLED || 'false' }}
 
       - name: Subir artefacto de Pages
         uses: actions/upload-pages-artifact@v3

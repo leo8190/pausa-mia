@@ -299,18 +299,16 @@ async function handleRequest(
         rejectBusy(res, globalLimit.retryAfterSeconds);
         return;
       }
-      const budget = leonardoBudget.reserve(
-        validated.text.length,
-        isGuest
-          ? { subject, maxChars: config.leonardoGuestDailyCharBudget }
-          : undefined,
-        // Sólo la API de cuentas firma estos dos, y «pack_» sólo para un paquete pago.
-        subject.startsWith('pack_')
-          ? { subject, maxChars: config.leonardoPackDailyCharBudget }
-          : subject.startsWith('gift_')
-            ? { subject, maxChars: config.leonardoGiftDailyCharBudget }
-            : undefined,
-      );
+      const guest = isGuest
+        ? { subject, maxChars: config.leonardoGuestDailyCharBudget }
+        : undefined;
+      // Sólo la API de cuentas firma estos dos, y «pack_» sólo para un paquete pago.
+      const pack = subject.startsWith('pack_')
+        ? { subject, maxChars: config.leonardoPackDailyCharBudget }
+        : subject.startsWith('gift_')
+          ? { subject, maxChars: config.leonardoGiftDailyCharBudget }
+          : undefined;
+      const budget = leonardoBudget.reserve(validated.text.length, guest, pack);
       if (!budget.ok) {
         res.setHeader('Retry-After', String(budget.retryAfterSeconds));
         sendJson(
@@ -346,6 +344,8 @@ async function handleRequest(
           'X-Pausa-Voice-Provider': 'heygen',
           'X-Pausa-Voice-Id': LEONARDO_VOICE_ID,
           'X-Pausa-Voice-Speed': String(LEONARDO_DELIVERY_SPEED),
+          // Con esto la app sabe, antes de empezar, si alcanza para la pausa entera.
+          'X-Pausa-Voice-Remaining': String(leonardoBudget.availableChars(guest, pack)),
         });
         res.end(audio.bytes);
       } finally {

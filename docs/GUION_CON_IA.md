@@ -160,18 +160,17 @@ Tope de fábrica: US$ 1 por día para todos, 3 pedidos por minuto y 10 por día 
 
 ## Para encenderlo
 
-1. **Hecho.** El control pasó la prueba real del 26/12/2026. Si cambian los pedidos, los
-   modelos o cómo se lee, hay que repetirla con 100 dañinas nuevas de alguien que no los haya
-   visto: las tres tandas `frases-independientes*.json` ya se usaron.
-2. En la app: pedir a la dirección del servidor, esperar el arranque en frío, usarlo en
-   «Empezar ahora», mandar los temas a evitar y abrir la pantalla de ayuda con el error
-   `SAFETY_PAUSE`. Hoy la app trata cualquier error como «usar el motor local».
-3. En el servidor: publicar la revisión del texto libre, que ya está hecha. Usa el mismo
-   detector que la app (`server/safety/`, copia de `src/lib/`) antes del límite de pedidos
-   y de llamar a la IA. Si `src/lib/safety*.ts` cambia, correr `npm run sync:safety`; una
-   prueba falla si la copia quedó vieja.
-4. Voz de Leonardo: reproducir mientras se genera y subir el cupo, o respaldo grabado.
-5. El permiso ya nombra a Anthropic. En la política de privacidad, pasar al presente
-   «Cuando esta opción esté disponible».
-6. En Fly: `AI_SCRIPT_ENGINE=claude`, `ANTHROPIC_API_KEY` como secreto y
-   `AI_SCRIPT_SPEND_PATH=/data/ai-spend.json`. Sin esa ruta, en producción no se enciende.
+Los pasos, uno por uno, están en [PAQUETE.md](PAQUETE.md): la IA y la venta se encienden
+juntas. De este lado está hecho:
+
+- El control pasó la prueba real del 26/12/2026. Si cambian los pedidos, los modelos o cómo
+  se lee, hay que repetirla con 100 dañinas nuevas de alguien que no los haya visto: las tres
+  tandas `frases-independientes*.json` ya se usaron.
+- La app pide el guion al servidor, lo despierta mientras la persona lee el permiso, manda
+  los temas a evitar y abre la pantalla de ayuda ante `SAFETY_PAUSE`. «Empezar ahora» sigue
+  sin IA a propósito: es un toque, sin permiso ni datos.
+- El servidor revisa el texto libre con el mismo detector que la app (`server/safety/`,
+  copia de `src/lib/`) antes de llamar a la IA. Si `src/lib/safety*.ts` cambia, correr
+  `npm run sync:safety`; una prueba falla si la copia quedó vieja.
+- En el navegador, la voz de Leonardo empieza con cuatro partes listas y prepara el resto
+  mientras suena. Si el cupo del día no alcanza para la pausa entera, avisa antes de empezar.

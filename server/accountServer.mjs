@@ -177,7 +177,12 @@ async function handlePackRequest(req, res, pathname, packs, allowedOrigins, clie
       res,
       200,
       available
-        ? { enabled: true, priceArs: packs.priceArs, credits: PACK_CREDITS }
+        ? {
+            enabled: true,
+            sales: packs.selling(),
+            priceArs: packs.priceArs,
+            credits: PACK_CREDITS,
+          }
         : { enabled: false },
     );
     return;
@@ -215,6 +220,13 @@ export function createAppHandler(options = {}) {
     ...(options.ai ?? {}),
     allowedOrigins,
   });
+  /** Igual, pero gasta de la parte de los regalos. */
+  const giftAiHandler = createAiServerHandler({
+    ...(options.ai ?? {}),
+    generateScript: options.ai?.generateGiftScript ?? options.ai?.generateScript,
+    allowedOrigins,
+  });
+
   const store = options.store;
   const sessionPepper =
     options.sessionPepper ??
@@ -343,6 +355,7 @@ export function createAppHandler(options = {}) {
       return;
     }
 
+    let handleAi = aiHandler;
     if (packs && pathname === '/api/generate-script') {
       if (req.method === 'OPTIONS') {
         setCorsHeaders(req, res, allowedOrigins, false);
@@ -374,6 +387,7 @@ export function createAppHandler(options = {}) {
           sendPackError(res, error);
           return;
         }
+        if (use.kind === 'trial') handleAi = giftAiHandler;
         // Se fue mientras confirmábamos el pago: no se le pide nada a la IA.
         if (closed) {
           use.release();
@@ -1036,7 +1050,7 @@ export function createAppHandler(options = {}) {
       }
     }
 
-    await aiHandler(req, res);
+    await handleAi(req, res);
   }
 
   // Un error sin atrapar en una sola petición apagaría el servidor entero.

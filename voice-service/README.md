@@ -184,7 +184,7 @@ El adaptador separado conserva `/v1/tts` de Piper y agrega:
   `X-Pausa-Voice-Consent: session`. Devuelve un token de hasta 15 minutos y el
   saldo que queda en el día.
 
-**Límites de gasto.** Tope global de **3.000 caracteres por día UTC**
+**Límites de gasto.** Tope global de **12.000 caracteres por día UTC**
 (`LEONARDO_DAILY_CHAR_BUDGET`) y, dentro de ese tope, **1.200 por conexión y día**
 para invitados (`LEONARDO_GUEST_DAILY_CHAR_BUDGET`). Renovar el token o recargar la
 página no renueva el saldo, y las fallas o cancelaciones no lo devuelven porque el

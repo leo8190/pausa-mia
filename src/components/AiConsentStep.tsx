@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import {
   buildAiTransmissionData,
   payloadToPreviewEntries,
 } from '../lib/aiTransmissionPayload';
+import { fetchPackOffer, getPackCode, packsEnabled } from '../lib/pack';
 import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 import { GenerationFeedback } from './GenerationFeedback';
@@ -13,6 +15,10 @@ const SECTION_LABELS = {
 } as const;
 
 export function AiConsentStep({ sessionApi }: { sessionApi: SessionApi }) {
+  // El servidor se duerme sin uso: se lo despierta mientras la persona lee, sin mandar nada.
+  useEffect(() => {
+    if (packsEnabled() && getPackCode()) void fetchPackOffer().catch(() => null);
+  }, []);
   const { checkIn, summaryExcluded, contextSources, consent } = sessionApi.session;
   const payload = buildAiTransmissionData(checkIn, summaryExcluded, contextSources);
   const previewEntries = payloadToPreviewEntries(payload);

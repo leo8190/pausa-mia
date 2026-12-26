@@ -443,7 +443,12 @@ describe('por HTTP', () => {
 
   it('vende en la web y nunca dentro de la app de iPhone', async () => {
     await start();
-    expect(await offer(WEB)).toEqual({ enabled: true, priceArs: PRICE, credits: 5 });
+    expect(await offer(WEB)).toEqual({
+      enabled: true,
+      sales: true,
+      priceArs: PRICE,
+      credits: 5,
+    });
     expect(await offer(IPHONE)).toEqual({ enabled: false });
     for (const path of ['trial', 'checkout', 'status'])
       expect((await post(`/api/pack/${path}`, {}, { Origin: IPHONE })).status).toBe(
@@ -455,6 +460,67 @@ describe('por HTTP', () => {
     await start({ ai: { apiKey: 'k', callProvider: vi.fn() } });
     expect(await offer(WEB)).toEqual({ enabled: false });
     expect((await post('/api/pack/checkout')).status).toBe(403);
+  });
+  it('con la venta en pausa no cobra ni regala, y entrega lo ya pagado', async () => {
+    let paused = false;
+    const createCheckout = vi.fn(async () => 'https://www.mercadopago.com.ar/x');
+    let found = [];
+    const packs = makeService(
+      { createCheckout, findPayments: async () => found },
+      { canSell: () => !paused },
+    );
+    const generatePaid = vi.fn(async () => ({ title: 'de quien pagó' }));
+    await start({ packs, ai: { generateScript: generatePaid } });
+    const { code } = await (await post('/api/pack/checkout')).json();
+    paused = true;
+    expect(await offer(WEB)).toMatchObject({ enabled: true, sales: false });
+    expect((await post('/api/pack/trial')).status).toBe(429);
+    for (const body of [{}, { code }]) {
+      const res = await post('/api/pack/checkout', body);
+      expect([res.status, await res.json()]).toEqual([409, { error: 'SALES_PAUSED' }]);
+    }
+    expect(createCheckout).toHaveBeenCalledOnce();
+
+    // El enlace que ya tenía sigue vivo: si paga igual, recibe sus pausas.
+    found = PAID;
+    clock += 5000;
+    expect(await (await post('/api/pack/checkout', { code })).json()).toEqual({
+      code,
+      checkoutUrl: null,
+    });
+    const payload = {
+      operational: { duration: 5, voiceVariant: 'es-AR' },
+      personal: [{ label: 'Momento del día', value: 'Ahora' }],
+      context: [],
+    };
+    const headers = { 'X-Pausa-Pack': code, 'X-Pausa-Use': randomUUID() };
+    expect((await post('/api/generate-script', { payload }, headers)).status).toBe(200);
+    await vi.waitFor(async () =>
+      expect(await (await post('/api/pack/status', { code })).json()).toMatchObject({
+        remaining: 4,
+      }),
+    );
+  });
+  it('el guion de un regalo gasta de su parte y el pago, de la general', async () => {
+    const paid = vi.fn(async () => ({}));
+    const gift = vi.fn(async () => ({}));
+    await start({ ai: { generateScript: paid, generateGiftScript: gift } });
+    const payload = {
+      operational: { duration: 5, voiceVariant: 'es-AR' },
+      personal: [{ label: 'Momento del día', value: 'Ahora' }],
+      context: [],
+    };
+    const ask = async (path) => {
+      const { code } = await (await post(path)).json();
+      const headers = { 'X-Pausa-Pack': code, 'X-Pausa-Use': randomUUID() };
+      expect((await post('/api/generate-script', { payload }, headers)).status).toBe(
+        200,
+      );
+    };
+    await ask('/api/pack/trial');
+    expect([gift.mock.calls.length, paid.mock.calls.length]).toEqual([1, 0]);
+    await ask('/api/pack/checkout');
+    expect([gift.mock.calls.length, paid.mock.calls.length]).toEqual([1, 1]);
   });
   it('un guion que falla no descuenta la pausa', async () => {
     await start();

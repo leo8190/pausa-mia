@@ -58,7 +58,24 @@ function buildSentinelContext(): ScriptGenerationContext {
 }
 
 describe('aiTransmissionPayload', () => {
-  it('excluye campos marcados y nunca transmite avoidTopics ni consentimientos', () => {
+  it('manda los temas a evitar, salvo que la persona los quite', () => {
+    const { checkIn, contextSources } = buildSentinelContext();
+    const consent = {
+      sessionProcessing: true,
+      aiTransmission: true,
+      savePreferences: false,
+    };
+    const labelsWithout = (...excluded: string[]) =>
+      buildAiTransmissionPayload(checkIn, new Set(excluded), contextSources, consent)!
+        .personal;
+    expect(labelsWithout()).toHaveLength(8);
+    expect(labelsWithout()).toContainEqual({
+      label: 'Temas o palabras a evitar',
+      value: SENTINEL_AVOID,
+    });
+    expect(JSON.stringify(labelsWithout('avoidTopics'))).not.toContain(SENTINEL_AVOID);
+  });
+  it('excluye campos marcados y nunca transmite consentimientos', () => {
     const context = buildSentinelContext();
     const payload = buildAiTransmissionPayload(
       context.checkIn,

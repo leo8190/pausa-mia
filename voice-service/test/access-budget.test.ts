@@ -88,6 +88,9 @@ describe('Leonardo daily character budget', () => {
     assert.equal(budget.reserve(15, undefined, gift).ok, true);
     assert.equal(budget.reserve(1, undefined, gift).ok, false);
     assert.equal(budget.availableChars(), 25);
+    assert.equal(budget.availableChars(undefined, one), 0);
+    const fresh = { subject: 'pack_cccccccc', maxChars: 30 };
+    assert.equal(budget.availableChars(undefined, fresh), 25);
     now += 24 * 3600 * 1000;
     assert.equal(budget.reserve(30, undefined, one).ok, true);
   });
@@ -206,7 +209,9 @@ describe('Leonardo endpoint auth and spend control (offline fake HTTP only)', ()
   it('stops paid calls once the daily character budget is spent', async () => {
     await withServer(String(TEXT.length * 2), async (base, calls) => {
       const auth = `Bearer ${issueAccessToken('subject-abc', SECRET)}`;
-      assert.equal((await post(base, auth)).status, 200);
+      const first = await post(base, auth);
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('X-Pausa-Voice-Remaining'), String(TEXT.length));
       assert.equal((await post(base, auth)).status, 200);
       const over = await post(base, auth);
       assert.equal(over.status, 429);

@@ -97,11 +97,17 @@ export class DailyCharBudget {
     return Math.max(0, paid ? total : Math.min(total, free));
   }
 
-  availableChars(guest?: GuestBudget): number {
+  availableChars(guest?: GuestBudget, pack?: GuestBudget): number {
     if (this.failedClosed || this.maxCharsPerDay <= 0) return 0;
     const today = utcDay(this.nowMs());
     const state = this.state.day === today ? this.state : { day: today, usedChars: 0 };
-    const globalRemaining = this.remaining(state, false);
+    const paid = pack?.subject.startsWith('pack_') ?? false;
+    const globalRemaining = this.remaining(state, paid);
+    if (pack)
+      return Math.min(
+        globalRemaining,
+        Math.max(0, pack.maxChars - (state.packChars?.[pack.subject] ?? 0)),
+      );
     return guest
       ? Math.min(
           globalRemaining,
