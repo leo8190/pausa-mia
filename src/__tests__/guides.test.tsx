@@ -84,11 +84,26 @@ describe('guías escritas', () => {
     expect(page.body.textContent).not.toMatch(/cura|elimina|reduce|trata tu/i);
   });
 
-  it('un regalo sigue diciendo que es un regalo', () => {
-    window.history.replaceState(null, '', '/?pausa=dormir&pm_source=shared');
-    render(<App />);
-    expect(
-      screen.getByRole('heading', { name: 'Te regalaron una pausa' }),
-    ).toBeVisible();
-  });
+  it.each(['tiktok', 'youtube', 'instagram'])(
+    'quien llega desde %s ve la pausa del video, no un regalo',
+    (source) => {
+      window.history.replaceState(null, '', `/?pausa=un-minuto&pm_source=${source}`);
+      render(<App />);
+      expect(
+        screen.getByRole('button', { name: 'Escuchar ahora · 1 min' }),
+      ).toBeVisible();
+      expect(screen.queryByText(/regal/i)).toBeNull();
+    },
+  );
+
+  it.each(['&pm_source=shared', '&pm_source=whatsapp', ''])(
+    'un regalo sigue diciendo que es un regalo (%s)',
+    (source) => {
+      window.history.replaceState(null, '', `/?pausa=dormir${source}`);
+      render(<App />);
+      expect(
+        screen.getByRole('heading', { name: 'Te regalaron una pausa' }),
+      ).toBeVisible();
+    },
+  );
 });

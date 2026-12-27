@@ -49,9 +49,15 @@ export function giftFor(checkIn: CollectionCheckInFields): CollectionPreset {
   );
 }
 
-/** Las guías escritas (public/meditacion-*) abren una pausa, pero nadie la regaló. */
-export function isGuideLink(search: string): boolean {
-  return new URLSearchParams(search).get('pm_source') === 'buscador';
+const GIFT_SOURCES = ['shared', 'whatsapp'];
+
+/**
+ * Las guías, los videos y otros canales abren una pausa elegida, pero nadie la regaló.
+ * Sin fuente, o de una persona a otra, sigue siendo un regalo.
+ */
+export function isPersonalGift(search: string): boolean {
+  const source = new URLSearchParams(search).get('pm_source');
+  return source === null || GIFT_SOURCES.includes(source);
 }
 
 export function giftUrl(preset: CollectionPreset): string {
