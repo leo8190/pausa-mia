@@ -36,6 +36,7 @@ const OTHER_SOURCES = [
   { name: 'Regalos entre personas', source: 'shared' },
   { name: 'Guías escritas', source: 'buscador' },
   { name: 'Recordatorio', source: 'recordatorio' },
+  { name: 'Ícono en el inicio', source: 'icono' },
 ];
 
 export function channelUrl({ source, pause }) {

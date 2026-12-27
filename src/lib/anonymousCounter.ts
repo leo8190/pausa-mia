@@ -36,6 +36,7 @@ const COUNTER_SOURCES = new Set([
   'newsletter',
   'shared',
   'recordatorio',
+  'icono',
   'buscador',
   'iprofesional',
   'wwwhatsnew',

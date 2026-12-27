@@ -268,6 +268,19 @@ describe('WelcomeStep línea navegador y Agregar a inicio', () => {
   });
 });
 
+describe('WelcomeStep con la venta encendida', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('no dice que no hay precios', () => {
+    vi.stubEnv('VITE_PACKS_ENABLED', 'true');
+    render(<WelcomeStep sessionApi={mockSessionApi()} />);
+    expect(screen.queryByText(/no hay planes de pago/i)).toBeNull();
+    expect(
+      screen.getByText(/las pausas de esta página son gratis/i),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('WelcomeStep franja Quién hace esto', () => {
   beforeEach(() => {
     clearGuestProgress();

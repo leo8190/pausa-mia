@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useAddToHome } from '../hooks/useAddToHome';
 import { isReminderLink } from '../lib/reminder';
+import { packsEnabled } from '../lib/pack';
 import { ReminderCard } from './ReminderCard';
 import {
   COLLECTIONS,
@@ -148,8 +149,9 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
                 para retomar después o vincularlo cuando haya cuenta.
               </p>
               <p className="welcome-plans-support">
-                Más adelante, un apoyo opcional para quien quiera sostener el proyecto.
-                Por ahora no hay planes de pago ni precios: el foco es el espacio libre.
+                {packsEnabled()
+                  ? 'Las pausas de esta página son gratis y van a seguir así.'
+                  : 'Más adelante, un apoyo opcional para quien quiera sostener el proyecto. Por ahora no hay planes de pago ni precios: el foco es el espacio libre.'}
               </p>
             </div>
           </details>

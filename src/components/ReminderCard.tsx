@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
+import { useAddToHome } from '../hooks/useAddToHome';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { isInAppBrowser, openInBrowserUrl } from '../lib/inAppBrowser';
 import {
@@ -35,6 +36,8 @@ export function ReminderCard({
   const id = useId();
   const [start, setStart] = useState(() => reminderDate());
   const [downloaded, setDownloaded] = useState(false);
+  const { canPrompt, promptInstall } = useAddToHome();
+  const [installed, setInstalled] = useState(false);
   // Igual que el regalo: después de la pantalla de ayuda no se le pide nada a la persona.
   if (!sessionApi.canOfferGift || (!arriving && !loadGuestProgress())) return null;
   if (sessionApi.session.wouldRepeat === false) return null;
@@ -61,7 +64,17 @@ export function ReminderCard({
       >
         Anotar en mi calendario
       </button>
+      {canPrompt && (
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => void promptInstall().then(setInstalled)}
+        >
+          Dejar el ícono en mi inicio
+        </button>
+      )}
       <p className="field-hint" role="status">
+        {installed && 'Listo: buscá el ícono de Pausa Mía en tu teléfono. '}
         {downloaded &&
           'Abrí el archivo «pausa-mia» que se descargó para agregarlo. Si no bajó, probá desde Chrome o Safari.'}
       </p>

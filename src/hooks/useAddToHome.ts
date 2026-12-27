@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { isInAppBrowser } from '../lib/inAppBrowser';
-
-/** Minimal typing for the non-standard beforeinstallprompt event. */
-export type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-};
+import {
+  getInstallPrompt,
+  setInstallPrompt,
+  setJustInstalled,
+  subscribeToInstallPrompt,
+  wasJustInstalled,
+} from '../lib/installPrompt';
 
 export type AddToHomeState = {
   canPrompt: boolean;
@@ -16,6 +17,9 @@ export type AddToHomeState = {
 
 export const ADD_TO_HOME_HINT =
   'En el menú del navegador podés "Agregar a inicio" o "Instalar".';
+/** En iPhone no hay botón que lo haga: es siempre a mano, desde Compartir. */
+export const ADD_TO_HOME_HINT_IOS =
+  'Para tenerla a mano: tocá Compartir y después "Agregar a inicio".';
 
 export function isRunningAsInstalledPwa(
   win: Window = typeof window !== 'undefined'
@@ -37,26 +41,18 @@ export function isRunningAsInstalledPwa(
  * No service worker required — browsers may still fire the event with a manifest.
  */
 export function useAddToHome(): AddToHomeState {
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(() => isRunningAsInstalledPwa());
+  const deferred = useSyncExternalStore(subscribeToInstallPrompt, getInstallPrompt);
+  const justInstalled = useSyncExternalStore(
+    subscribeToInstallPrompt,
+    wasJustInstalled,
+  );
+  const [isStandalone, setIsStandalone] = useState(() => isRunningAsInstalledPwa());
+  const isInstalled = isStandalone || justInstalled;
 
   useEffect(() => {
-    setIsInstalled(isRunningAsInstalledPwa());
+    setIsStandalone(isRunningAsInstalledPwa());
 
-    const onBeforeInstall = (event: Event) => {
-      event.preventDefault();
-      setDeferred(event as BeforeInstallPromptEvent);
-    };
-
-    const onInstalled = () => {
-      setIsInstalled(true);
-      setDeferred(null);
-    };
-
-    const syncInstalled = () => setIsInstalled(isRunningAsInstalledPwa());
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    window.addEventListener('appinstalled', onInstalled);
+    const syncInstalled = () => setIsStandalone(isRunningAsInstalledPwa());
 
     let mq: MediaQueryList | null = null;
     try {
@@ -67,8 +63,6 @@ export function useAddToHome(): AddToHomeState {
     }
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
       mq?.removeEventListener?.('change', syncInstalled);
     };
   }, []);
@@ -78,14 +72,12 @@ export function useAddToHome(): AddToHomeState {
     try {
       await deferred.prompt();
       const choice = await deferred.userChoice;
-      setDeferred(null);
-      if (choice.outcome === 'accepted') {
-        setIsInstalled(true);
-        return true;
-      }
-      return false;
+      const accepted = choice.outcome === 'accepted';
+      if (accepted) setJustInstalled(true);
+      else setInstallPrompt(null);
+      return accepted;
     } catch {
-      setDeferred(null);
+      setInstallPrompt(null);
       return false;
     }
   }, [deferred]);
@@ -93,7 +85,11 @@ export function useAddToHome(): AddToHomeState {
   const canPrompt = !isInstalled && deferred !== null;
   // Adentro de otra app ese menú no existe.
   const hint =
-    !isInstalled && !canPrompt && !isInAppBrowser() ? ADD_TO_HOME_HINT : null;
+    !isInstalled && !canPrompt && !isInAppBrowser()
+      ? /iPhone|iPad/.test(navigator.userAgent)
+        ? ADD_TO_HOME_HINT_IOS
+        : ADD_TO_HOME_HINT
+      : null;
 
   return { canPrompt, isInstalled, promptInstall, hint };
 }
