@@ -28,12 +28,30 @@ afterEach(() => {
 });
 
 describe('guías escritas', () => {
-  it('hay cuatro, y la portada enlaza a todas', () => {
-    expect(guides).toHaveLength(4);
+  it('hay seis, y la portada enlaza a todas', () => {
+    expect(guides).toHaveLength(6);
     render(<App />);
     const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     for (const name of guides)
       expect(links.some((href) => href?.endsWith(`/${name}/`))).toBe(true);
+  });
+
+  it('sin JavaScript, la portada dice qué es, enlaza a todas y muestra la ayuda', () => {
+    const page = new DOMParser().parseFromString(
+      readFileSync('index.html', 'utf8'),
+      'text/html',
+    );
+    const plain = page.querySelector('#root noscript')!;
+    expect(plain.textContent).toMatch(/meditación guiada en español/i);
+    for (const name of guides)
+      expect(plain.querySelector(`a[href="./${name}/"]`)).not.toBeNull();
+    expect(plain.querySelector('a[href="tel:08009990091"]')).not.toBeNull();
+  });
+
+  it.each(guides)('%s enlaza a las demás', (name) => {
+    const page = load(name);
+    for (const other of guides.filter((guide) => guide !== name))
+      expect(page.querySelector(`ul a[href="../${other}/"]`)).not.toBeNull();
   });
 
   it.each(guides)('%s abre su pausa, con los minutos que promete', (name) => {
