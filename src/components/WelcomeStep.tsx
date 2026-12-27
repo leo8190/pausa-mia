@@ -10,7 +10,7 @@ import {
   collectionCheckInFields,
   type CollectionCheckInFields,
 } from '../lib/collections';
-import { giftFromSearch, giftMinutes, isGuideLink } from '../lib/giftPause';
+import { giftFromSearch, giftMinutes, isPersonalGift } from '../lib/giftPause';
 import { isCheckInComplete } from '../lib/session';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { AccountPanel } from './AccountPanel';
@@ -45,13 +45,13 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
 
   const { checkIn } = sessionApi.session;
   const [gift] = useState(() => giftFromSearch(window.location.search));
-  const [fromGuide] = useState(() => isGuideLink(window.location.search));
+  const [isPersonal] = useState(() => isPersonalGift(window.location.search));
   const canRepeat = !gift && isCheckInComplete(checkIn);
   const mainPause = gift ?? (canRepeat ? checkIn : FIRST_PAUSE);
   const mainLabel = gift
-    ? fromGuide
-      ? 'Escuchar ahora'
-      : 'Escuchar mi regalo'
+    ? isPersonal
+      ? 'Escuchar mi regalo'
+      : 'Escuchar ahora'
     : canRepeat
       ? 'Repetir mi pausa'
       : 'Empezar ahora';
@@ -66,16 +66,16 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
     <StepLayout
       title={
         gift
-          ? fromGuide
-            ? gift.title
-            : 'Te regalaron una pausa'
+          ? isPersonal
+            ? 'Te regalaron una pausa'
+            : gift.title
           : guestCount > 0
             ? 'Qué bueno que volviste'
             : 'Pará un minuto'
       }
       lead={
         gift
-          ? `${fromGuide ? 'Una' : `«${gift.title}», una`} meditación guiada de ${giftMinutes(gift)}${usesLeonardo ? ', con la voz de Leonardo generada con IA' : ''}. Gratis y sin cuenta.`
+          ? `${isPersonal ? `«${gift.title}», una` : 'Una'} meditación guiada de ${giftMinutes(gift)}${usesLeonardo ? ', con la voz de Leonardo generada con IA' : ''}. Gratis y sin cuenta.`
           : usesLeonardo
             ? 'Una meditación guiada en español, con la voz de Leonardo generada con IA. Gratis y sin cuenta.'
             : 'Una meditación guiada en español. Gratis y sin cuenta.'
