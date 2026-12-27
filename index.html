@@ -8,13 +8,16 @@
     />
     <meta
       name="description"
-      content="Pausa Mía — meditación guiada en español, a tu medida, en el navegador. Gratis sin cuenta — sin app corporativa ni suscripción: modo invitado, pausas de 1 minuto y espacio cuando el futuro te da vueltas."
+      content="Meditación guiada en español, con voz. Tocás y empieza: pausas de 1 a 10 minutos para respirar, parar en el trabajo o antes de dormir. Gratis sin cuenta."
     />
     <link rel="canonical" href="https://leo8190.github.io/pausa-mia/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_AR" />
     <meta property="og:site_name" content="Pausa Mía" />
-    <meta property="og:title" content="Pausa Mía · Meditación a Medida" />
+    <meta
+      property="og:title"
+      content="Meditación guiada gratis, en español · Pausa Mía"
+    />
     <meta
       property="og:description"
       content="Una meditación guiada en español. Tocás y empieza, gratis sin cuenta."
@@ -31,10 +34,13 @@
       content="Pausa Mía. Pará un minuto. Tocás y empieza, gratis y sin cuenta."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Pausa Mía · Meditación a Medida" />
+    <meta
+      name="twitter:title"
+      content="Meditación guiada gratis, en español · Pausa Mía"
+    />
     <meta
       name="twitter:description"
-      content="Pausa Mía — meditación guiada en español, a tu medida, en el navegador. Gratis sin cuenta — sin app corporativa ni suscripción: modo invitado, pausas de 1 minuto y espacio cuando el futuro te da vueltas."
+      content="Meditación guiada en español, con voz. Tocás y empieza: pausas de 1 a 10 minutos para respirar, parar en el trabajo o antes de dormir. Gratis sin cuenta."
     />
     <meta
       name="twitter:image"
@@ -48,13 +54,13 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icono-180.png" />
-    <title>Pausa Mía · Meditación a Medida</title>
+    <title>Meditación guiada gratis, en español · Pausa Mía</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Pausa Mía",
-        "description": "Pausa Mía — meditación guiada en español, a tu medida, en el navegador. Gratis sin cuenta — sin app corporativa ni suscripción: modo invitado, pausas de 1 minuto y espacio cuando el futuro te da vueltas.",
+        "description": "Meditación guiada en español, con voz. Tocás y empieza: pausas de 1 a 10 minutos para respirar, parar en el trabajo o antes de dormir. Gratis sin cuenta.",
         "url": "https://leo8190.github.io/pausa-mia/",
         "inLanguage": "es-AR",
         "applicationCategory": "HealthApplication",
@@ -67,6 +73,13 @@
         }
       }
     </script>
+    <noscript>
+      <style>
+        #root [role='status'] {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <!-- Primera pantalla sin esperar al código; React la reemplaza al cargar. -->
@@ -86,10 +99,69 @@
         </header>
         <main class="app-main">
           <p role="status">Preparando tu espacio…</p>
+          <!-- También es lo que leen los buscadores que no ejecutan código. -->
+          <noscript>
+            <div class="step-card">
+              <h2>Pará un minuto</h2>
+              <p>
+                Una meditación guiada en español, con la voz de Leonardo generada con
+                IA. Gratis y sin cuenta. Para escucharla, activá JavaScript en tu
+                navegador.
+              </p>
+              <p>Sin JavaScript, podés hacer estas pausas leyendo:</p>
+              <ul>
+                <li>
+                  <a href="./meditacion-para-dormir/"
+                    >Meditación guiada para antes de dormir</a
+                  >
+                  · 10 min
+                </li>
+                <li>
+                  <a href="./meditacion-de-un-minuto/"
+                    >Meditación guiada de un minuto</a
+                  >
+                  · 1 min
+                </li>
+                <li>
+                  <a href="./meditacion-para-principiantes/"
+                    >Meditación guiada para quien nunca meditó</a
+                  >
+                  · 3 min
+                </li>
+                <li>
+                  <a href="./meditacion-en-el-trabajo/"
+                    >Meditación guiada para una pausa en el trabajo</a
+                  >
+                  · 5 min
+                </li>
+                <li>
+                  <a href="./meditacion-escaneo-corporal/">Escaneo corporal guiado</a> ·
+                  5 min
+                </li>
+                <li>
+                  <a href="./meditacion-con-la-respiracion/"
+                    >Meditación guiada con la respiración</a
+                  >
+                  · 5 min
+                </li>
+              </ul>
+              <p>
+                Para mayores de 18 años. Es una práctica de bienestar; no reemplaza
+                terapia ni atención médica. Si estás en peligro o pensás en lastimarte,
+                llamá al
+                <a href="tel:08009990091">0800-999-0091</a> o al
+                <a href="tel:911">911</a>
+                (Argentina). En otro país, a los servicios de emergencia de tu zona.
+              </p>
+              <p>
+                <a href="./privacidad/">Privacidad</a> ·
+                <a href="./soporte/">Soporte</a>
+              </p>
+            </div>
+          </noscript>
         </main>
       </div>
     </div>
-    <noscript>Activá JavaScript en tu navegador para usar Pausa Mía.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

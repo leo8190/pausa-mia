@@ -3,7 +3,8 @@ import type { AppStep } from '../types';
 /** Pasos principales del flujo guiado (orden de descubrimiento). */
 export const FLOW_STEP_TOTAL = 8;
 
-export const DEFAULT_DOCUMENT_TITLE = 'Pausa Mía · Meditación a Medida';
+export const DEFAULT_DOCUMENT_TITLE =
+  'Meditación guiada gratis, en español · Pausa Mía';
 
 export interface FlowStepInfo {
   /** Índice 1-based dentro del flujo principal (1…FLOW_STEP_TOTAL). */

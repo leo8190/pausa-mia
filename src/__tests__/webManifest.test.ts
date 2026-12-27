@@ -136,11 +136,11 @@ describe('PWA install shell (manifest, no service worker)', () => {
 describe('SEO social metadata and skip-to-content a11y', () => {
   const SITE_URL = 'https://leo8190.github.io/pausa-mia/';
   const IMAGE_URL = 'https://leo8190.github.io/pausa-mia/compartir.png';
-  const EXPECTED_TITLE = 'Pausa Mía · Meditación a Medida';
-  const EXPECTED_DESC_SNIPPET = 'meditación guiada en español';
+  const EXPECTED_TITLE = 'Meditación guiada gratis, en español · Pausa Mía';
+  const EXPECTED_DESC_SNIPPET = 'Meditación guiada en español';
 
   it('declares canonical, Open Graph and Twitter card tags in index.html', () => {
-    const html = Object.values(indexModules).join('');
+    const html = Object.values(indexModules).join('').replace(/\s+/g, ' ');
     expect(html.length).toBeGreaterThan(0);
 
     expect(html).toContain(`rel="canonical" href="${SITE_URL}"`);
@@ -221,10 +221,10 @@ describe('JSON-LD WebApplication and discovery files', () => {
     expect(robots).toContain(`Sitemap: ${SITE_URL}sitemap.xml`);
   });
 
-  it('ships sitemap.xml for the homepage with lastmod 2026-10-09', () => {
+  it('ships sitemap.xml for the homepage with lastmod 2026-12-27', () => {
     const sitemap = readFileSync(resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
     expect(sitemap).toContain('http://www.sitemaps.org/schemas/sitemap/0.9');
     expect(sitemap).toContain(`<loc>${SITE_URL}</loc>`);
-    expect(sitemap).toContain('<lastmod>2026-10-09</lastmod>');
+    expect(sitemap).toContain('<lastmod>2026-12-27</lastmod>');
   });
 });
