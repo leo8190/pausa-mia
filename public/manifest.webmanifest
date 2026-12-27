@@ -6,7 +6,7 @@
   "lang": "es",
   "dir": "ltr",
   "id": "/pausa-mia/",
-  "start_url": "/pausa-mia/",
+  "start_url": "/pausa-mia/?pm_source=icono",
   "scope": "/pausa-mia/",
   "display": "standalone",
   "orientation": "any",
@@ -14,15 +14,21 @@
   "theme_color": "#2f5c4f",
   "icons": [
     {
-      "src": "/pausa-mia/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/pausa-mia/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pausa-mia/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/pausa-mia/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pausa-mia/icono-512-recortable.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ]

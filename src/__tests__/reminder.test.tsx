@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ReminderCard } from '../components/ReminderCard';
 import type { SessionApi } from '../hooks/useSession';
 import { getCounterSource } from '../lib/anonymousCounter';
 import { clearGuestProgress, saveGuestProgress } from '../lib/guestProgressStorage';
+import {
+  setInstallPrompt,
+  setJustInstalled,
+  type BeforeInstallPromptEvent,
+} from '../lib/installPrompt';
 import { calendarFile, reminderDate, reminderLabel } from '../lib/reminder';
 import { createInitialSession } from '../lib/session';
 
@@ -75,6 +80,7 @@ describe('al terminar', () => {
     }),
   );
   afterEach(() => {
+    setJustInstalled(false);
     clearGuestProgress();
     vi.restoreAllMocks();
   });
@@ -89,6 +95,23 @@ describe('al terminar', () => {
     clearGuestProgress();
     rerender(<ReminderCard sessionApi={api()} />);
     expect(button()).toBeNull();
+  });
+
+  it('ofrece el ícono sólo si el navegador puede ponerlo, y confirma', async () => {
+    render(<ReminderCard sessionApi={api()} />);
+    const install = () => screen.queryByRole('button', { name: /ícono en mi inicio/i });
+    expect(install()).toBeNull();
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    act(() =>
+      setInstallPrompt({
+        prompt,
+        userChoice: Promise.resolve({ outcome: 'accepted', platform: 'web' }),
+      } as unknown as BeforeInstallPromptEvent),
+    );
+    await act(async () => fireEvent.click(install()!));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/buscá el ícono/i);
+    expect(install()).toBeNull();
   });
 
   it('descarga un texto fijo, con la fecha del toque y sin nada de lo escrito', async () => {

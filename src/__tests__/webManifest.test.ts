@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { getCounterSource } from '../lib/anonymousCounter';
 
 const manifestModules = import.meta.glob('../../public/manifest.webmanifest', {
   query: '?raw',
@@ -45,6 +46,7 @@ const swModules = import.meta.glob('../../public/{sw,service-worker}.js', {
 }) as Record<string, string>;
 
 type WebManifest = {
+  id?: string;
   name?: string;
   short_name?: string;
   lang?: string;
@@ -69,7 +71,11 @@ describe('PWA install shell (manifest, no service worker)', () => {
     expect(manifest.name).toBe('Pausa Mía');
     expect(manifest.short_name).toBe('Pausa Mía');
     expect(manifest.lang).toBe('es');
-    expect(manifest.start_url).toBe('/pausa-mia/');
+    // El mismo `id`: quien ya la tenía instalada no queda con dos.
+    expect(manifest.id).toBe('/pausa-mia/');
+    const start = new URL(manifest.start_url!, 'https://leo8190.github.io');
+    expect(start.pathname).toBe('/pausa-mia/');
+    expect(getCounterSource(start.search)).toBe('icono');
     expect(manifest.scope).toBe('/pausa-mia/');
     expect(manifest.display).toBe('standalone');
     expect(manifest.orientation).toBe('any');
@@ -78,11 +84,18 @@ describe('PWA install shell (manifest, no service worker)', () => {
     expect(manifest.description?.length).toBeGreaterThan(20);
     expect(manifest.description?.toLowerCase()).toContain('gratis sin cuenta');
     expect(manifest.categories).toEqual(['health', 'lifestyle']);
-    expect(manifest.icons?.length).toBeGreaterThan(0);
-    expect(manifest.icons?.every((icon) => icon.src === '/pausa-mia/icon.svg')).toBe(
-      true,
-    );
-    expect(manifest.icons?.every((icon) => icon.type === 'image/svg+xml')).toBe(true);
+    expect(manifest.icons?.map((icon) => `${icon.sizes} ${icon.purpose}`)).toEqual([
+      '192x192 any',
+      '512x512 any',
+      '512x512 maskable',
+    ]);
+    for (const icon of manifest.icons!) {
+      const png = readFileSync(
+        resolve(process.cwd(), icon.src!.replace('/pausa-mia/', 'public/')),
+      );
+      expect(png.subarray(1, 4).toString()).toBe('PNG');
+      expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
+    }
   });
 
   it('declares a local SVG icon without external URLs or personal data', () => {
