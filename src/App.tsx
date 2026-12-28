@@ -7,6 +7,7 @@ import { CheckInStep } from './components/CheckInStep';
 import { ContextStep } from './components/ContextStep';
 import { SummaryStep } from './components/SummaryStep';
 import { AiConsentStep } from './components/AiConsentStep';
+import { SafetyQuestion } from './components/SafetyQuestion';
 import { SafetyStep } from './components/SafetyStep';
 import { ReviewStep } from './components/ReviewStep';
 import { FeedbackStep } from './components/FeedbackStep';
@@ -30,6 +31,7 @@ const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context']);
 function App() {
   const sessionApi = useSession();
   const { step, quickStart } = sessionApi.session;
+  const { hasSafetyQuestion } = sessionApi;
   useDocumentTitle(step);
   useBackNavigation(step, sessionApi.setStep, {
     hasConsent: sessionApi.session.consent.sessionProcessing,
@@ -75,9 +77,12 @@ function App() {
         {/* En un toque no hubo pasos: «paso 7 de 8» confundiría. */}
         {!quickStart && <StepProgress step={step} />}
       </header>
+      {hasSafetyQuestion && <SafetyQuestion sessionApi={sessionApi} />}
       <main className="app-main" id="main-content">
         <ProductFunnelPreview />
-        {step === 'welcome' && <PackCard sessionApi={sessionApi} place="home" />}
+        {step === 'welcome' && !hasSafetyQuestion && (
+          <PackCard sessionApi={sessionApi} place="home" />
+        )}
         {RESUMABLE_STEPS.has(step) && !sessionApi.session.useAiEngine && (
           <PackCard sessionApi={sessionApi} place="form" />
         )}

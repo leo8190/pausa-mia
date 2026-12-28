@@ -157,18 +157,27 @@ export function releaseMeaningModel(): void {
   else closeWhenDone = true;
 }
 
+export interface MeaningAnswer {
+  /** Primer texto que suena a crisis, o `null`. */
+  danger: string | null;
+  /** Textos dudosos: conviene preguntarle a la persona. */
+  doubtful: string[];
+}
+
 /**
- * Primer texto que suena a crisis, o `null`. Nunca lanza un error. Si el modelo no se pudo
+ * Revisa los textos. Nunca lanza un error. Si el modelo no se pudo
  * bajar, vuelve a intentar solo, así que la respuesta puede tardar más de un minuto.
  */
-export async function findDangerByMeaning(texts: string[]): Promise<string | null> {
+export async function findDangerByMeaning(texts: string[]): Promise<MeaningAnswer> {
   const written = texts.filter((text) => text.trim());
-  if (!isMeaningModelEnabled() || written.length === 0) return null;
+  if (!isMeaningModelEnabled() || written.length === 0) {
+    return { danger: null, doubtful: [] };
+  }
   let response = await ask(written);
   while (response.failed && failures < MAX_FAILURES) {
     const wait = Math.max(0, retryAt - Date.now());
     await new Promise((resolve) => setTimeout(resolve, wait));
     response = await ask(written);
   }
-  return response.found ?? null;
+  return { danger: response.found ?? null, doubtful: response.doubtful ?? [] };
 }

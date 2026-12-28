@@ -8,6 +8,11 @@ pertenezco a este mundo»). Sólo corre si se configura
 - **Nunca reemplaza:** si no está, no baja o falla, queda el detector de siempre.
 - **Cuándo mira:** al avanzar de pantalla, no mientras la persona escribe. Si termina de bajar más
   tarde, abre la ayuda igual, aunque la pausa ya haya terminado. No la abre por un texto borrado.
+- **Si duda, pregunta:** con un puntaje entre `MEANING_DOUBT_THRESHOLD` (0, el punto medio del
+  modelo) y el umbral no abre la ayuda: pregunta «¿Estás pensando en lastimarte o en no seguir
+  viviendo?». «Sí, o no sé» abre la ayuda; «No, seguir» sigue y no repite la pregunta por ese
+  texto. La respuesta no se guarda ni se mide. Sin contestar, lo escrito no va a la IA; una pausa
+  ya empezada no se corta.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
   segundos la primera vez; con el motor compartiendo la conexión, a los 32. La memoria subió de 147 a 341 MB y volvió
