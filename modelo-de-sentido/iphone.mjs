@@ -206,9 +206,15 @@ async function write(text) {
     `const mark = localStorage.getItem('mam-meaning-working');
      localStorage.clear();
      if (mark) localStorage.setItem('mam-meaning-working', mark);
+     window.porRecargar = true;
      setTimeout(() => location.reload(), 200)`,
   );
-  await sleep(3000);
+  // En una máquina lenta la recarga tarda más de 3 segundos: se espera a la página nueva.
+  await waitFor(
+    'página nueva',
+    `return !window.porRecargar && document.readyState === 'complete'`,
+    60,
+  );
   await run(`window.sinRecargar = true`);
   await press('Armarla a mi medida');
   await waitFor('permiso', `return !!document.querySelector('#consent-session')`, 20);
