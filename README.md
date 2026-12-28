@@ -1,6 +1,24 @@
-# Meditación a Medida
+# Pausa Mía
 
-Prototipo web local, en español, que convierte un cuestionario breve y fuentes de
+**[Pausa Mía](https://leo8190.github.io/pausa-mia/)** es una web gratuita de meditación guiada en
+español, con la voz de Leonardo. Tocás una vez y empieza; no hace falta crear una cuenta.
+También está en la [App Store](https://apps.apple.com/ar/app/id6822142606).
+
+Es una práctica de bienestar general para mayores de 18 años. No es terapia ni reemplaza la
+ayuda de un profesional.
+
+Guías con la práctica escrita:
+
+- [Meditación de 1 minuto](https://leo8190.github.io/pausa-mia/meditacion-de-un-minuto/)
+- [Meditación para dormir](https://leo8190.github.io/pausa-mia/meditacion-para-dormir/)
+- [Meditación para principiantes](https://leo8190.github.io/pausa-mia/meditacion-para-principiantes/)
+- [Una pausa en el trabajo](https://leo8190.github.io/pausa-mia/meditacion-en-el-trabajo/)
+- [Escaneo corporal de 5 minutos](https://leo8190.github.io/pausa-mia/meditacion-escaneo-corporal/)
+- [Meditación con la respiración](https://leo8190.github.io/pausa-mia/meditacion-con-la-respiracion/)
+
+## El código
+
+El proyecto, llamado al principio «Meditación a Medida», convierte un cuestionario breve y fuentes de
 contexto opcionales en una meditación guiada reproducible como audio.
 
 Proyecto separado del canal de YouTube **Mapa de la Meditación**.
@@ -46,6 +64,9 @@ npm run build
 
 # Vista previa del build
 npm run preview
+
+# Comprobar que los buscadores puedan leer el sitio (con "-- --enviar", avisarles)
+npm run buscadores
 
 # Auditoría de dependencias de producción
 npm audit --omit=dev
@@ -248,8 +269,8 @@ sólo se copia, porque salir de la app no es confiable.
 
 ### Guías escritas para buscadores (25/12/2026)
 
-`public/meditacion-*/` son cuatro páginas estáticas, una por búsqueda (dormir, un minuto,
-principiantes, trabajo). Traen la práctica escrita y un botón que abre esa pausa ya elegida
+`public/meditacion-*/` son seis páginas estáticas, una por búsqueda (dormir, un minuto,
+principiantes, trabajo, escaneo corporal, respiración). Traen la práctica escrita y un botón que abre esa pausa ya elegida
 (`?pausa=dormir&pm_source=buscador`). No tienen código ni pedidos externos. Quien da
 permiso al contador suma en los totales `buscador`. Ese total incluye a quien
 llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agregar una, sumarla a
