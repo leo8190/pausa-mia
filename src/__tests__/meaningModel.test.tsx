@@ -366,7 +366,7 @@ describe('en la app', () => {
     const NOTE = 'nota privada a';
 
     /** Pide la pausa con IA y devuelve lo que salió del dispositivo. */
-    async function askAi(text: string, wait = 0, avoidTopics = 'trabajo') {
+    async function askAi(text: string, wait = 0, avoidTopics = '') {
       const { generateScript } = await import('../lib/scriptEngine');
       const result = write(text);
       const sent: string[] = [];
@@ -411,13 +411,13 @@ describe('en la app', () => {
 
     function expectOnlyChoices(sent: string) {
       expect(sent).toContain('Descansar');
-      for (const text of ['Ana', 'trabajo', 'raro a', NOTE, 'algo a']) {
+      for (const text of ['Ana', 'raro a', NOTE, 'algo a']) {
         expect(sent).not.toContain(text);
       }
     }
 
     it('revisado, va completo y sin aviso', async () => {
-      const { result, sent } = await askAi('algo a');
+      const { result, sent } = await askAi('algo a', 0, 'trabajo');
       for (const text of ['trabajo', 'raro a', NOTE, 'algo a']) {
         expect(sent).toContain(text);
       }
@@ -459,9 +459,10 @@ describe('en la app', () => {
       expectOnlyChoices(sent);
     });
 
-    it('si el guion toca lo que pidió evitar, no se usa', async () => {
+    it('si pidió evitar algo, no llama a la IA y lo arma en el dispositivo', async () => {
       FakeWorker.down = true;
-      const { result } = await askAi('algo a', 15_100, 'nariz');
+      const { result, sent } = await askAi('algo a', 15_100, 'nariz');
+      expect(sent).toBe('');
       const { script, scriptFallbackUsed } = result.current.session;
       expect(script?.fullText).toBeTruthy();
       expect(script?.fullText).not.toMatch(/nariz/i);

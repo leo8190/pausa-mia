@@ -116,8 +116,10 @@ export function buildAiTransmissionData(
   const context = contextSources
     .filter((source) => source.selected && source.content.trim())
     .slice(0, AI_MAX_CONTEXT_SOURCES)
-    .map((source) => ({
-      label: source.label,
+    .map((source, index) => ({
+      // El nombre de un archivo lo escribe la persona y nadie lo revisa: no se envía.
+      label:
+        source.type === 'manual-diary' ? source.label : `Nota importada ${index + 1}`,
       value: truncateForAi(source.content.trim()),
     }));
 

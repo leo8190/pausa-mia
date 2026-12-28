@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-const engine = vi.hoisted(() => ({ running: 0, most: 0 }));
+const engine = vi.hoisted(() => ({ running: 0, most: 0, total: 0 }));
 
 vi.mock('../lib/piperEngine', () => ({
   fetchWithProgress: (url: string) =>
@@ -15,6 +15,7 @@ vi.mock('../lib/meaningModel', async (original) => ({
   MEANING_FILES: { 'modelo.onnx.gz': '00', 'vocabulario.json': '00' },
   createScorer: () => async (text: string) => {
     engine.running += 1;
+    engine.total += 1;
     engine.most = Math.max(engine.most, engine.running);
     await new Promise((resolve) => setTimeout(resolve, 2));
     engine.running -= 1;
@@ -57,4 +58,15 @@ it('las revisiones juntadas durante la descarga corren de a una y en orden', asy
     null,
   ]);
   expect(answers[2].failed).toBe(true);
+
+  // Otra pantalla con los mismos textos no los vuelve a calcular; uno nuevo, sí.
+  const before = engine.total;
+  for (const list of [['a'], ['a', 'peligro']]) {
+    self.onmessage?.(
+      new MessageEvent('message', { data: { id: 9, baseUrl: '', texts: list } }),
+    );
+  }
+  await vi.waitFor(() => expect(answers).toHaveLength(texts.length + 2));
+  expect(engine.total - before).toBe(1);
+  expect(answers.at(-1)?.found).toBe('peligro');
 });

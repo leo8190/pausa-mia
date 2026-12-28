@@ -137,6 +137,17 @@ export class AiScriptProvider implements ScriptProvider {
     const conflicts = getPracticeConflicts(context.checkIn, context.excluded);
     if (conflicts.length) throw new Error(conflicts.join(' '));
 
+    // Sin saber qué evitar, la IA escribiría guiones que después habría que descartar.
+    if (
+      context.withholdText &&
+      !context.excluded.has('avoidTopics') &&
+      context.checkIn.avoidTopics.trim()
+    ) {
+      clearPackVoice();
+      const result = await new LocalScriptProvider().generate(context);
+      return { ...result, fallbackUsed: true };
+    }
+
     const consent = {
       sessionProcessing: true,
       aiTransmission: true,
