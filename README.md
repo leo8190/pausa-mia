@@ -1,7 +1,7 @@
 # Pausa Mía
 
 **[Pausa Mía](https://leo8190.github.io/pausa-mia/)** es una web gratuita de meditación guiada en
-español, con la voz de Leonardo. Tocás una vez y empieza; no hace falta crear una cuenta.
+español, con la voz de Leonardo generada con IA. Tocás una vez y empieza; no hace falta crear una cuenta.
 También está en la [App Store](https://apps.apple.com/ar/app/id6822142606).
 
 Es una práctica de bienestar general para mayores de 18 años. No es terapia ni reemplaza la
