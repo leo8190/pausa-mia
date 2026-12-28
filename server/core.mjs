@@ -443,10 +443,6 @@ export function isOriginAllowed(origin) {
   return Boolean(origin && ALLOWED_ORIGINS.has(origin));
 }
 
-export function isOriginAllowedForSet(origin, allowedOrigins) {
-  return Boolean(origin && allowedOrigins.has(origin));
-}
-
 export function getCorsAllowOrigin(origin, allowedOrigins, credentials = false) {
   if (!origin) return null;
   if (allowedOrigins.has(origin)) {

@@ -972,6 +972,10 @@ export function createAppHandler(options = {}) {
             sendError(res, 400, 'BODY_INVALID');
             return;
           }
+          if (error instanceof Error && error.message === 'BODY_TOO_LARGE') {
+            sendError(res, 413, 'BODY_TOO_LARGE');
+            return;
+          }
           sendError(res, 500, 'INTERNAL_ERROR');
         }
         return;

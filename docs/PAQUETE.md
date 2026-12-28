@@ -1,6 +1,7 @@
 # Paquete de 5 pausas
 
-Estado al 26/12/2026: construido y **apagado**. Precio elegido por Leo: **$4.900**. El token
+Estado al 28/12/2026: construido, con los servidores desplegados y el botón **oculto**.
+Precio elegido por Leo: **$4.900**. El token
 de Mercado Pago ya está en Fly y es válido; todavía no se hizo ningún cobro.
 
 ## Qué se vende

@@ -88,7 +88,6 @@ export interface ContextSource {
   id: string;
   type: ContextSourceType;
   label: string;
-  date?: string;
   content: string;
   selected: boolean;
 }
@@ -97,22 +96,15 @@ export function createContextSource(
   type: ContextSourceType,
   label: string,
   content: string,
-  options?: { date?: string; selected?: boolean },
+  options?: { selected?: boolean },
 ): ContextSource {
   return {
     id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     type,
     label,
-    date: options?.date,
     content: content.slice(0, CONTEXT_SOURCE_MAX_LENGTH),
     selected: options?.selected ?? true,
   };
-}
-
-export function getDiaryDateLabel(offset: 0 | 1 | 2): string {
-  const date = new Date();
-  date.setDate(date.getDate() - offset);
-  return date.toISOString().slice(0, 10);
 }
 
 export function getDiaryDisplayLabel(offset: 0 | 1 | 2): string {
@@ -126,9 +118,17 @@ export function createManualDiarySources(): ContextSource[] {
       'manual-diary',
       `Diario manual — ${getDiaryDisplayLabel(offset)}`,
       '',
-      { date: getDiaryDateLabel(offset), selected: false },
+      { selected: false },
     ),
   );
+}
+
+/** Texto de una entrada JSON; una vacía no puede volverse la nota «null». */
+function jsonEntryText(item: unknown): string {
+  const value =
+    typeof item === 'object' && item !== null && 'text' in item ? item.text : item;
+  if (value === null || value === undefined) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 export function parseImportedContent(text: string, filename: string): ContextSource[] {
@@ -142,19 +142,13 @@ export function parseImportedContent(text: string, filename: string): ContextSou
       if (Array.isArray(parsed)) {
         return parsed
           .slice(0, MAX_ENTRIES_PER_FILE)
-          .map((item, i) => {
-            const content =
-              typeof item === 'string'
-                ? item
-                : typeof item === 'object' && item !== null && 'text' in item
-                  ? String((item as { text: unknown }).text)
-                  : JSON.stringify(item);
-            return createContextSource(
+          .map((item, i) =>
+            createContextSource(
               'import-json',
               `Importación JSON — entrada ${i + 1}`,
-              content,
-            );
-          })
+              jsonEntryText(item),
+            ),
+          )
           .filter((s) => s.content.trim().length > 0);
       }
       return [

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createAppHandler } from '../accountServer.mjs';
+import { MAX_BODY_BYTES } from '../core.mjs';
 import { createAccountStore } from '../store/createStore.mjs';
 
 const ORIGIN = 'http://localhost:5173';
@@ -73,67 +74,134 @@ function options(method = 'GET', cookie = '') {
 describe('account server endpoints', () => {
   it('rejects deletion after the browser changed to another account, before revocation or erasure', async () => {
     const revoke = vi.fn();
-    await withTestServerOptions({ googleOAuthService: { isProviderConfigured: () => true, revokeLinkedAccount: revoke } }, async ({ port, store }) => {
-      const register = async name => {
-        const res = await fetch(`http://127.0.0.1:${port}/api/account/register`, { ...options('POST'), body: JSON.stringify({ displayName: name, locale: 'es-AR', loginSecret: 'synthetic-login-test' }) });
-        const body = await res.json();
-        expect(body.accountDeletionGuard).toBe('expected-user-id');
-        return { user: body.user, cookie: res.headers.get('set-cookie') };
+    await withTestServerOptions(
+      {
+        googleOAuthService: {
+          isProviderConfigured: () => true,
+          revokeLinkedAccount: revoke,
+        },
+      },
+      async ({ port, store }) => {
+        const register = async (name) => {
+          const res = await fetch(`http://127.0.0.1:${port}/api/account/register`, {
+            ...options('POST'),
+            body: JSON.stringify({
+              displayName: name,
+              locale: 'es-AR',
+              loginSecret: 'synthetic-login-test',
+            }),
+          });
+          const body = await res.json();
+          expect(body.accountDeletionGuard).toBe('expected-user-id');
+          return { user: body.user, cookie: res.headers.get('set-cookie') };
+        };
+        const first = await register('First');
+        const second = await register('Second');
+        const mismatch = await fetch(`http://127.0.0.1:${port}/api/account`, {
+          ...options('DELETE', second.cookie),
+          body: JSON.stringify({ expectedUserId: first.user.id }),
+        });
+        expect(mismatch.status).toBe(409);
+        expect(await mismatch.json()).toEqual({ error: 'ACCOUNT_CHANGED' });
+        expect(store.findActiveUserById(first.user.id)).not.toBeNull();
+        expect(store.findActiveUserById(second.user.id)).not.toBeNull();
+        expect(revoke).not.toHaveBeenCalled();
+        const matching = await fetch(`http://127.0.0.1:${port}/api/account`, {
+          ...options('DELETE', second.cookie),
+          body: JSON.stringify({ expectedUserId: second.user.id }),
+        });
+        expect(matching.status).toBe(200);
+        expect(store.findActiveUserById(second.user.id)).toBeNull();
+        expect(store.findActiveUserById(first.user.id)).not.toBeNull();
+      },
+    );
+  });
+  it.each([false, true])(
+    'deletes local account after attempting Google revocation (failure=%s)',
+    async (fails) => {
+      const revoke = vi.fn();
+      const googleOAuthService = {
+        isProviderConfigured: () => true,
+        revokeLinkedAccount: revoke,
       };
-      const first = await register('First');
-      const second = await register('Second');
-      const mismatch = await fetch(`http://127.0.0.1:${port}/api/account`, { ...options('DELETE', second.cookie), body: JSON.stringify({ expectedUserId: first.user.id }) });
-      expect(mismatch.status).toBe(409);
-      expect(await mismatch.json()).toEqual({ error: 'ACCOUNT_CHANGED' });
-      expect(store.findActiveUserById(first.user.id)).not.toBeNull();
-      expect(store.findActiveUserById(second.user.id)).not.toBeNull();
-      expect(revoke).not.toHaveBeenCalled();
-      const matching = await fetch(`http://127.0.0.1:${port}/api/account`, { ...options('DELETE', second.cookie), body: JSON.stringify({ expectedUserId: second.user.id }) });
-      expect(matching.status).toBe(200);
-      expect(store.findActiveUserById(second.user.id)).toBeNull();
-      expect(store.findActiveUserById(first.user.id)).not.toBeNull();
-    });
-  });
-  it.each([false, true])('deletes local account after attempting Google revocation (failure=%s)', async fails => {
-    const revoke = vi.fn();
-    const googleOAuthService = { isProviderConfigured: () => true, revokeLinkedAccount: revoke };
-    await withTestServerOptions({ googleOAuthService }, async ({ port, store }) => {
-      const register = await fetch(`http://127.0.0.1:${port}/api/account/register`, {
-        ...options('POST'), body: JSON.stringify({ displayName: 'Deletion test', locale: 'es-AR', loginSecret: 'synthetic-password' }),
+      await withTestServerOptions({ googleOAuthService }, async ({ port, store }) => {
+        const register = await fetch(`http://127.0.0.1:${port}/api/account/register`, {
+          ...options('POST'),
+          body: JSON.stringify({
+            displayName: 'Deletion test',
+            locale: 'es-AR',
+            loginSecret: 'synthetic-password',
+          }),
+        });
+        const { user } = await register.json();
+        const cookie = register.headers.get('set-cookie');
+        const otherUser = store.createUser({
+          displayName: 'Otra cuenta',
+          locale: 'es-AR',
+        });
+        store.upsertLinkedAccount({
+          userId: otherUser.id,
+          provider: 'google_drive',
+          tokenCiphertext: 'other-synthetic-ciphertext',
+        });
+        store.upsertLinkedAccount({
+          userId: user.id,
+          provider: 'google_drive',
+          tokenCiphertext: 'synthetic-ciphertext',
+        });
+        revoke.mockImplementation(async (linked) => {
+          expect(linked.provider).toBe('google_drive');
+          expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(1);
+          if (fails) throw new Error('synthetic-ciphertext');
+          return { ok: true };
+        });
+        const response = await fetch(
+          `http://127.0.0.1:${port}/api/account`,
+          options('DELETE', cookie),
+        );
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({
+          ok: true,
+          googleRevocation: fails ? 'unconfirmed' : 'revoked',
+        });
+        expect(revoke).toHaveBeenCalledTimes(1);
+        expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(0);
+        expect(store.listLinkedAccountsByUser(otherUser.id)).toHaveLength(1);
+        expect(response.headers.get('set-cookie')).toMatch(/Max-Age=0/);
+        const status = await fetch(
+          `http://127.0.0.1:${port}/api/account/status`,
+          options('GET', cookie),
+        );
+        expect((await status.json()).authenticated).toBe(false);
       });
-      const { user } = await register.json();
-      const cookie = register.headers.get('set-cookie');
-      const otherUser = store.createUser({ displayName: 'Otra cuenta', locale: 'es-AR' });
-      store.upsertLinkedAccount({ userId: otherUser.id, provider: 'google_drive', tokenCiphertext: 'other-synthetic-ciphertext' });
-      store.upsertLinkedAccount({ userId: user.id, provider: 'google_drive', tokenCiphertext: 'synthetic-ciphertext' });
-      revoke.mockImplementation(async linked => {
-        expect(linked.provider).toBe('google_drive');
-        expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(1);
-        if (fails) throw new Error('synthetic-ciphertext');
-        return { ok: true };
-      });
-      const response = await fetch(`http://127.0.0.1:${port}/api/account`, options('DELETE', cookie));
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ ok: true, googleRevocation: fails ? 'unconfirmed' : 'revoked' });
-      expect(revoke).toHaveBeenCalledTimes(1);
-      expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(0);
-      expect(store.listLinkedAccountsByUser(otherUser.id)).toHaveLength(1);
-      expect(response.headers.get('set-cookie')).toMatch(/Max-Age=0/);
-      const status = await fetch(`http://127.0.0.1:${port}/api/account/status`, options('GET', cookie));
-      expect((await status.json()).authenticated).toBe(false);
-    });
-  });
+    },
+  );
 
   it('cannot revoke or delete an account without authentication', async () => {
     const revoke = vi.fn();
-    await withTestServerOptions({ googleOAuthService: { isProviderConfigured: () => true, revokeLinkedAccount: revoke } }, async ({ port, store }) => {
-      const user = store.createUser({ displayName: 'Preserved', locale: 'es-AR' });
-      store.upsertLinkedAccount({ userId: user.id, provider: 'google_drive', tokenCiphertext: 'synthetic-ciphertext' });
-      const response = await fetch(`http://127.0.0.1:${port}/api/account`, options('DELETE'));
-      expect(response.status).toBe(401);
-      expect(revoke).not.toHaveBeenCalled();
-      expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(1);
-    });
+    await withTestServerOptions(
+      {
+        googleOAuthService: {
+          isProviderConfigured: () => true,
+          revokeLinkedAccount: revoke,
+        },
+      },
+      async ({ port, store }) => {
+        const user = store.createUser({ displayName: 'Preserved', locale: 'es-AR' });
+        store.upsertLinkedAccount({
+          userId: user.id,
+          provider: 'google_drive',
+          tokenCiphertext: 'synthetic-ciphertext',
+        });
+        const response = await fetch(
+          `http://127.0.0.1:${port}/api/account`,
+          options('DELETE'),
+        );
+        expect(response.status).toBe(401);
+        expect(revoke).not.toHaveBeenCalled();
+        expect(store.listLinkedAccountsByUser(user.id)).toHaveLength(1);
+      },
+    );
   });
 
   it('registra cuenta, setea cookie httpOnly y devuelve estado autenticado', async () => {
@@ -293,6 +361,16 @@ describe('account server endpoints', () => {
       expect((await listA.json()).consents).toHaveLength(1);
       expect((await listB.json()).consents).toHaveLength(0);
 
+      const huge = await fetch(
+        `http://127.0.0.1:${port}/api/connectors/google_calendar/consents`,
+        {
+          ...options('POST', cookieA),
+          body: JSON.stringify({ evidence: 'a'.repeat(MAX_BODY_BYTES) }),
+        },
+      );
+      expect(huge.status).toBe(413);
+      expect(await huge.json()).toEqual({ error: 'BODY_TOO_LARGE' });
+
       const revokeByOther = await fetch(
         `http://127.0.0.1:${port}/api/connectors/google_calendar/consents/${consentABody.consent.id}`,
         options('DELETE', cookieB),
@@ -328,7 +406,9 @@ describe('account server endpoints', () => {
       expect(connect.status).toBe(409);
       const payload = await connect.json();
       expect(payload.error).toBe('USE_OAUTH_START');
-      expect(payload.details.startPath).toBe('/api/connectors/google_drive/oauth/start');
+      expect(payload.details.startPath).toBe(
+        '/api/connectors/google_drive/oauth/start',
+      );
     });
   });
 
@@ -439,7 +519,11 @@ describe('account server endpoints', () => {
       );
       expect(callback.status).toBe(200);
       const callbackBody = await callback.json();
-      expect(callbackBody).toEqual({ ok: true, provider: 'google_drive', state: 'connected' });
+      expect(callbackBody).toEqual({
+        ok: true,
+        provider: 'google_drive',
+        state: 'connected',
+      });
       expect(JSON.stringify(callbackBody)).not.toMatch(/token/i);
 
       const linked = store.getLinkedAccount(registeredBody.user.id, 'google_drive');
@@ -455,7 +539,11 @@ describe('account server endpoints', () => {
       );
       expect(revoke.status).toBe(200);
       const revokedPayload = await revoke.json();
-      expect(revokedPayload).toEqual({ ok: true, provider: 'google_drive', state: 'revoked' });
+      expect(revokedPayload).toEqual({
+        ok: true,
+        provider: 'google_drive',
+        state: 'revoked',
+      });
 
       const revoked = store.getLinkedAccount(registeredBody.user.id, 'google_drive');
       expect(revoked?.status).toBe('revoked');
@@ -522,16 +610,13 @@ describe('account server endpoints', () => {
         allowedOrigins: new Set(['*']),
       },
       async ({ port }) => {
-        const preflight = await fetch(
-          `http://127.0.0.1:${port}/api/account/register`,
-          {
-            method: 'OPTIONS',
-            headers: {
-              Origin: 'https://app.example.com',
-              'Access-Control-Request-Method': 'POST',
-            },
+        const preflight = await fetch(`http://127.0.0.1:${port}/api/account/register`, {
+          method: 'OPTIONS',
+          headers: {
+            Origin: 'https://app.example.com',
+            'Access-Control-Request-Method': 'POST',
           },
-        );
+        });
         expect(preflight.status).toBe(403);
 
         const request = await fetch(`http://127.0.0.1:${port}/api/account/status`, {

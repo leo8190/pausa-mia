@@ -59,10 +59,14 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
         const readable = loadedFiles.filter(
           ({ text }) => text.trim() && !text.includes('\0') && !text.includes('\uFFFD'),
         );
-        const imported = readable.flatMap(({ file, text }) =>
+        const perFile = readable.map(({ file, text }) =>
           parseImportedContent(text, file.name),
         );
-        if (readable.length < loadedFiles.length) {
+        const imported = perFile.flat();
+        if (
+          readable.length < loadedFiles.length ||
+          perFile.some((sources) => sources.length === 0)
+        ) {
           setImportNotice(
             'Algún archivo está vacío o no es de texto, y no lo agregamos. Podés elegir otro .txt, .md o .json.',
           );
@@ -116,9 +120,6 @@ export function ContextStep({ sessionApi }: { sessionApi: SessionApi }) {
             <li className="context-item" key={source.id}>
               <div className="context-header">
                 <span className="context-label">{label}</span>
-                {source.type !== 'manual-diary' && source.date && (
-                  <span className="field-hint"> — {source.date}</span>
-                )}
               </div>
 
               <label

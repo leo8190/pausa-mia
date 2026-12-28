@@ -1,8 +1,9 @@
 name: Publicar Pausa Mía en GitHub Pages
 
-# Publica únicamente el sitio estático de dist/. El servidor local de IA, las
-# claves y el modo IA quedan fuera del artefacto: el sitio publicado usa sólo el
-# motor local por reglas. VITE_ARGENTINE_TTS_ENDPOINT se incrusta en el frontend
+# Publica únicamente el sitio estático de dist/, sin claves. Los servidores de Fly se
+# despliegan aparte (desplegar-servidores.yml). La IA sólo se usa con un código del
+# paquete: con VITE_PACKS_ENABLED apagado, el sitio usa el motor local por reglas.
+# VITE_ARGENTINE_TTS_ENDPOINT se incrusta en el frontend
 # (no es un secreto); la UI sigue exigiendo consentimiento y muestra remoto
 # en es-AR cuando el endpoint está configurado, sin fallback automático.
 on:
@@ -66,7 +67,7 @@ jobs:
           VITE_ARGENTINE_TTS_ENDPOINT: https://pausa-mia-voz-ar.fly.dev
           # Backend público de cuentas; no contiene secretos.
           VITE_ACCOUNT_API_URL: https://pausa-mia-api.fly.dev
-          # Voz aprobada de Leonardo: requiere cuenta, consentimiento y tope diario.
+          # Voz aprobada de Leonardo: requiere consentimiento y tiene tope diario; no pide cuenta.
           VITE_LEONARDO_TTS_ENDPOINT: https://pausa-mia-voz-ar.fly.dev
           # Backend compatible con tiempos de generación verificado en producción.
           VITE_PRODUCT_FUNNEL_TIMING_ENABLED: 'true'

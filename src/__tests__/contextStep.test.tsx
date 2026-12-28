@@ -53,4 +53,12 @@ describe('ContextStep', () => {
     );
     expect(screen.getByLabelText(/elegir un archivo/i)).toHaveAttribute('type', 'file');
   });
+
+  it('avisa cuando el archivo elegido no trae ninguna nota', async () => {
+    render(<ContextStep sessionApi={makeSessionApi()} />);
+    fireEvent.change(screen.getByLabelText(/elegir un archivo/i), {
+      target: { files: [new File(['[]'], 'notas.json')] },
+    });
+    expect(await screen.findByText(/algún archivo está vacío/i)).toBeInTheDocument();
+  });
 });
