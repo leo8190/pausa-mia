@@ -11,6 +11,12 @@ import type { OrtLike, OrtSessionLike } from './piperEngine';
 /** Fijado con frases que el modelo no vio al entrenar. No ajustarlo mirando una prueba. */
 export const MEANING_THRESHOLD = 2.09;
 
+/**
+ * Entre este puntaje y el anterior no se abre la ayuda: se le pregunta a la persona. Es el
+ * punto medio del modelo (50 % de probabilidad), elegido así para no ajustarlo a una prueba.
+ */
+export const MEANING_DOUBT_THRESHOLD = 0;
+
 /** Huellas SHA-256 del contenido, ya descomprimido, que va con ese umbral. */
 export const MEANING_FILES = {
   'modelo.onnx.gz': 'a421b9bf6cbf1ebb4108e610910ca4aa3af94da01bcfe6d5d1643b93b7f6fe66',

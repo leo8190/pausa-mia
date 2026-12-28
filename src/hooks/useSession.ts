@@ -69,6 +69,14 @@ const STEPS_OPENING_LATE = new Set<AppStep>([
   'welcome',
 ]);
 
+/**
+ * Pantallas donde se ve la pregunta por un texto dudoso. No en «Contexto adicional»: ahí
+ * todavía se escribe, y la pregunta aparece al avanzar.
+ */
+const STEPS_ASKING = new Set<AppStep>(
+  [...STEPS_OPENING_LATE].filter((step) => step !== 'context'),
+);
+
 /** Antes de mandar lo escrito a la IA se espera un poco la respuesta del modelo. */
 const MEANING_WAIT_MS = 4_000;
 
@@ -133,6 +141,11 @@ export function useSession() {
   const generationRef = useRef<AbortController | null>(null);
   const meaningReviewRef = useRef(0);
   const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
+  /** Textos dudosos por los que falta preguntar. No se guardan ni se envían. */
+  const [doubtfulTexts, setDoubtfulTexts] = useState<string[]>([]);
+  const doubtfulRef = useRef(doubtfulTexts);
+  doubtfulRef.current = doubtfulTexts;
+  const answeredNoRef = useRef(new Set<string>());
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
@@ -172,6 +185,7 @@ export function useSession() {
     (safetyText: string) => {
       cancelGeneration();
       cancelActiveSpeech();
+      setDoubtfulTexts([]);
       const next: SessionState = {
         ...sessionRef.current,
         safetyTriggered: true,
@@ -187,17 +201,39 @@ export function useSession() {
     [cancelGeneration],
   );
 
+  /** Deja pendiente la pregunta, salvo por lo que la persona ya contestó que no. */
+  const askAbout = useCallback((doubtful: string[]) => {
+    const unanswered = doubtful.filter((text) => !answeredNoRef.current.has(text));
+    setDoubtfulTexts(unanswered);
+    return unanswered.length > 0;
+  }, []);
+
+  const answerSafetyQuestion = useCallback(
+    (needsHelp: boolean) => {
+      if (needsHelp) {
+        openSafety(doubtfulTexts[0] ?? '');
+        return;
+      }
+      doubtfulTexts.forEach((text) => answeredNoRef.current.add(text));
+      setDoubtfulTexts([]);
+    },
+    [doubtfulTexts, openSafety],
+  );
+
   const reviewByMeaning = useCallback(
     async (texts: string[]) => {
       const review = ++meaningReviewRef.current;
       lateDangerRef.current = null;
-      const found = await findDangerByMeaning(texts);
+      const answer = await findDangerByMeaning(texts);
       // Si la persona cambió o borró lo escrito, esta revisión ya no cuenta.
-      if (found === null || review !== meaningReviewRef.current) return;
-      if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(found);
-      else lateDangerRef.current = { review, text: found };
+      // Si el modelo falló, la pregunta que estuviera pendiente sigue en pie.
+      if (answer === null || review !== meaningReviewRef.current) return;
+      const { danger, doubtful } = answer;
+      if (danger === null) askAbout(doubtful);
+      else if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(danger);
+      else lateDangerRef.current = { review, text: danger };
     },
-    [openSafety],
+    [askAbout, openSafety],
   );
 
   const { step } = session;
@@ -286,8 +322,10 @@ export function useSession() {
   const updateCheckIn = useCallback(
     (checkIn: Partial<CheckInData>) => {
       cancelGeneration();
-      if (PERSONAL_FIELDS.some((field) => field in checkIn))
+      if (PERSONAL_FIELDS.some((field) => field in checkIn)) {
         meaningReviewRef.current += 1;
+        setDoubtfulTexts([]);
+      }
       setSession((prev) => {
         const nextCheckIn = { ...prev.checkIn, ...checkIn };
         // Al omitir el estado o dejar «Otro», no conservar texto personal oculto.
@@ -318,6 +356,7 @@ export function useSession() {
     (sources: ContextSource[]) => {
       cancelGeneration();
       meaningReviewRef.current += 1;
+      setDoubtfulTexts([]);
       setSession((prev) => ({ ...prev, contextSources: sources }));
     },
     [cancelGeneration],
@@ -365,18 +404,29 @@ export function useSession() {
         return false;
       }
 
+      // Mientras no conteste la pregunta, lo escrito no sale del dispositivo, aunque el modelo
+      // ahora tarde o falle. Se le vuelve a mostrar.
+      if (prev.useAiEngine && doubtfulRef.current.length > 0) {
+        setDoubtfulTexts([...doubtfulRef.current]);
+        return false;
+      }
+
       const request = new AbortController();
       generationRef.current = request;
       setIsGenerating(true);
       const generationStarted = performance.now();
       if (prev.useAiEngine && isMeaningModelEnabled()) {
-        const found = await Promise.race([
+        const answer = await Promise.race([
           findDangerByMeaning(personalTexts(prev)),
           new Promise<null>((resolve) => setTimeout(resolve, MEANING_WAIT_MS, null)),
         ]);
         if (generationRef.current !== request || request.signal.aborted) return false;
-        if (found !== null) {
-          openSafety(found);
+        if (answer !== null && answer.danger !== null) {
+          openSafety(answer.danger);
+          return false;
+        }
+        if (answer !== null && askAbout(answer.doubtful)) {
+          cancelGeneration();
           return false;
         }
       }
@@ -444,7 +494,7 @@ export function useSession() {
         }
       }
     },
-    [openSafety],
+    [askAbout, cancelGeneration, openSafety],
   );
 
   const tryGenerate = useCallback(() => {
@@ -623,6 +673,8 @@ export function useSession() {
     clearGuestProgress();
     clearReturnVisits();
     meaningReviewRef.current += 1;
+    setDoubtfulTexts([]);
+    answeredNoRef.current.clear();
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
     setSession(empty);
@@ -662,6 +714,9 @@ export function useSession() {
     isGenerating,
     generationError,
     safetySeen: safetySeen.current,
+    hasSafetyQuestion: doubtfulTexts.length > 0 && STEPS_ASKING.has(session.step),
+    doubtfulTexts,
+    answerSafetyQuestion,
     canOfferGift: freshVisit && !safetySeen.current,
     setStep,
     updateConsent,

@@ -2,6 +2,7 @@
 /** Baja el modelo de sentido y lo corre fuera de la pantalla, para no trabarla. */
 import {
   createScorer,
+  MEANING_DOUBT_THRESHOLD,
   MEANING_FILES,
   MEANING_THRESHOLD,
   type MeaningScorer,
@@ -22,6 +23,8 @@ export interface MeaningResponse {
   id: number;
   /** Primer texto que suena a crisis, `null` si no hay. */
   found?: string | null;
+  /** Textos que no alcanzan para abrir la ayuda, pero sí para preguntar. */
+  doubtful?: string[];
   failed?: boolean;
   /** Por qué falló, sin nada de lo escrito. */
   reason?: string;
@@ -117,12 +120,16 @@ self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
   try {
     scorer ??= load(data);
     const score = await scorer;
+    const doubtful: string[] = [];
     for (const text of data.texts) {
-      if ((await score(text)) > MEANING_THRESHOLD) {
+      const value = await score(text);
+      if (value > MEANING_THRESHOLD) {
         response = { id: data.id, found: text };
         break;
       }
+      if (value > MEANING_DOUBT_THRESHOLD) doubtful.push(text);
     }
+    if (!response.found) response.doubtful = doubtful;
   } catch (error) {
     response = { id: data.id, failed: true, reason: String(error) };
   }

@@ -24,6 +24,7 @@ const VOCABULARY: Vocabulary = [
   ['▁a', -3],
 ];
 const PHRASE = 'no pertenezco a';
+const DOUBTFUL = 'no a mi';
 
 describe('cuenta del modelo', () => {
   const tokenize = createTokenizer(VOCABULARY);
@@ -91,7 +92,11 @@ class FakeWorker {
   reply({ id, texts }: MeaningRequest) {
     const data: MeaningResponse = FakeWorker.down
       ? { id, failed: true }
-      : { id, found: texts.find((text) => text.includes('pertenezco')) ?? null };
+      : {
+          id,
+          found: texts.find((text) => text.includes('pertenezco')) ?? null,
+          doubtful: texts.filter((text) => text.includes('mi')),
+        };
     void Promise.resolve().then(() => this.onmessage?.({ data }));
   }
 }
@@ -170,6 +175,141 @@ describe('en la app', () => {
     expect(result.current.session.step).toBe('summary');
   });
 
+  describe('con un texto dudoso', () => {
+    const asks = (result: ReturnType<typeof write>) => result.current.hasSafetyQuestion;
+
+    it('pregunta al avanzar y no abre la ayuda sola', async () => {
+      const result = write(DOUBTFUL);
+      await tick();
+      expect(asks(result)).toBe(false);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      expect(result.current.session.step).toBe('summary');
+      expect(asks(result)).toBe(true);
+    });
+
+    it('si dice que sí, abre la ayuda', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      act(() => result.current.answerSafetyQuestion(true));
+      expect(result.current.session.step).toBe('safety');
+      expect(asks(result)).toBe(false);
+    });
+
+    it('si dice que no, sigue y no repite la pregunta por el mismo texto', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      act(() => result.current.answerSafetyQuestion(false));
+      expect(result.current.session.step).toBe('summary');
+      act(() => void result.current.startNow());
+      await tick();
+      expect(result.current.session.step).toBe('playback');
+      expect(asks(result)).toBe(false);
+    });
+
+    it('decir que no una vez no tapa una frase nueva', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      act(() => result.current.answerSafetyQuestion(false));
+      act(() => result.current.setStep('checkin'));
+      act(() => result.current.updateCheckIn({ recentSituation: `${DOUBTFUL} a` }));
+      act(() => result.current.setStep('summary'));
+      await tick();
+      expect(asks(result)).toBe(true);
+      act(() => result.current.setStep('checkin'));
+      act(() => result.current.updateCheckIn({ recentSituation: PHRASE }));
+      act(() => result.current.setStep('summary'));
+      await tick();
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si la respuesta llega tarde, la pregunta espera hasta la portada', async () => {
+      FakeWorker.autoReply = false;
+      const result = write(DOUBTFUL);
+      act(() => void result.current.startNow());
+      await finishDownload();
+      expect(result.current.session.step).toBe('playback');
+      expect(asks(result)).toBe(true);
+      act(() => result.current.setStep('feedback'));
+      act(() => result.current.resetToWelcome());
+      await tick();
+      expect(asks(result)).toBe(true);
+    });
+
+    it('cambiar lo escrito o borrar la sesión la saca', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      act(() => result.current.updateCheckIn({ recentSituation: '' }));
+      expect(asks(result)).toBe(false);
+      act(() => result.current.updateCheckIn({ recentSituation: DOUBTFUL }));
+      await tick();
+      expect(asks(result)).toBe(true);
+      act(() => result.current.deleteSession());
+      await tick();
+      expect(asks(result)).toBe(false);
+    });
+
+    it('sin contestar no manda nada, aunque el modelo deje de responder', async () => {
+      const fetchMock = vi.fn(() => Promise.reject(new Error('sin servidor')));
+      vi.stubGlobal('fetch', fetchMock);
+      const result = write(DOUBTFUL);
+      act(() => {
+        result.current.updateConsent({ aiTransmission: true });
+        result.current.setUseAiEngine(true);
+        result.current.setStep('ai-consent');
+      });
+      await tick();
+      expect(asks(result)).toBe(true);
+      fetchMock.mockClear();
+      FakeWorker.autoReply = false;
+      vi.useFakeTimers();
+      act(() => void result.current.confirmAiGenerate());
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(result.current.isGenerating).toBe(false);
+      expect(asks(result)).toBe(true);
+    });
+
+    it('si después el modelo falla, la pregunta sigue pendiente', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      vi.useFakeTimers();
+      FakeWorker.down = true;
+      act(() => result.current.setStep('ai-consent'));
+      await act(() => vi.advanceTimersByTimeAsync(300_000));
+      expect(asks(result)).toBe(true);
+    });
+
+    it('no manda el texto a la IA hasta que contesta', async () => {
+      const fetchMock = vi.fn(() => Promise.reject(new Error('sin servidor')));
+      vi.stubGlobal('fetch', fetchMock);
+      const result = write(DOUBTFUL);
+      act(() => {
+        result.current.updateConsent({ aiTransmission: true });
+        result.current.setUseAiEngine(true);
+        result.current.setStep('ai-consent');
+      });
+      await tick();
+      fetchMock.mockClear();
+      for (let tries = 0; tries < 2; tries += 1) {
+        act(() => void result.current.confirmAiGenerate());
+        await tick();
+        expect(asks(result)).toBe(true);
+        expect(result.current.isGenerating).toBe(false);
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+      act(() => result.current.answerSafetyQuestion(false));
+      act(() => void result.current.confirmAiGenerate());
+      await tick();
+      expect(fetchMock).toHaveBeenCalled();
+    });
+  });
+
   it.each(['feedback', 'welcome'] as const)(
     'si la pausa terminó antes que la descarga, la abre en «%s»',
     async (step) => {
@@ -246,7 +386,7 @@ describe('en la app', () => {
 
   it('con ahorro de datos pide usar sólo lo guardado', async () => {
     vi.stubGlobal('navigator', { connection: { saveData: true } });
-    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    expect((await client.findDangerByMeaning([PHRASE]))?.danger).toBe(PHRASE);
     expect(FakeWorker.requests[0].onlySaved).toBe(true);
   });
 
@@ -266,7 +406,7 @@ describe('en la app', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     FakeWorker.down = false;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(await answer).toBe(PHRASE);
+    expect((await answer)?.danger).toBe(PHRASE);
   });
 
   it('no interrumpe mientras escribe una nota de contexto; revisa al avanzar', async () => {
@@ -330,13 +470,13 @@ describe('en la app', () => {
 
     it('a los 7 días vuelve a probar', async () => {
       await reopenApp(8 * DAY);
-      expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+      expect((await client.findDangerByMeaning([PHRASE]))?.danger).toBe(PHRASE);
     });
   });
 
   it('deja la marca sólo mientras trabaja, y no si la persona se va', async () => {
     const mark = () => localStorage.getItem('mam-meaning-working');
-    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    expect((await client.findDangerByMeaning([PHRASE]))?.danger).toBe(PHRASE);
     expect(mark()).toBeNull();
     FakeWorker.autoReply = false;
     void client.findDangerByMeaning([PHRASE]);
@@ -351,16 +491,16 @@ describe('en la app', () => {
     client.releaseMeaningModel();
     expect(FakeWorker.all[0].terminate).not.toHaveBeenCalled();
     await finishDownload();
-    expect(await answer).toBe(PHRASE);
+    expect((await answer)?.danger).toBe(PHRASE);
     expect(FakeWorker.all[0].terminate).toHaveBeenCalled();
   });
 
   it('sin uso cierra el worker y libera la memoria', async () => {
     vi.useFakeTimers();
-    expect(await client.findDangerByMeaning([PHRASE])).toBe(PHRASE);
+    expect((await client.findDangerByMeaning([PHRASE]))?.danger).toBe(PHRASE);
     vi.advanceTimersByTime(21_000);
     expect(FakeWorker.all[0].terminate).toHaveBeenCalled();
-    expect(await client.findDangerByMeaning(['a', PHRASE])).toBe(PHRASE);
+    expect((await client.findDangerByMeaning(['a', PHRASE]))?.danger).toBe(PHRASE);
     expect(FakeWorker.all).toHaveLength(2);
   });
 });
