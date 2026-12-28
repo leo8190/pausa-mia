@@ -34,7 +34,12 @@ export function SafetyQuestion({ sessionApi }: { sessionApi: SessionApi }) {
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => sessionApi.answerSafetyQuestion(false)}
+          onClick={() => {
+            sessionApi.answerSafetyQuestion(false);
+            document
+              .querySelector<HTMLElement>('#main-content h2[tabindex]')
+              ?.focus({ preventScroll: true });
+          }}
         >
           No, seguir
         </button>

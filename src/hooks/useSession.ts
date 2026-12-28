@@ -143,6 +143,8 @@ export function useSession() {
   const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
   /** Textos dudosos por los que falta preguntar. No se guardan ni se envían. */
   const [doubtfulTexts, setDoubtfulTexts] = useState<string[]>([]);
+  const doubtfulRef = useRef(doubtfulTexts);
+  doubtfulRef.current = doubtfulTexts;
   const answeredNoRef = useRef(new Set<string>());
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -222,9 +224,11 @@ export function useSession() {
     async (texts: string[]) => {
       const review = ++meaningReviewRef.current;
       lateDangerRef.current = null;
-      const { danger, doubtful } = await findDangerByMeaning(texts);
+      const answer = await findDangerByMeaning(texts);
       // Si la persona cambió o borró lo escrito, esta revisión ya no cuenta.
-      if (review !== meaningReviewRef.current) return;
+      // Si el modelo falló, la pregunta que estuviera pendiente sigue en pie.
+      if (answer === null || review !== meaningReviewRef.current) return;
+      const { danger, doubtful } = answer;
       if (danger === null) askAbout(doubtful);
       else if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(danger);
       else lateDangerRef.current = { review, text: danger };
@@ -400,6 +404,13 @@ export function useSession() {
         return false;
       }
 
+      // Mientras no conteste la pregunta, lo escrito no sale del dispositivo, aunque el modelo
+      // ahora tarde o falle. Se le vuelve a mostrar.
+      if (prev.useAiEngine && doubtfulRef.current.length > 0) {
+        setDoubtfulTexts([...doubtfulRef.current]);
+        return false;
+      }
+
       const request = new AbortController();
       generationRef.current = request;
       setIsGenerating(true);
@@ -414,7 +425,6 @@ export function useSession() {
           openSafety(answer.danger);
           return false;
         }
-        // Mientras no conteste la pregunta, lo escrito no sale del dispositivo.
         if (answer !== null && askAbout(answer.doubtful)) {
           cancelGeneration();
           return false;
