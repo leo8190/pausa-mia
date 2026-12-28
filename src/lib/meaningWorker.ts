@@ -114,15 +114,19 @@ async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScor
 }
 
 let scorer: Promise<MeaningScorer> | null = null;
+/** Puntajes de la última revisión: cada pantalla vuelve a pedir los mismos textos. */
+let known = new Map<string, number>();
 
-self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
+async function review(data: MeaningRequest): Promise<void> {
   let response: MeaningResponse = { id: data.id, found: null };
   try {
     scorer ??= load(data);
     const score = await scorer;
     const doubtful: string[] = [];
+    known = new Map([...known].filter(([text]) => data.texts.includes(text)));
     for (const text of data.texts) {
-      const value = await score(text);
+      const value = known.get(text) ?? (await score(text));
+      known.set(text, value);
       if (value > MEANING_THRESHOLD) {
         response = { id: data.id, found: text };
         break;
@@ -134,4 +138,13 @@ self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
     response = { id: data.id, failed: true, reason: String(error) };
   }
   self.postMessage({ ...response, unsaved });
+}
+
+/**
+ * De a una: mientras el modelo baja se juntan varias revisiones, y si después corren a la vez el
+ * motor se rompe y el navegador cierra la página.
+ */
+let queue = Promise.resolve();
+self.onmessage = ({ data }: MessageEvent<MeaningRequest>) => {
+  queue = queue.then(() => review(data));
 };

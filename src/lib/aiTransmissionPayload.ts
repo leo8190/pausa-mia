@@ -116,8 +116,10 @@ export function buildAiTransmissionData(
   const context = contextSources
     .filter((source) => source.selected && source.content.trim())
     .slice(0, AI_MAX_CONTEXT_SOURCES)
-    .map((source) => ({
-      label: source.label,
+    .map((source, index) => ({
+      // El nombre de un archivo lo escribe la persona y nadie lo revisa: no se envía.
+      label:
+        source.type === 'manual-diary' ? source.label : `Nota importada ${index + 1}`,
       value: truncateForAi(source.content.trim()),
     }));
 
@@ -141,6 +143,18 @@ export function buildAiTransmissionPayload(
     return null;
   }
   return buildAiTransmissionData(checkIn, excluded, contextSources);
+}
+
+/** Lo mismo, sin nada escrito por la persona: quedan sólo las opciones que eligió. */
+export function withoutWrittenText(checkIn: CheckInData): CheckInData {
+  return {
+    ...checkIn,
+    name: '',
+    recentSituation: '',
+    avoidTopics: '',
+    perceivedState: checkIn.perceivedState === 'otro' ? '' : checkIn.perceivedState,
+    perceivedStateOther: '',
+  };
 }
 
 export function payloadToPreviewEntries(

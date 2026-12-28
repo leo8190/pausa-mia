@@ -268,4 +268,16 @@ describe('aiTransmissionPayload', () => {
     expect(serialized).not.toContain('perceivedStateOther');
     expect(serialized).not.toContain('avoidTopics');
   });
+
+  it('no manda el nombre de un archivo importado', () => {
+    const name = 'me gustaria desvanecerme.txt';
+    const files = ['uno', 'dos'].map((content) =>
+      createContextSource('other', name, content),
+    );
+    const { context } = buildAiTransmissionData(createEmptyCheckIn(), new Set(), files);
+    expect(context).toEqual([
+      { label: 'Nota importada 1', value: 'uno' },
+      { label: 'Nota importada 2', value: 'dos' },
+    ]);
+  });
 });

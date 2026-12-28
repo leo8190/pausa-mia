@@ -45,4 +45,11 @@ describe('ReviewStep simple meditation preview', () => {
       /no pudimos usar la inteligencia artificial/i,
     );
   });
+
+  it('avisa si lo escrito no se le mandó a la IA', () => {
+    const api = sessionApi();
+    api.session.scriptTextWithheld = true;
+    render(<ReviewStep sessionApi={api} />);
+    expect(screen.getByRole('status')).toHaveTextContent(/así que no lo enviamos/i);
+  });
 });

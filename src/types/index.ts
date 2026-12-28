@@ -81,6 +81,8 @@ export interface SessionState {
   summaryExcluded: Set<string>;
   script: GeneratedScript | null;
   scriptFallbackUsed: boolean;
+  /** La IA no recibió lo escrito, porque no se terminó de revisar. */
+  scriptTextWithheld: boolean;
   /**
    * Atajo “Empezar ahora”: al llegar a reproducción, intentar play una sola vez
    * (el clic ya es gesto de usuario). No aplica al flujo largo vía revisión.

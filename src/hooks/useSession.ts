@@ -77,8 +77,11 @@ const STEPS_ASKING = new Set<AppStep>(
   [...STEPS_OPENING_LATE].filter((step) => step !== 'context'),
 );
 
-/** Antes de mandar lo escrito a la IA se espera un poco la respuesta del modelo. */
-const MEANING_WAIT_MS = 4_000;
+/**
+ * Lo escrito va a la IA sólo si el modelo lo revisó. Se espera esto; si no contestó, falló o no
+ * corre en este dispositivo, la pausa se pide sin ese texto.
+ */
+const MEANING_WAIT_MS = 15_000;
 
 const PERSONAL_FIELDS = [
   'recentSituation',
@@ -415,11 +418,17 @@ export function useSession() {
       generationRef.current = request;
       setIsGenerating(true);
       const generationStarted = performance.now();
-      if (prev.useAiEngine && isMeaningModelEnabled()) {
+      const written = prev.useAiEngine ? personalTexts(prev) : [];
+      let withholdText = false;
+      if (written.length > 0) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
         const answer = await Promise.race([
-          findDangerByMeaning(personalTexts(prev)),
-          new Promise<null>((resolve) => setTimeout(resolve, MEANING_WAIT_MS, null)),
+          findDangerByMeaning(written),
+          new Promise<null>((resolve) => {
+            timer = setTimeout(resolve, MEANING_WAIT_MS, null);
+          }),
         ]);
+        clearTimeout(timer);
         if (generationRef.current !== request || request.signal.aborted) return false;
         if (answer !== null && answer.danger !== null) {
           openSafety(answer.danger);
@@ -429,6 +438,7 @@ export function useSession() {
           cancelGeneration();
           return false;
         }
+        withholdText = answer === null;
       }
       try {
         const result = await provider.generate({
@@ -438,6 +448,7 @@ export function useSession() {
           aiTransmission: prev.consent.aiTransmission,
           contextSources: prev.contextSources,
           variation: finishedPauses(),
+          withholdText,
           signal: request.signal,
         });
         // Ni una respuesta ni un error viejos pueden restaurar una sesión borrada
@@ -464,6 +475,7 @@ export function useSession() {
             ...s,
             script: result.script,
             scriptFallbackUsed: result.fallbackUsed ?? false,
+            scriptTextWithheld: result.textWithheld ?? false,
             safetyTriggered: false,
             quickStart: false,
             step: afterGenerate,
@@ -582,6 +594,7 @@ export function useSession() {
           checkIn: nextCheckIn,
           script,
           scriptFallbackUsed: false,
+          scriptTextWithheld: false,
           safetyTriggered: false,
           safetyText: '',
           autoStartPlayback: true,
