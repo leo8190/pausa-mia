@@ -362,6 +362,113 @@ describe('en la app', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  describe('lo escrito va a la IA sólo si el modelo lo revisó', () => {
+    const NOTE = 'nota privada a';
+
+    /** Pide la pausa con IA y devuelve lo que salió del dispositivo. */
+    async function askAi(text: string, wait = 0, avoidTopics = 'trabajo') {
+      const { generateScript } = await import('../lib/scriptEngine');
+      const result = write(text);
+      const sent: string[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_url: string, init?: RequestInit) => {
+          if (typeof init?.body === 'string') sent.push(init.body);
+          const { checkIn } = result.current.session;
+          const script = generateScript(
+            { ...checkIn, recentSituation: '', avoidTopics: '', name: '' },
+            new Set(),
+            { sessionProcessing: true, engine: 'local' },
+          );
+          return Promise.resolve(new Response(JSON.stringify({ script })));
+        }),
+      );
+      const [note] = createManualDiarySources();
+      act(() => {
+        result.current.updateCheckIn({
+          name: 'Ana',
+          avoidTopics,
+          perceivedState: 'otro',
+          perceivedStateOther: 'raro a',
+        });
+        result.current.updateContextSources([
+          { ...note, selected: true, content: NOTE },
+        ]);
+        result.current.updateConsent({ aiTransmission: true });
+        result.current.setUseAiEngine(true);
+        result.current.setStep('ai-consent');
+      });
+      await tick();
+      if (wait > 0) vi.useFakeTimers();
+      act(() => void result.current.confirmAiGenerate());
+      if (wait > 0) {
+        await act(() => vi.advanceTimersByTimeAsync(wait));
+        vi.useRealTimers();
+      }
+      await tick();
+      return { result, sent: sent.join('\n') };
+    }
+
+    function expectOnlyChoices(sent: string) {
+      expect(sent).toContain('Descansar');
+      for (const text of ['Ana', 'trabajo', 'raro a', NOTE, 'algo a']) {
+        expect(sent).not.toContain(text);
+      }
+    }
+
+    it('revisado, va completo y sin aviso', async () => {
+      const { result, sent } = await askAi('algo a');
+      for (const text of ['trabajo', 'raro a', NOTE, 'algo a']) {
+        expect(sent).toContain(text);
+      }
+      expect(result.current.session.step).toBe('review');
+      expect(result.current.session.scriptTextWithheld).toBe(false);
+    });
+
+    it('si no contesta, espera 15 segundos y manda sólo las opciones', async () => {
+      FakeWorker.autoReply = false;
+      const early = await askAi('algo a', 14_000);
+      expect(early.sent).toBe('');
+      act(() => early.result.current.deleteSession());
+      const { result, sent } = await askAi('algo a', 15_100);
+      expectOnlyChoices(sent);
+      expect(result.current.session.step).toBe('review');
+      expect(result.current.session.scriptTextWithheld).toBe(true);
+    });
+
+    it('si contesta tarde que hay peligro, no salió y la ayuda se abre igual', async () => {
+      FakeWorker.autoReply = false;
+      const { result, sent } = await askAi(PHRASE, 15_100);
+      expect(sent).not.toContain('pertenezco');
+      expect(result.current.session.step).toBe('review');
+      await finishDownload();
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si el modelo no baja, manda sólo las opciones', async () => {
+      FakeWorker.down = true;
+      const { result, sent } = await askAi('algo a', 15_100);
+      expectOnlyChoices(sent);
+      expect(result.current.session.scriptTextWithheld).toBe(true);
+    });
+
+    it.each(['poca memoria', 'sin modelo'])('con %s también', async (reason) => {
+      if (reason === 'sin modelo') vi.stubEnv('VITE_MEANING_MODEL_URL', '');
+      else vi.stubGlobal('navigator', { deviceMemory: 1 });
+      const { sent } = await askAi('algo a');
+      expectOnlyChoices(sent);
+    });
+
+    it('si el guion toca lo que pidió evitar, no se usa', async () => {
+      FakeWorker.down = true;
+      const { result } = await askAi('algo a', 15_100, 'nariz');
+      const { script, scriptFallbackUsed } = result.current.session;
+      expect(script?.fullText).toBeTruthy();
+      expect(script?.fullText).not.toMatch(/nariz/i);
+      expect(scriptFallbackUsed).toBe(true);
+    });
+  });
+
   it('con el modelo caído pide una vez, no una por letra, y todo sigue igual', async () => {
     FakeWorker.down = true;
     const result = write('n');

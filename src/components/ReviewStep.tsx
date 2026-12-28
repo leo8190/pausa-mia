@@ -3,7 +3,7 @@ import type { SessionApi } from '../hooks/useSession';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function ReviewStep({ sessionApi }: { sessionApi: SessionApi }) {
-  const { script, scriptFallbackUsed } = sessionApi.session;
+  const { script, scriptFallbackUsed, scriptTextWithheld } = sessionApi.session;
   if (!script) return null;
 
   return (
@@ -41,6 +41,12 @@ export function ReviewStep({ sessionApi }: { sessionApi: SessionApi }) {
             No pudimos usar la inteligencia artificial. Preparamos esta meditación con
             tus respuestas en este dispositivo.
             {getPackCode() && ' Podés volver a intentarlo sin gastar otra pausa.'}
+          </p>
+        )}
+        {scriptTextWithheld && (
+          <p className="field-hint" role="status">
+            No pudimos terminar de revisar lo que escribiste, así que no lo enviamos. La
+            inteligencia artificial usó sólo las opciones que elegiste.
           </p>
         )}
       </div>

@@ -115,7 +115,7 @@ async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScor
 
 let scorer: Promise<MeaningScorer> | null = null;
 
-self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
+async function review(data: MeaningRequest): Promise<void> {
   let response: MeaningResponse = { id: data.id, found: null };
   try {
     scorer ??= load(data);
@@ -134,4 +134,13 @@ self.onmessage = async ({ data }: MessageEvent<MeaningRequest>) => {
     response = { id: data.id, failed: true, reason: String(error) };
   }
   self.postMessage({ ...response, unsaved });
+}
+
+/**
+ * De a una: mientras el modelo baja se juntan varias revisiones, y si después corren a la vez el
+ * motor se rompe y el navegador cierra la página.
+ */
+let queue = Promise.resolve();
+self.onmessage = ({ data }: MessageEvent<MeaningRequest>) => {
+  queue = queue.then(() => review(data));
 };

@@ -7,6 +7,7 @@ import type {
 import {
   buildAiTransmissionPayload,
   serializeAiTransmissionPayload,
+  withoutWrittenText,
 } from './aiTransmissionPayload';
 import {
   ConsentRequiredError,
@@ -51,6 +52,8 @@ export interface ScriptGenerationContext {
   contextSources: ContextSource[];
   /** Pausas ya terminadas, para que el motor local no repita el mismo guion. */
   variation?: number;
+  /** La revisión de crisis no terminó: a la IA van sólo las opciones, sin texto propio. */
+  withholdText?: boolean;
   signal?: AbortSignal;
 }
 
@@ -65,6 +68,8 @@ export interface ScriptProviderResult {
   script: GeneratedScript;
   engine: ScriptEngineType;
   fallbackUsed?: boolean;
+  /** La IA escribió sin leer lo que la persona contó. */
+  textWithheld?: boolean;
 }
 
 export interface ScriptProvider {
@@ -132,16 +137,24 @@ export class AiScriptProvider implements ScriptProvider {
     const conflicts = getPracticeConflicts(context.checkIn, context.excluded);
     if (conflicts.length) throw new Error(conflicts.join(' '));
 
-    const payload = buildAiTransmissionPayload(
-      context.checkIn,
-      context.excluded,
-      context.contextSources,
-      {
-        sessionProcessing: true,
-        aiTransmission: true,
-        savePreferences: false,
-      },
-    );
+    const consent = {
+      sessionProcessing: true,
+      aiTransmission: true,
+      savePreferences: false,
+    };
+    const payload = context.withholdText
+      ? buildAiTransmissionPayload(
+          withoutWrittenText(context.checkIn),
+          context.excluded,
+          [],
+          consent,
+        )
+      : buildAiTransmissionPayload(
+          context.checkIn,
+          context.excluded,
+          context.contextSources,
+          consent,
+        );
     if (!payload) {
       throw new AiTransmissionConsentError();
     }
@@ -211,6 +224,7 @@ export class AiScriptProvider implements ScriptProvider {
       return {
         script: { ...data.script, engine: 'ai' },
         engine: 'ai',
+        textWithheld: context.withholdText ?? false,
       };
     } catch (error) {
       // Retirar permiso o salir cancela; un fallo de red sí conserva el fallback.

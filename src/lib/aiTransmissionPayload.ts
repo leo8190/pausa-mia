@@ -143,6 +143,18 @@ export function buildAiTransmissionPayload(
   return buildAiTransmissionData(checkIn, excluded, contextSources);
 }
 
+/** Lo mismo, sin nada escrito por la persona: quedan sólo las opciones que eligió. */
+export function withoutWrittenText(checkIn: CheckInData): CheckInData {
+  return {
+    ...checkIn,
+    name: '',
+    recentSituation: '',
+    avoidTopics: '',
+    perceivedState: checkIn.perceivedState === 'otro' ? '' : checkIn.perceivedState,
+    perceivedStateOther: '',
+  };
+}
+
 export function payloadToPreviewEntries(
   payload: AiTransmissionPayload,
 ): AiPreviewEntry[] {

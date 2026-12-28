@@ -24,8 +24,12 @@ pertenezco a este mundo»). Sólo corre si se configura
   de lo escrito. Si al volver a abrir la app sigue ahí, no se usa por 7 días.
 - **Si falla:** reintenta una vez por minuto, hasta tres. Sólo usa archivos con la huella esperada.
   Necesita `DecompressionStream` (Safari 16.4 o más nuevo); si falta, no corre.
-- **Antes de prender la IA:** hoy espera hasta 4 segundos la respuesta del modelo; si no llega o el
-  modelo falló, lo escrito sale igual, revisado sólo por el detector de siempre. Hay que decidirlo.
+- **De a una revisión:** si la descarga es lenta se juntan varias, y corridas a la vez cerraban la
+  página (Chromium, 5 de 5). El worker las hace en orden.
+- **Con la IA:** lo escrito se le envía sólo si el modelo lo revisó. Se espera hasta 15 segundos; si
+  no contesta, falla o no corre en ese dispositivo, la pausa se pide sólo con las opciones elegidas
+  y la app lo avisa. Lo que la persona pidió evitar se controla en el dispositivo sobre el guion que
+  vuelve. Si el modelo contesta después, la ayuda se abre igual.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
 ## Probar en iPhone
