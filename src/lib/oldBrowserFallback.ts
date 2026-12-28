@@ -1,6 +1,6 @@
 /**
  * iPhones con iOS anterior a 15.4 y navegadores de antes de 2022 no tienen estas dos
- * funciones: sin ellas no se puede dar el permiso del contador ni usar el paquete.
+ * funciones: sin ellas no se puede dar el permiso de estadísticas ni usar el paquete.
  * Debe importarse antes que el resto de la app.
  */
 function randomUuidV4(source: Crypto): ReturnType<Crypto['randomUUID']> {

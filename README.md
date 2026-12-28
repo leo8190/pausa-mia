@@ -597,4 +597,4 @@ local el endpoint sigue vacío salvo `.env`.
   borrar lo guardado, en vez de dejarla en blanco.
 - **Petición inválida al servidor de cuentas:** responde 400, 413 o 500 y sigue atendiendo.
 - **Teléfono viejo (iOS anterior a 16):** `oldBrowserFallback.ts` agrega lo que falta para
-  dar el permiso del contador y usar el paquete.
+  dar el permiso de estadísticas y usar el paquete.
