@@ -21,7 +21,8 @@ concurrency:
 jobs:
   probar:
     name: iPhone simulado
-    runs-on: macos-15
+    # Con Intel: el 28/12/2026 GitHub no asignó una Mac ARM en dos intentos de 15 minutos.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
