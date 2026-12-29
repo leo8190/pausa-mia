@@ -14,6 +14,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{json,md,html}\"",
     "sync:safety": "node server/syncSafety.mjs",
     "canales": "node tools/canales.mjs",
+    "buscadores": "node tools/avisarBuscadores.mjs",
     "server": "node server/index.mjs",
     "dev:full": "node server/index.mjs & vite"
   },

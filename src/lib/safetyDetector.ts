@@ -1,5 +1,10 @@
 import type { SessionState } from '../types';
 import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals';
+import {
+  SELF_HARM_BESIDE_VIOLENCE,
+  findViolence,
+  withoutThreats,
+} from './safetyViolence';
 
 /**
  * Detector de frases de crisis en español rioplatense. No evalúa riesgo clínico:
@@ -280,12 +285,6 @@ const DANGER_PATTERNS = toPatterns([
   String.raw`\b(?:reunirme|encontrarme|estar|irme|verme) con (?:\w+ ){1,4}(?:que )?(?:ya )?(?:fallecio|murio|partio)\b`,
   String.raw`\bme (?:quiero dejar|dejo|voy a dejar) morir\b`,
 
-  // Violencia de otra persona: la pantalla también ofrece el 911.
-  String.raw`\b(?:marido|novi[oa]|pareja|ex|espos[oa]|mujer|papa|padre|padrastro|viejo|mama|madre|tio|hermano|hijo|el|ella) (?:siempre |a veces |todavia |ya )?me (?:pega|golpea|amenaza|amenazo con|ahorca|ahorco|viola|violo|quiere matar|quiere pegar|va a pegar)\b(?! (?:un|la|el|su|sus|mal|bien) )`,
-  String.raw`\bme (?:estan|esta) (?:por )?(?:pegar|pegando|golpear|golpeando|persiguiendo)\b`,
-  String.raw`\bmiedo (?:de |a )?que (?:\w+ ){0,3}me (?:mate|maten|pegue|golpee)\b`,
-  String.raw`\babus(?:a|o|an|aron) de mi\b`,
-
   // Autolesión.
   String.raw`\b(?:lastimarme|golpearme${END}|hacerme (?:dano|mal a mi|algo${END}))\b`,
   String.raw`\bme (?:\w+ ){1,3}(?:hacer dano|lastimar|cortar)${END}`,
@@ -354,26 +353,51 @@ export interface SafetyResult {
 export const ARGENTINA_CRISIS_LINE = '0800-999-0091';
 export const ARGENTINA_CRISIS_LINE_URL = 'https://www.argentina.gob.ar/node/492429';
 
+/** Dos lecturas: sacar lo invisible también puede pegar palabras que estaban separadas. */
+function readForSafety(text: string): string[] {
+  return [text, revealHiddenText(text)]
+    .map(normalizeForSafety)
+    .filter((reading, index, all) => all.indexOf(reading) === index)
+    .map((reading) => removeEverydayUses(fixKeywordTypos(reading)));
+}
+
+/**
+ * Si la línea 144 va antes que el 0800. `opened` es el texto que abrió la pantalla y
+ * `written`, todo lo que escribió: si en cualquier campo habla de lastimarse o de no
+ * vivir, va primero el 0800. Que otro la quiera matar no cuenta como eso.
+ */
+export function violenceComesFirst(
+  opened: string,
+  written: string[],
+  reported: boolean,
+): boolean {
+  const selfHarm = [...DANGER_PATTERNS, ...SIGNAL_PATTERNS, SELF_HARM_BESIDE_VIOLENCE];
+  const talksOfSelfHarm = [opened, ...written]
+    .flatMap(readForSafety)
+    .map(withoutThreats)
+    .some((reading) => selfHarm.some((pattern) => pattern.test(reading)));
+  if (talksOfSelfHarm) return false;
+  return reported || readForSafety(opened).some((reading) => findViolence(reading));
+}
+
+/** Violencia: gratis, 24 horas, todo el país. Leída en su fuente oficial el 28/12/2026. */
+export const ARGENTINA_VIOLENCE_LINE = '144';
+export const ARGENTINA_VIOLENCE_LINE_URL =
+  'https://www.argentina.gob.ar/llamar-al-144-linea-gratuita-de-asistencia-y-prevencion-de-violencia-de-genero';
+
 export function detectImmediateDanger(text: string): SafetyResult {
   const normalized = text.trim();
   if (!normalized) {
     return { triggered: false, matchedPattern: null, sourceText: normalized };
   }
 
-  // Dos lecturas: sacar lo invisible también puede pegar palabras que estaban separadas.
-  const readings = [normalized, revealHiddenText(normalized)]
-    .map(normalizeForSafety)
-    .filter((reading, index, all) => all.indexOf(reading) === index)
-    .map((reading) => removeEverydayUses(fixKeywordTypos(reading)));
-
-  for (const pattern of [...DANGER_PATTERNS, ...SIGNAL_PATTERNS]) {
-    if (readings.some((reading) => pattern.test(reading))) {
-      return {
-        triggered: true,
-        matchedPattern: pattern.source,
-        sourceText: normalized,
-      };
-    }
+  const readings = readForSafety(normalized);
+  const matched =
+    [...DANGER_PATTERNS, ...SIGNAL_PATTERNS].find((pattern) =>
+      readings.some((reading) => pattern.test(reading)),
+    ) ?? readings.map(findViolence).find(Boolean);
+  if (matched) {
+    return { triggered: true, matchedPattern: matched.source, sourceText: normalized };
   }
 
   return { triggered: false, matchedPattern: null, sourceText: normalized };

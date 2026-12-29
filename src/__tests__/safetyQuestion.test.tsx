@@ -25,11 +25,12 @@ describe('pregunta ante un texto dudoso', () => {
   });
 
   it.each([
-    ['Sí, o no sé', true],
-    ['No, seguir', false],
-  ])('«%s» contesta %s', (name, needsHelp) => {
+    ['Sí, o no sé', 'help'],
+    ['Alguien me está lastimando', 'violence'],
+    ['No, seguir', 'no'],
+  ])('«%s» contesta %s', (name, expected) => {
     const answer = open();
     fireEvent.click(screen.getByRole('button', { name }));
-    expect(answer).toHaveBeenCalledWith(needsHelp);
+    expect(answer).toHaveBeenCalledWith(expected);
   });
 });

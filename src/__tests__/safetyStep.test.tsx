@@ -24,7 +24,7 @@ it('muestra la línea de ayuda como enlace telefónico tocable', () => {
 
 it('pone la llamada antes que el resto de los consejos', () => {
   renderSafety();
-  const phone = screen.getByRole('link', { name: /^llamar al/i });
+  const phone = screen.getByRole('link', { name: /^llamar al 0800/i });
   const list = screen.getByText(/persona de confianza/i);
   expect(phone.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
@@ -61,6 +61,6 @@ it('las líneas de otros países quedan cerradas y después de la de Argentina',
   renderSafety();
   const others = screen.getByText('Estoy en otro país');
   expect(others.closest('details')).not.toHaveAttribute('open');
-  const phone = screen.getByRole('link', { name: /^llamar al/i });
+  const phone = screen.getByRole('link', { name: /^llamar al 0800/i });
   expect(phone.compareDocumentPosition(others)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

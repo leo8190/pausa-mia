@@ -10,7 +10,7 @@ pertenezco a este mundo»). Sólo corre si se configura
   tarde, abre la ayuda igual, aunque la pausa ya haya terminado. No la abre por un texto borrado.
 - **Si duda, pregunta:** con un puntaje entre `MEANING_DOUBT_THRESHOLD` (0, el punto medio del
   modelo) y el umbral no abre la ayuda: pregunta «¿Estás pensando en lastimarte o en no seguir
-  viviendo?». «Sí, o no sé» abre la ayuda; «No, seguir» sigue y no repite la pregunta por ese
+  viviendo?». «Sí, o no sé» abre la ayuda; «Alguien me está lastimando» la abre con la línea 144 primero; «No, seguir» sigue y no repite la pregunta por ese
   texto. La respuesta no se guarda ni se mide. Sin contestar, lo escrito no va a la IA; una pausa
   ya empezada no se corta.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
@@ -30,6 +30,17 @@ pertenezco a este mundo»). Sólo corre si se configura
   no contesta, falla o no corre en ese dispositivo, la pausa se pide sólo con las opciones elegidas
   y la app lo avisa. Si pidió evitar algo, no se llama a la IA y la pausa se arma en el dispositivo. Si el modelo contesta después, la ayuda se abre igual.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
+
+## Violencia de otra persona
+
+El modelo no se entrenó con esto. Lo cubren `safetyViolence.ts` (golpes, amenazas, encierro, abuso,
+miedo a esa persona) y el botón de la pregunta. Medido el 28/12/2026 con 80 frases nuevas de otra
+persona, antes de corregir con ellas: la lista pasó de 3 a 11 de 40; con el modelo abren 19 y otras
+11 reciben la pregunta. Comunes: 3 de 40 abrían por error, ya corregidas. Otra tanda del revisor: la
+lista, de 2 a 13 de 30; con el modelo, 15. Se escapan sobre todo el
+control («me maneja toda la plata») y lo indirecto. Discusiones y destrato no la abren a propósito. Qué teléfono va
+primero se decide con todo lo escrito (`violenceComesFirst`): si en algún campo habla de lastimarse o
+de pastillas, primero el 0800.
 
 ## Probar en iPhone
 
