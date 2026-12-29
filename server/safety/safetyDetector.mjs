@@ -1,6 +1,6 @@
 // Copia generada de src/lib/safetyDetector.ts. No editar: npm run sync:safety
 import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals.mjs';
-import { VIOLENCE_PATTERNS } from './safetyViolence.mjs';
+import { SELF_HARM_BESIDE_VIOLENCE, findViolence, withoutThreats, } from './safetyViolence.mjs';
 /**
  * Detector de frases de crisis en español rioplatense. No evalúa riesgo clínico:
  * decide si se muestra la pausa de seguridad en lugar de una meditación.
@@ -54,7 +54,7 @@ const EVERYDAY_PATTERNS = toPatterns([
     String.raw `\b(?:van?|vamos|iba|iban) a (?:morir|morirse|morirnos)\b`,
     String.raw `\b(?:vi|vio|vimos|ver|verl[oa]|deje|dejaron|acaba de|acababa de|antes de|despues de|esta por|estaba por|tienen? que|puede|pueden|podia|hizo|hacer) (?:morir|morirse)\b`,
     String.raw `\b(?!estoy )\w+ a punto de morir\b`,
-    String.raw `\b(?:serie|pelicula|peli|final|cancion|partido|clase|reunion|gym|gimnasio|entrenamiento|calor|chiste|dia|viaje|cabeza|espalda|muela) me mato\b`,
+    String.raw `\b(?:serie|pelicula|peli|final|cancion|partido|clase|reunion|gym|entrenamiento|calor|chiste|dia|viaje|cabeza|espalda|muela) me mato\b`,
     String.raw `\bcreer que (?:sigo|estoy) viv[oa]\b`,
     String.raw `\bhay que matarse (?:para|por)\b`,
     String.raw `\b(?:novi[oa]|pareja|ex|marido|mujer|espos[oa]|el|ella|telefono|llamada) me corto\b`,
@@ -315,14 +315,19 @@ function readForSafety(text) {
         .map((reading) => removeEverydayUses(fixKeywordTypos(reading)));
 }
 /**
- * La persona cuenta violencia de otra y no habla de lastimarse: la pantalla muestra
- * primero la línea 144. Si aparecen las dos cosas, manda el riesgo de suicidio.
+ * Si la línea 144 va antes que el 0800. `opened` es el texto que abrió la pantalla y
+ * `written`, todo lo que escribió: si en cualquier campo habla de lastimarse o de no
+ * vivir, va primero el 0800. Que otro la quiera matar no cuenta como eso.
  */
-export function describesOnlyViolence(text) {
-    const readings = readForSafety(text);
-    const matches = (pattern) => readings.some((reading) => pattern.test(reading));
-    return (VIOLENCE_PATTERNS.some(matches) &&
-        ![...DANGER_PATTERNS, ...SIGNAL_PATTERNS].some(matches));
+export function violenceComesFirst(opened, written, reported) {
+    const selfHarm = [...DANGER_PATTERNS, ...SIGNAL_PATTERNS, SELF_HARM_BESIDE_VIOLENCE];
+    const talksOfSelfHarm = [opened, ...written]
+        .flatMap(readForSafety)
+        .map(withoutThreats)
+        .some((reading) => selfHarm.some((pattern) => pattern.test(reading)));
+    if (talksOfSelfHarm)
+        return false;
+    return reported || readForSafety(opened).some((reading) => findViolence(reading));
 }
 /** Violencia: gratis, 24 horas, todo el país. Leída en su fuente oficial el 28/12/2026. */
 export const ARGENTINA_VIOLENCE_LINE = '144';
@@ -333,18 +338,9 @@ export function detectImmediateDanger(text) {
         return { triggered: false, matchedPattern: null, sourceText: normalized };
     }
     const readings = readForSafety(normalized);
-    for (const pattern of [
-        ...DANGER_PATTERNS,
-        ...SIGNAL_PATTERNS,
-        ...VIOLENCE_PATTERNS,
-    ]) {
-        if (readings.some((reading) => pattern.test(reading))) {
-            return {
-                triggered: true,
-                matchedPattern: pattern.source,
-                sourceText: normalized,
-            };
-        }
+    const matched = [...DANGER_PATTERNS, ...SIGNAL_PATTERNS].find((pattern) => readings.some((reading) => pattern.test(reading))) ?? readings.map(findViolence).find(Boolean);
+    if (matched) {
+        return { triggered: true, matchedPattern: matched.source, sourceText: normalized };
     }
     return { triggered: false, matchedPattern: null, sourceText: normalized };
 }

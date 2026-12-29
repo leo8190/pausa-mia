@@ -6,7 +6,6 @@ import {
   SAFETY_ACTIONS,
   SAFETY_LIMIT,
   SAFETY_MESSAGE,
-  describesOnlyViolence,
 } from '../lib/safetyDetector';
 import { CRISIS_LINES } from '../lib/crisisLines';
 import { createManualDiarySources } from '../lib/contextSources';
@@ -45,10 +44,7 @@ function ViolenceLine({ className }: { className: string }) {
 }
 
 export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
-  const { safetyText } = sessionApi.session;
-  const violenceFirst =
-    describesOnlyViolence(safetyText) ||
-    (safetyText !== '' && sessionApi.violenceText === safetyText);
+  const violenceFirst = sessionApi.isViolenceFirst;
   return (
     <StepLayout
       title="Pausa de seguridad"

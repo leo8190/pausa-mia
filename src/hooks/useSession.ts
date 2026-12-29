@@ -25,7 +25,7 @@ import {
   prepareMeaningModel,
   releaseMeaningModel,
 } from '../lib/meaningClient';
-import { scanSessionForDanger } from '../lib/safetyDetector';
+import { scanSessionForDanger, violenceComesFirst } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
@@ -691,6 +691,7 @@ export function useSession() {
     clearReturnVisits();
     meaningReviewRef.current += 1;
     setDoubtfulTexts([]);
+    setViolenceText(null);
     answeredNoRef.current.clear();
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
@@ -734,7 +735,13 @@ export function useSession() {
     hasSafetyQuestion: doubtfulTexts.length > 0 && STEPS_ASKING.has(session.step),
     doubtfulTexts,
     answerSafetyQuestion,
-    violenceText,
+    isViolenceFirst:
+      session.step === 'safety' &&
+      violenceComesFirst(
+        session.safetyText,
+        personalTexts(session),
+        violenceText !== null && violenceText === session.safetyText,
+      ),
     canOfferGift: freshVisit && !safetySeen.current,
     setStep,
     updateConsent,

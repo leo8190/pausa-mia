@@ -203,7 +203,7 @@ describe('en la app', () => {
       await tick();
       act(() => result.current.answerSafetyQuestion('violence'));
       expect(result.current.session.step).toBe('safety');
-      expect(result.current.violenceText).toBe(result.current.session.safetyText);
+      expect(result.current.isViolenceFirst).toBe(true);
     });
 
     it('si dice que no, sigue y no repite la pregunta por el mismo texto', async () => {

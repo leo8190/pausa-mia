@@ -7,7 +7,6 @@ import { ARGENTINA_CRISIS_LINE } from '../lib/safetyDetector';
 
 function renderSafety() {
   const sessionApi = {
-    session: { safetyText: '' },
     updateCheckIn: vi.fn(),
     setStep: vi.fn(),
     deleteSession: vi.fn(),

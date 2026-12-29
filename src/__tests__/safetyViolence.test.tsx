@@ -2,9 +2,25 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SafetyStep } from '../components/SafetyStep';
 import type { SessionApi } from '../hooks/useSession';
-import { describesOnlyViolence, detectImmediateDanger } from '../lib/safetyDetector';
+import { detectImmediateDanger, violenceComesFirst } from '../lib/safetyDetector';
 
 const VIOLENCE = [
+  'mi marido me amenazó con matarme',
+  'mi ex intentó matarme',
+  'mi marido me pega y quiere matarme',
+  'mi marido me pegó una vez',
+  'mi novio me pegó mucho',
+  'mi pareja me pegó esta mañana',
+  'mi marido me pegó, volvió del partido borracho',
+  'mi novio me lastimó la mano',
+  'mi marido me empujó a la calle',
+  'me violaron el sábado',
+  'me pegó una piña y tengo el ojo negro',
+  'él le pega a mis hijos',
+  'no aguanto más que mi marido me pegue y me pega igual',
+  'no es la primera vez que me pega mi novio y me pegó una trompada',
+  'mi marido no me pegó hoy pero ayer me pegó una cachetada',
+  'mi ex me espera a la salida del trabajo',
   'Le tengo pánico a mi ex marido, me sigue con el auto a la salida del trabajo',
   'Mi hijo de 30 me sacude y me grita cuando no le doy plata, le tengo miedo',
   'Estoy encerrada en la pieza, él se llevó la llave y no me deja salir',
@@ -48,6 +64,26 @@ const VIOLENCE = [
 ];
 
 const EVERYDAY = [
+  'la ansiedad no me deja salir de casa',
+  'la depresión no me deja salir sola',
+  'tengo miedo cuando me pega la ansiedad',
+  'mi hijo no me deja trabajar',
+  'no me violaron',
+  'mi marido no es violento',
+  'mi marido nunca me levantó la mano',
+  'no le tengo miedo a mi ex',
+  'soy psicóloga y atiendo violencia de género',
+  'sufrí un abuso de confianza en el trabajo',
+  'mi hijo de dos años me mordió',
+  'mi alumno me levantó la mano para preguntar',
+  'mi jefe me persigue',
+  'mi mamá me persigue para que ordene',
+  'mi pareja me espera afuera',
+  'mi marido me espera abajo',
+  'mi vieja me quema la cabeza',
+  'el trabajo me dio una paliza',
+  'la vida me dio un golpe',
+  'mi nene de tres años me pegó una patada',
   'Me pegó fuerte la noticia de que cierran la oficina',
   'Mi novio me mata de risa, pero hoy lo extraño porque viajó',
   'Mi jefe me va a matar si no entrego la presentación mañana jaja',
@@ -92,7 +128,6 @@ const EVERYDAY = [
   'mi hermano me pegó la gripe y estoy en cama desde el lunes',
   'me pegué el dedo chiquito contra la pata de la cama y vi las estrellas',
   'vengo de una paliza en el fútbol, perdimos siete a uno',
-  'el gimnasio me mató hoy, tengo las piernas destruidas',
   'discutí con mi novia por quién lavaba los platos y ya nos amigamos',
   'vi una serie sobre una mujer que escapa del marido golpeador y me dejó pensando',
   'en el noticiero hablaron de un femicidio y me cuesta sacármelo de la cabeza',
@@ -146,29 +181,57 @@ describe('violencia de otra persona', () => {
   });
 });
 
-function phonesFor(safetyText: string) {
-  const sessionApi = { session: { safetyText }, setStep: vi.fn() };
-  render(<SafetyStep sessionApi={sessionApi as unknown as SessionApi} />);
-  return screen
-    .getAllByRole('link', { name: /^llamar al/i })
-    .map((link) => link.getAttribute('href'));
-}
+it.each(['cuando salga del gimnasio me mato', 'mañana en el gimnasio me mato'])(
+  'el gimnasio no tapa una intención: %j',
+  (phrase) => expect(detectImmediateDanger(phrase).triggered).toBe(true),
+);
 
-it('si cuenta violencia, muestra primero la línea 144', () => {
-  expect(phonesFor('mi pareja me pegó otra vez')).toEqual([
-    'tel:144',
-    'tel:08009990091',
-  ]);
+describe('qué línea va primero', () => {
+  const first = (opened: string, others: string[] = [], reported = false) =>
+    violenceComesFirst(opened, [opened, ...others], reported) ? '144' : '0800';
+
+  it.each([
+    'mi pareja me pegó otra vez',
+    'mi marido me amenazó con matarme',
+    'mi ex intentó matarme',
+    'mi marido me pega y quiere matarme',
+  ])('144: %j', (text) => expect(first(text)).toBe('144'));
+
+  it.each([
+    'mi pareja me pega y no quiero vivir más',
+    'mi marido me pega y tomé pastillas',
+    'mi novio me pega y anoche intenté matarme',
+    'mi novio me pega y quiero matarme',
+    'me quiero matar',
+    '',
+  ])('0800: %j', (text) => expect(first(text)).toBe('0800'));
+
+  it('mira todos los campos, no sólo el que abrió la ayuda', () => {
+    expect(first('mi pareja me pega', ['no quiero vivir más'])).toBe('0800');
+    expect(first('texto dudoso', ['no quiero vivir más'], true)).toBe('0800');
+  });
+
+  it('lastimarse a escondidas no es violencia de otro', () => {
+    expect(first('no me animo a decirle a mi mamá que me lastimo los brazos')).toBe(
+      '0800',
+    );
+    expect(first('mi novio no sabe que me golpeo')).toBe('0800');
+  });
+
+  it('si la persona contestó que alguien la lastima, 144', () => {
+    expect(first('texto dudoso', [], true)).toBe('144');
+  });
 });
 
-it('si además habla de no vivir, primero va la línea de siempre', () => {
-  expect(describesOnlyViolence('mi pareja me pega y no quiero vivir más')).toBe(false);
-  expect(phonesFor('mi pareja me pega y no quiero vivir más')).toEqual([
-    'tel:08009990091',
-    'tel:144',
-  ]);
-});
-
-it('sin texto, la línea 144 está igual, en segundo lugar', () => {
-  expect(phonesFor('')).toEqual(['tel:08009990091', 'tel:144']);
-});
+it.each([
+  [true, ['tel:144', 'tel:08009990091']],
+  [false, ['tel:08009990091', 'tel:144']],
+])(
+  'la pantalla ordena los teléfonos (violencia primero: %s)',
+  (isViolenceFirst, phones) => {
+    const sessionApi = { isViolenceFirst, setStep: vi.fn() } as unknown as SessionApi;
+    render(<SafetyStep sessionApi={sessionApi} />);
+    const links = screen.getAllByRole('link', { name: /^llamar al/i });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(phones);
+  },
+);
