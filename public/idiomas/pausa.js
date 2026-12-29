@@ -309,9 +309,120 @@
 
   function finish() {
     leave();
+    byId('share-status').textContent = '';
     finished.hidden = false;
     finished.focus();
   }
+
+  function twoDigits(value) {
+    return (value < 10 ? '0' : '') + value;
+  }
+
+  /** Hora local sin zona: el calendario usa la de la persona. */
+  function calendarStamp(date) {
+    return (
+      date.getFullYear() +
+      twoDigits(date.getMonth() + 1) +
+      twoDigits(date.getDate()) +
+      'T' +
+      twoDigits(date.getHours()) +
+      twoDigits(date.getMinutes()) +
+      '00'
+    );
+  }
+
+  /** Mañana a esta hora: un solo aviso, sin repetición y sin decir qué pausa se hizo. */
+  function calendarFile(now) {
+    // Para abajo a 5 minutos: nunca salta de día.
+    var at = function (minutes) {
+      return calendarStamp(
+        new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+          now.getHours(),
+          Math.floor(now.getMinutes() / 5) * 5 + minutes,
+        ),
+      );
+    };
+    var title = data.texts.title.replace(/([\\;,])/g, '\\$1');
+    return [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Pausa Mia//Recordatorio//' + data.lang.toUpperCase(),
+      'BEGIN:VEVENT',
+      'UID:' + at(0) + '@pausa-mia',
+      'DTSTAMP:' + now.toISOString().replace(/[-:]|\.\d+/g, ''),
+      'DTSTART:' + at(0),
+      'DTEND:' + at(10),
+      // El renglón partido deja lugar: el formato pide menos de 75 bytes por línea.
+      'SUMMARY:\r\n ' + title,
+      'DESCRIPTION:' + data.url,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:\r\n ' + title,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n');
+  }
+
+  function remind() {
+    var file = new Blob([calendarFile(new Date())], {
+      type: 'text/calendar;charset=utf-8',
+    });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'pausa-mia.ics';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    // Algunos navegadores leen el archivo después del toque.
+    setTimeout(function () {
+      URL.revokeObjectURL(link.href);
+    }, 60000);
+  }
+
+  function copyLink() {
+    var status = byId('share-status');
+    var show = function (text) {
+      status.textContent = text;
+    };
+    if (!navigator.clipboard) {
+      show(data.url);
+      return;
+    }
+    navigator.clipboard.writeText(data.url).then(
+      function () {
+        show(data.texts.copied);
+      },
+      function () {
+        show(data.url);
+      },
+    );
+  }
+
+  /** La página no manda nada: abre el menú del teléfono o copia el enlace. */
+  function share() {
+    byId('share-status').textContent = '';
+    if (!navigator.share) {
+      copyLink();
+      return;
+    }
+    navigator.share({ title: data.texts.title, url: data.url }).catch(function (error) {
+      // Cerrar el menú sin elegir no es una falla.
+      if (error.name !== 'AbortError') copyLink();
+    });
+  }
+
+  // Adentro de estas apps el archivo no baja. Misma lista que src/lib/inAppBrowser.ts.
+  var IN_APP =
+    /Instagram|FBAN|FBAV|FB_IAB|Barcelona|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Twitter for|MicroMessenger|\bLine\/|Android.*; wv\)/i;
+  byId('tomorrow').hidden = IN_APP.test(navigator.userAgent);
+  byId('remind').addEventListener('click', remind);
+  byId('share').addEventListener('click', share);
 
   Array.prototype.forEach.call(
     document.querySelectorAll('[data-pause]'),

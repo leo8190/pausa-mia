@@ -50,6 +50,15 @@ section:focus-visible {
 #finished .phrase {
   min-height: 0;
 }
+#tomorrow {
+  margin-bottom: 20px;
+}
+#share-status {
+  overflow-wrap: anywhere;
+}
+#share-status:empty {
+  margin: 0;
+}
 .track {
   height: 6px;
   margin-bottom: 20px;
