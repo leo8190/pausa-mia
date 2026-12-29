@@ -113,12 +113,15 @@ function openPause({
   voices = [{ lang: 'en-US' }],
   speechMs = 3000,
   silent = false,
+  skipped = false,
   failing = [],
   path = 'en',
 }: {
   voices?: { lang: string; name?: string; localService?: boolean; default?: boolean }[];
   speechMs?: number;
   silent?: boolean;
+  /** Da cada frase por terminada sin empezarla, como Chrome con la pestaña en silencio. */
+  skipped?: boolean;
   /** Intentos de hablar que fallan, contando desde 1. */
   failing?: number[];
   path?: string;
@@ -141,6 +144,10 @@ function openPause({
     }) => {
       attempts += 1;
       if (silent) return;
+      if (skipped) {
+        item.onend();
+        return;
+      }
       if (failing.includes(attempts)) {
         item.onerror();
         return;
@@ -240,6 +247,15 @@ describe('reproductor', () => {
     expect(spoken.filter(({ text }) => text === english.phrases[0])).toHaveLength(1);
   });
 
+  it('si el navegador saltea las frases sin decirlas, avisa y sigue leyendo', async () => {
+    const { start, get } = openPause({ skipped: true });
+    start('one');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(get('no-voice').hidden).toBe(false);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(get('finished').hidden).toBe(false);
+  });
+
   it('un error suelto se reintenta; dos seguidos pasan a lectura', async () => {
     const once = openPause({ failing: [2] });
     once.start('one');
@@ -270,6 +286,14 @@ describe('reproductor', () => {
         { lang: 'en-US', name: 'Samantha' },
       ],
       'Samantha',
+    ],
+    [
+      'nunca una de broma con el nombre traducido, si hay una natural',
+      [
+        { lang: 'en-US', name: 'Buenas noticias' },
+        { lang: 'en-GB', name: 'Daniel' },
+      ],
+      'Daniel',
     ],
     [
       'una robótica sólo si no hay otra',

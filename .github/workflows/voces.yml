@@ -1,0 +1,31 @@
+name: Voces de otros idiomas
+
+# Una Mac trae voces de verdad; las máquinas Linux, ninguna.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'public/idiomas/**'
+      - 'idiomas/voces-reales.mjs'
+      - '.github/workflows/voces.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voces-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: Voces de una Mac
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.56.1
+      - run: npx playwright install webkit
+      - run: node idiomas/voces-reales.mjs
