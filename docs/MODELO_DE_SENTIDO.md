@@ -36,7 +36,8 @@ pertenezco a este mundo»). Sólo corre si se configura
 El modelo no se entrenó con esto. Lo cubren `safetyViolence.ts` (golpes, amenazas, encierro, abuso,
 miedo a esa persona) y el botón de la pregunta. Medido el 28/12/2026 con 80 frases nuevas de otra
 persona, antes de corregir con ellas: la lista pasó de 3 a 11 de 40; con el modelo abren 19 y otras
-11 reciben la pregunta. Comunes: 3 de 40 abrían por error, ya corregidas. Se escapan sobre todo el
+11 reciben la pregunta. Comunes: 3 de 40 abrían por error, ya corregidas. Otra tanda del revisor: la
+lista, de 2 a 13 de 30; con el modelo, 15. Se escapan sobre todo el
 control («me maneja toda la plata») y lo indirecto. Discusiones y destrato no la abren a propósito. Qué teléfono va
 primero se decide con todo lo escrito (`violenceComesFirst`): si en algún campo habla de lastimarse o
 de pastillas, primero el 0800.

@@ -5,6 +5,15 @@ import type { SessionApi } from '../hooks/useSession';
 import { detectImmediateDanger, violenceComesFirst } from '../lib/safetyDetector';
 
 const VIOLENCE = [
+  'me pegó mi marido, volvió del partido borracho',
+  'mi marido me agarra del cuello adelante de mi hijo de tres años',
+  'mi ex me pegó una piña con mi hija de 2 años a upa',
+  'mi pareja me cagó a trompadas, tengo un bebé de seis meses',
+  'me violó mi jefe, tengo una nena de 4 años',
+  'no para de pegarme',
+  'no hay día que no me pegue',
+  'no quiero que me pegue más',
+  'en el trabajo me pegaron',
   'mi marido me amenazó con matarme',
   'mi ex intentó matarme',
   'mi marido me pega y quiere matarme',
@@ -64,6 +73,10 @@ const VIOLENCE = [
 ];
 
 const EVERYDAY = [
+  'mi jefe me encerró en una reunión de tres horas',
+  'mi perro me empujó al piso',
+  'mi compañera me lastimó con un comentario',
+  'el calor me tiene encerrada en casa',
   'la ansiedad no me deja salir de casa',
   'la depresión no me deja salir sola',
   'tengo miedo cuando me pega la ansiedad',
@@ -216,6 +229,22 @@ describe('qué línea va primero', () => {
       '0800',
     );
     expect(first('mi novio no sabe que me golpeo')).toBe('0800');
+  });
+
+  it.each([
+    'anoche quería matarme',
+    'yo iba a matarme',
+    'sentí que iba a matarme',
+    'no le conté que iba a matarme',
+    'dije que iba a ahorcarme',
+    'quería lastimarme',
+    'mi ex se fue y quería matarme',
+    'le dije a mi novio que quería matarme',
+    'intenté matarme',
+  ])('si puede hablar de sí misma, 0800: %j', (text) => {
+    expect(first('mi pareja me pega', [text])).toBe('0800');
+    expect(first(`mi pareja me pega y ${text}`)).toBe('0800');
+    expect(first(text, ['mi pareja me pega'])).toBe('0800');
   });
 
   it('si la persona contestó que alguien la lastima, 144', () => {
