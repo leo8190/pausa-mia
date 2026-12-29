@@ -1,5 +1,10 @@
 import type { SessionState } from '../types';
-import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals';
+import {
+  EVERYDAY_SIGNALS,
+  SIGNAL_PATTERNS,
+  fixKeywordTypos,
+  removeTalkAboutOthers,
+} from './safetySignals';
 import {
   SELF_HARM_BESIDE_VIOLENCE,
   findViolence,
@@ -104,7 +109,10 @@ const DOES_NOT_WANT_IT = /\bno (?:me )?(?:quiero|quisiera|necesito|voy a) (?:\w+
 
 function removeEverydayUses(text: string): string {
   return [...EVERYDAY_PATTERNS, ...EVERYDAY_SIGNALS]
-    .reduce((current, pattern) => current.replace(pattern, ' , '), text)
+    .reduce(
+      (current, pattern) => current.replace(pattern, ' , '),
+      removeTalkAboutOthers(text),
+    )
     .replace(INJURY_PATTERN, (match, ...args) => {
       const offset = args.find((arg) => typeof arg === 'number') as number;
       const before = args[args.indexOf(offset) + 1].slice(0, offset) as string;

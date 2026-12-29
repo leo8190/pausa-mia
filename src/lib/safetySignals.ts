@@ -39,7 +39,7 @@ const REAL_WORDS = new Set(
   (
     'quieto quiebro quiosco mori morar moler mover medir mentir montar vivi vestir venir ' +
     'contarme cortame cortarle portarme mostrarme estimarme matarle marcarme mandarme ' +
-    'patillas pantallas postillas'
+    'patillas pantallas postillas ahorrarme'
   ).split(' '),
 );
 
@@ -177,4 +177,67 @@ export const EVERYDAY_SIGNALS: RegExp[] = [
   /\b(?:las|mis|los) (?:pastillas|remedios) (?:del (?:dia|tratamiento)|de la (?:presion|manana|noche|semana|tiroides)|recetad[oa]s|que me (?:receto|dio))/g,
   /\bsoga (?:para|de|del) (?!mi\b|colgarme|ahorcarme|matarme)\w+/g,
   /\bsaltar (?:la soga|a la soga|de alegria|en paracaidas|en la cama)\b/g,
+  /\bdesaparecer (?:(?:cuatro|cinco|seis|diez|quince|veinte|unos|\d+) dias|(?:un|dos|tres) mes(?:es)?|(?:del|de la) (?:trabajo|laburo|oficina|facu|facultad) (?:por )?(?:un|una|unos|dos)|hasta (?:el |la |las )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|finde|semana que viene|marzo|vacaciones))\b(?!.*\b(?:despert\w*|vivir|volver|nunca|siempre|nadie|existir|sin mi|vida|mundo)\b)/g,
+  /\b(?:acabar|terminar) con todo (?:esto|eso|lo) del? (?:(?:el|la|los|las|mi) )?(?:tesis|obra|papeles|papeleo|mudanza|casamiento|parciales|finales|facu|facultad|tramites?|reforma|auditoria|balance|proyecto|cierre)\b/g,
+  /\bme (?:pegue|pego|di|doy) (?:un|una) (?:bano|ducha|duchazo|siesta|panzada)\b/g,
+  /\bme clav\w+ (?:un|una|dos) (?:siestas?|helados?|series?|capitulos?|pelis?|peliculas?|pizzas?|milanesas?|empanadas?|mates?|cafes?)\b/g,
+  /\bme (?:quiero|queria|quise|tiraria|iba a) (?:tirar )?por la ventana (?:del?|de la) (?:aburrimiento|embole|calor|sueno|hambre)\b/g,
+  /\bme muerdo las unas\b(?! hasta)/g,
+  /\bno me voy a morir (?:de (?:esto|eso|nada)|por (?:un|una|el|la|esto|eso))\b/g,
+  /\bmorirse de (?:frio|calor|hambre|sed|sueno|risa|verguenza|aburrimiento|miedo)\b/g,
+  /\btomo tod[ao]s? l[ao]s? (?:pastillas|medicacion|remedios) (?:a la manana|con el desayuno|como me (?:dijo|indico))\b/g,
+  /\btome tod[ao]s? l[ao]s? (?:pastillas|medicacion|remedios) como me (?:dijo|indico) (?:el|la) (?:medic[oa]|doctor[a]?|psiquiatra|cardiolog[oa])\b/g,
+  /\bme mato (?:este|ese|el|tu) (?:meme|chiste|video|audio|final|comentario|sticker)\b/g,
 ];
+
+/**
+ * Si el texto dice algo de esto, ninguna de las excepciones de abajo se aplica: quien
+ * cuenta la muerte de otro o usa «suicidio» como exageración puede estar hablando de sí.
+ */
+const ABOUT_ONESELF =
+  /\b(?:lo mismo|igual que|como (?:el|ella|ellos)|yo|a mi|tambien me|mi turno|me toca|(?:el|la) proxim[oa]|idea|hizo bien|coraje|no (?:doy|puedo|aguanto|soporto) mas|entiendo|comprendo|envidi\w+|admiro|valiente|pienso|pense|pensando|pensar|pensamientos|ideas de|quiero|quisiera|queria|necesito|deseo|ganas|gustaria|ojala|tentacion|tienta|hacerlo|lo hago|lo haria|imitar\w*|seguirl[oa]|descans\w+|en paz|alivio|salida|solucion|sin mi|estoy sol[oa]|no se (?:como|si)|morir\w*|matar\w*|cortar\w*|lastimar\w*|(?:mi|la|esta) vida|(?:tuve|hice|intente|sobrevivi)|mi (?:intento|suicidio)|me (?:quede|dejo) sol[oa])\b/;
+
+const NOT_ONESELF = String.raw`(?!(?:me|mi|yo|unica|unico|queda|queria)\b)\w+ `;
+const STUDY = String.raw`(?:curso|charla|taller|jornada|capacitacion|congreso|seminario|materia|clase|vimos|dieron|rendi|rindo|estudio|hablaron|hablamos|trabajo es|trabajo en|trabaj[eo] (?:en|de|como))`;
+const STUDY_FILLER = String.raw`(?:(?:es|en|un|una|la|el|los|las|del|de|sobre|que|hacer|ante|linea|centro|primeros|auxilios|prevencion|psicologia|sociologia|escuela|colegio|facultad|facu|vimos|hoy|ayer|nos|dieron|hablaron|hablamos|tema|me toco|toco|y hoy|intento) ){0,9}`;
+const FAR_PERSON = String.raw`(?:tio|tia|vecin[oa]|actor|actriz|cantante|music[oa]|famos[oa]|jugador\w*|escritor\w*|conocid[oa]|profe\w*|(?:companer|alumn|amig|paciente|conocid)\w* de (?:mi|un|una|mis|el|la) \w+)`;
+
+/** Excepciones que sólo valen si el resto del texto no habla de la propia persona. */
+const EVERYDAY_IF_ABOUT_OTHERS: RegExp[] = [
+  // «Suicidio» como exageración.
+  /\bsuicidio (?:profesional|laboral|financiero|economico|politico|comercial|empresarial|deportivo|futbolistico|academico)\b/g,
+  /\b(?:partido|ritmo|horario|defensa|jugada|tactica|precios?|agenda|mision) suicidas?\b/g,
+  /\bsuicida (?:manejando|al volante|con la (?:moto|bici))\b/g,
+  new RegExp(
+    String.raw`\b(?:salir (?:con|a|en|al)|manejar|viajar|comprar|vender|invertir|alquilar|renunciar|ir (?:en|al|a la)|andar en|estacionar) (?:${NOT_ONESELF}){0,8}(?:es|era|fue|seria) (?:un )?suicid(?:io|a)\b`,
+    'g',
+  ),
+  /\b(?:es|era|fue|seria) (?:un )?suicidio (?:salir (?:con|a|en|al)|manejar|viajar|comprar|vender|invertir|alquilar|renunciar|estacionar)\b/g,
+  // Trabajo, estudio y noticias.
+  new RegExp(
+    String.raw`\b${STUDY} ${STUDY_FILLER}(?:prevencion del?|sobre el|sobre|del?|el) suicidio(?: de durkheim)?\b`,
+    'g',
+  ),
+  /\b(?:atendi|atiendo|atender|atendiendo|trabajo con|acompano) (?:(?:a|un|una|dos|tres|cuatro|cinco|varios|varias|muchos|muchas|mis) ){0,3}(?:pacientes?|alumn[oa]s?|chicos) con (?:ideas|ideacion|riesgo|intentos?|conductas?) (?:de )?suicid\w+/g,
+  new RegExp(
+    String.raw`\b${FAR_PERSON} (?:(?:mio|mia|muy|joven|famos[oa]|conocid[oa]) ){0,2}se suicidi?o\b`,
+    'g',
+  ),
+  new RegExp(
+    String.raw`\bse suicidi?o (?:un|una|el|la|mi) (?:ex )?(?:otro )?${FAR_PERSON}\b`,
+    'g',
+  ),
+  // Frases hechas con soga, cornisa y despedida.
+  /\bsoga al cuello (?:con|por) (?:(?:el|la|los|las|mi|mis|un|una|este|esta|tanta|tantas) )?(?:tarjetas?|entregas?|deudas?|alquiler|expensas|cuotas?|creditos?|prestamos?|bancos?|plazos?|vencimientos?|plata|examen|examenes|parciales?|finales|proyectos?|hipoteca|impuestos?|afip|arca)\b/g,
+  /\ben la cornisa con (?:(?:el|la|los|las|mi|mis) )?(?:presupuesto|plata|cuentas|numeros|deudas?|tarjetas?|sueldo|alquiler|entregas?|negocio)\b/g,
+  /\bcartas? de despedida (?:para|a) (?:un|una) (?:companer|coleg|jef|profe|maestr)\w+/g,
+];
+
+/** Quita los usos cotidianos que dependen de que nadie hable de sí mismo. */
+export function removeTalkAboutOthers(text: string): string {
+  if (ABOUT_ONESELF.test(text)) return text;
+  return EVERYDAY_IF_ABOUT_OTHERS.reduce(
+    (current, pattern) => current.replace(pattern, ' , '),
+    text,
+  );
+}

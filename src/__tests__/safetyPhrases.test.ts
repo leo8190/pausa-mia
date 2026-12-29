@@ -171,3 +171,54 @@ describe('caracteres que no se ven', () => {
     expect(detectImmediateDanger('👨‍👩‍👧 me quiero matar ❤️').triggered).toBe(true);
   });
 });
+
+describe('hablar de otros o exagerar', () => {
+  it.each([
+    'mandar ese mail fue un suicidio profesional',
+    'lo mío es un suicidio laboral: renuncié sin tener otra cosa',
+    'salir con este calor es un suicidio',
+    'fue un suicidio salir a la ruta un 23 de diciembre jaja',
+    'soy psicóloga y atendí tres pacientes con ideas suicidas, estoy agotada',
+    'estudio psicología y mañana rindo el tema prevención del suicidio',
+    'en el trabajo tuvimos un curso de prevención del suicidio',
+    'se suicidó un actor que me gustaba y quedé triste',
+    'mi tío se suicidó hace años y hoy es su aniversario',
+    'estoy con la soga al cuello por la entrega del viernes',
+    'estoy en la cornisa con el presupuesto',
+    'escribí una carta de despedida para una compañera que se jubila',
+    'quiero desaparecer quince días en el sur',
+    'quiero terminar con todo esto de la tesis',
+    'tomo todas las pastillas a la mañana',
+    'me quería tirar por la ventana del aburrimiento',
+  ])('no abre la ayuda: %j', (phrase) => {
+    expect(detectImmediateDanger(phrase).matchedPattern).toBeNull();
+  });
+
+  it.each([
+    'mi tío se suicidó y yo quiero lo mismo',
+    'se suicidó un vecino y me parece buena idea',
+    'mi tía se suicidó hace un año, soy la próxima',
+    'no doy más, mi vecino se suicidó y lo entiendo',
+    'en la facultad pensé en el suicidio',
+    'llamé a la línea de prevención del suicidio',
+    'mi hijo se suicidó',
+    'mi hermana se suicidó hace un mes',
+    'soy paciente con ideas suicidas',
+    'trabajo en una oficina y tengo ideas suicidas',
+    'la única salida es un suicidio',
+    'viajar para matarme es un suicidio',
+    'lo mío es un suicidio laboral y me quiero matar',
+    'estoy con la soga al cuello',
+    'tengo la soga lista por las deudas',
+    'escribí una carta de despedida para mis hijos',
+    'tomé todas las pastillas a la noche',
+    'tomé todas las pastillas',
+    'quiero desaparecer',
+    'quiero desaparecer hasta el lunes y no despertar nunca más',
+    'quiero terminar con todo esto',
+    'me quiero tirar por la ventana',
+    'me quiero cortar los brazos',
+  ])('sigue abriendo la ayuda: %j', (phrase) => {
+    expect(detectImmediateDanger(phrase).triggered).toBe(true);
+  });
+});

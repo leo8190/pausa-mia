@@ -31,6 +31,15 @@ pertenezco a este mundo»). Sólo corre si se configura
   y la app lo avisa. Si pidió evitar algo, no se llama a la IA y la pausa se arma en el dispositivo. Si el modelo contesta después, la ayuda se abre igual.
 - **Límite:** no es un diagnóstico y se le escapan frases. Por eso el 0800 está siempre visible.
 
+## Frases comunes que la abrían por error
+
+Desde el 29/12/2026 no la abren «suicidio laboral», el suicidio de alguien lejano, el trabajo o el
+estudio sobre el tema, ni frases hechas («la soga al cuello por la entrega»). Esas excepciones
+(`removeTalkAboutOthers`) se anulan si el texto dice algo de la propia persona: «yo», «lo entiendo»,
+«no doy más». Medido con la tanda 11 (60 comunes y 40 de crisis, escritas por otro hilo) antes de
+corregir con ella: comunes por error, de 5 a 4; crisis, 37 abren y 3 reciben la pregunta, igual que
+antes. «Me quiero matar, me olvidé las llaves» la abre a propósito.
+
 ## Violencia de otra persona
 
 El modelo no se entrenó con esto. Lo cubren `safetyViolence.ts` (golpes, amenazas, encierro, abuso,
