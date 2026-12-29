@@ -1328,6 +1328,16 @@ fieldset.field {
   box-shadow: var(--shadow-md);
 }
 
+.safety-card > .btn {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline: 0.75rem;
+}
+
+.safety-card > .field-hint + .btn {
+  margin-top: var(--space-md);
+}
+
 .safety-card h2 {
   color: var(--color-danger);
 }

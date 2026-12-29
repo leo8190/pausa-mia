@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const FILES = ['safetyDetector', 'safetySignals'];
+const FILES = ['safetyDetector', 'safetySignals', 'safetyViolence'];
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sourcePath = (name) => join(HERE, '..', 'src', 'lib', `${name}.ts`);
@@ -27,10 +27,7 @@ export function buildSafetyCopies() {
         target: ts.ScriptTarget.ES2022,
       },
     });
-    const code = outputText.replace(
-      "from './safetySignals'",
-      "from './safetySignals.mjs'",
-    );
+    const code = outputText.replace(/from '(\.\/safety\w+)'/g, "from '$1.mjs'");
     return [
       name,
       `// Copia generada de src/lib/${name}.ts. No editar: npm run sync:safety\n${code}`,
