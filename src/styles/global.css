@@ -260,7 +260,13 @@ summary,
   }
 }
 
-.welcome-guides a {
+.welcome-guides a,
+.welcome-languages a,
+.language-invite a {
   display: inline-block;
   padding: 12px 2px;
+}
+
+.welcome-languages a {
+  margin-right: 16px;
 }

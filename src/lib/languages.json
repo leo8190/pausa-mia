@@ -1,0 +1,170 @@
+[
+  {
+    "lang": "en",
+    "path": "en",
+    "name": "English",
+    "dir": "ltr",
+    "pageName": "Guided meditation in English"
+  },
+  {
+    "lang": "ar",
+    "path": "ar",
+    "name": "العربية",
+    "dir": "rtl",
+    "pageName": "تأمل موجّه بالعربية"
+  },
+  {
+    "lang": "be",
+    "path": "be",
+    "name": "Беларуская",
+    "dir": "ltr",
+    "pageName": "Медытацыя з суправаджэннем па-беларуску"
+  },
+  {
+    "lang": "he",
+    "path": "he",
+    "name": "עברית",
+    "dir": "rtl",
+    "pageName": "מדיטציה מודרכת בעברית"
+  },
+  {
+    "lang": "ja",
+    "path": "ja",
+    "name": "日本語",
+    "dir": "ltr",
+    "pageName": "日本語のガイド付き瞑想"
+  },
+  {
+    "lang": "km",
+    "path": "km",
+    "name": "ខ្មែរ",
+    "dir": "ltr",
+    "pageName": "សមាធិមានការណែនាំជាភាសាខ្មែរ"
+  },
+  {
+    "lang": "mk",
+    "path": "mk",
+    "name": "Македонски",
+    "dir": "ltr",
+    "pageName": "Водена медитација на македонски"
+  },
+  {
+    "lang": "ms",
+    "path": "ms",
+    "name": "Bahasa Melayu",
+    "dir": "ltr",
+    "pageName": "Meditasi berpandu dalam bahasa Melayu"
+  },
+  {
+    "lang": "my",
+    "path": "my",
+    "name": "မြန်မာ",
+    "dir": "ltr",
+    "pageName": "မြန်မာဘာသာဖြင့် လမ်းညွှန်တရားထိုင်ခြင်း"
+  },
+  {
+    "lang": "nb",
+    "path": "nb",
+    "name": "Norsk",
+    "dir": "ltr",
+    "pageName": "Guidet meditasjon på norsk"
+  },
+  {
+    "lang": "ne",
+    "path": "ne",
+    "name": "नेपाली",
+    "dir": "ltr",
+    "pageName": "नेपालीमा मार्गदर्शनसहितको ध्यान"
+  },
+  {
+    "lang": "pt",
+    "path": "pt",
+    "name": "Português",
+    "dir": "ltr",
+    "pageName": "Meditação guiada em português"
+  },
+  {
+    "lang": "ro",
+    "path": "ro",
+    "name": "Română",
+    "dir": "ltr",
+    "pageName": "Meditație ghidată în română"
+  },
+  {
+    "lang": "ru",
+    "path": "ru",
+    "name": "Русский",
+    "dir": "ltr",
+    "pageName": "Медитация с сопровождением на русском"
+  },
+  {
+    "lang": "si",
+    "path": "si",
+    "name": "සිංහල",
+    "dir": "ltr",
+    "pageName": "සිංහලෙන් මඟපෙන්වන භාවනාව"
+  },
+  {
+    "lang": "sq",
+    "path": "sq",
+    "name": "Shqip",
+    "dir": "ltr",
+    "pageName": "Meditim i udhëhequr në shqip"
+  },
+  {
+    "lang": "sr-Latn",
+    "path": "sr",
+    "name": "Srpski",
+    "dir": "ltr",
+    "pageName": "Vođena meditacija na srpskom"
+  },
+  {
+    "lang": "sw",
+    "path": "sw",
+    "name": "Kiswahili",
+    "dir": "ltr",
+    "pageName": "Tafakuri ya kuongozwa kwa Kiswahili"
+  },
+  {
+    "lang": "ta",
+    "path": "ta",
+    "name": "தமிழ்",
+    "dir": "ltr",
+    "pageName": "தமிழில் வழிகாட்டப்பட்ட தியானம்"
+  },
+  {
+    "lang": "th",
+    "path": "th",
+    "name": "ไทย",
+    "dir": "ltr",
+    "pageName": "สมาธิแบบมีเสียงนำ ภาษาไทย"
+  },
+  {
+    "lang": "tr",
+    "path": "tr",
+    "name": "Türkçe",
+    "dir": "ltr",
+    "pageName": "Türkçe rehberli meditasyon"
+  },
+  {
+    "lang": "ur",
+    "path": "ur",
+    "name": "اردو",
+    "dir": "rtl",
+    "pageName": "اردو میں رہنمائی کے ساتھ مراقبہ"
+  },
+  {
+    "lang": "vi",
+    "path": "vi",
+    "name": "Tiếng Việt",
+    "dir": "ltr",
+    "pageName": "Thiền có hướng dẫn bằng tiếng Việt"
+  },
+  {
+    "lang": "zh-Hans",
+    "path": "zh",
+    "name": "简体中文",
+    "dir": "ltr",
+    "pageName": "中文引导冥想"
+  }
+]
