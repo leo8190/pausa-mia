@@ -152,49 +152,6 @@ export function isCheckInComplete(checkIn: CheckInData): boolean {
   );
 }
 
-export function getActiveCheckInFields(
-  checkIn: CheckInData,
-  excluded: Set<string>,
-): Record<string, string> {
-  const fields: Record<string, string> = {};
-
-  if (!excluded.has('name') && checkIn.name.trim()) {
-    fields.name = checkIn.name.trim();
-  }
-  if (!excluded.has('moment') && checkIn.moment) {
-    fields.moment = checkIn.moment;
-  }
-  if (!excluded.has('recentSituation') && checkIn.recentSituation.trim()) {
-    fields.recentSituation = checkIn.recentSituation.trim();
-  }
-  if (!excluded.has('perceivedState') && checkIn.perceivedState) {
-    fields.perceivedState =
-      checkIn.perceivedState === 'otro'
-        ? checkIn.perceivedStateOther.trim() || 'otro'
-        : checkIn.perceivedState;
-  }
-  if (!excluded.has('intention') && checkIn.intention) {
-    fields.intention = checkIn.intention;
-  }
-  if (!excluded.has('experience') && checkIn.experience) {
-    fields.experience = checkIn.experience;
-  }
-  if (!excluded.has('style') && checkIn.style) {
-    fields.style = checkIn.style;
-  }
-  if (!excluded.has('avoidTopics') && checkIn.avoidTopics.trim()) {
-    fields.avoidTopics = checkIn.avoidTopics.trim();
-  }
-  if (!excluded.has('duration')) {
-    fields.duration = String(checkIn.duration);
-  }
-  if (!excluded.has('voiceVariant')) {
-    fields.voiceVariant = checkIn.voiceVariant;
-  }
-
-  return fields;
-}
-
 /**
  * Estado de sesión totalmente vacío. No rehidrata preferencias locales:
  * el borrado debe dejar check-in, diario, guion y consentimientos en cero

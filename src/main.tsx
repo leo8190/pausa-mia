@@ -1,4 +1,5 @@
 import './lib/storageFallback';
+import './lib/oldBrowserFallback';
 import './lib/installPrompt';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

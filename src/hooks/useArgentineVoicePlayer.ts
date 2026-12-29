@@ -72,14 +72,6 @@ export interface ArgentineVoicePlayerState {
   nativeControlsRequired: boolean;
 }
 
-/** Nombre de archivo genérico: nunca incluye texto del guion ni datos íntimos. */
-export function argentineWavDownloadName(segmentIndex: number): string {
-  const n = Number.isFinite(segmentIndex)
-    ? Math.max(1, Math.floor(segmentIndex) + 1)
-    : 1;
-  return `pausa-mia-segmento-${n}.wav`;
-}
-
 /** Detecta bloqueo de autoplay / gesto de usuario (Safari/iOS y políticas similares). */
 export function isAutoplayPolicyError(err: unknown): boolean {
   if (typeof DOMException !== 'undefined' && err instanceof DOMException) {

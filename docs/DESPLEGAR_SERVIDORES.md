@@ -1,8 +1,8 @@
 # Desplegar los servidores
 
 Flujo manual: `.github/workflows/desplegar-servidores.yml`. Mezclar a `main` publica la
-web, pero **no** despliega los servidores. Estado al 25/12/2026: usado una vez, desplegó la
-voz y la API.
+web, pero **no** despliega los servidores. Estado al 28/12/2026: la última
+vez, el 26/12/2026, desplegó la voz y la API desde `938eb01`.
 
 ## Una sola vez (Leo), unos 10 minutos
 

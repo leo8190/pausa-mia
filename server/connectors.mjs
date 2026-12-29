@@ -1,9 +1,3 @@
-export const CONNECTOR_STATES = new Set([
-  'disconnected',
-  'connected',
-  'revoked',
-  'error',
-]);
 export const SUPPORTED_CONNECTOR_PROVIDERS = [
   'google_calendar',
   'google_drive',

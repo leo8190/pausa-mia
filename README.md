@@ -89,7 +89,8 @@ npm audit --omit=dev
 10. **Reproducción** — voz de Leonardo (servicio propio, con permiso), argentina
     neuronal (Piper en el dispositivo o remota con permiso) o neutra neuronal (Piper
     en el dispositivo). La voz del navegador sólo se ofrece si la persona la elige.
-11. **Cierre** — valoración y repetición deseada; encuesta opcional de precios (sin checkout).
+11. **Cierre** — valoración y repetición deseada; encuesta opcional de precios, que no
+    aparece cuando se vende el paquete ([docs/PAQUETE.md](docs/PAQUETE.md), hoy oculto).
 12. **Borrado** — limpia sesión, preferencias locales y cancela audio en curso;
     muestra confirmación explícita (“Borrado confirmado”) sin dejar check-in,
     diario ni guion en pantalla.
@@ -120,6 +121,17 @@ src/
 │   ├── remoteVoiceService.ts # Cliente POST /v1/tts (vacío en local; Fly en Pages)
 │   ├── leonardoVoice.ts      # Cliente de la voz de Leonardo
 │   ├── storageFallback.ts    # Memoria de la pestaña si el navegador bloquea localStorage
+│   ├── oldBrowserFallback.ts # Dos funciones que faltan en teléfonos viejos
+│   ├── meaningClient.ts      # Modelo de ayuda en crisis (con meaningModel y meaningWorker)
+│   ├── crisisLines.ts        # Líneas de ayuda de otros países
+│   ├── recordedPhrases.ts    # Frases ya grabadas: no gastan cupo de voz
+│   ├── anonymousCounter.ts   # Totales anónimos, sólo con permiso
+│   ├── returnVisits.ts       # Días de uso en este dispositivo, para contar regresos
+│   ├── giftPause.ts          # Regalar una pausa por enlace
+│   ├── reminder.ts           # Recordatorio en el calendario
+│   ├── inAppBrowser.ts       # Navegadores adentro de Instagram, Facebook o TikTok
+│   ├── installPrompt.ts      # Ícono en el inicio del teléfono
+│   ├── pack.ts               # Paquete de 5 pausas (oculto)
 │   ├── speechController.ts   # Cancelación global de audio
 │   └── session.ts            # Estado de sesión en memoria
 ├── types/
@@ -127,6 +139,11 @@ src/
 
 server/
 ├── core.mjs             # Validadores puros IA (sin escuchar puerto)
+├── aiScript.mjs         # Guion con IA: pedido, controles y armado
+├── claudeClient.mjs     # Llamada a la IA con tope diario de gasto
+├── packs.mjs            # Paquete de 5 pausas y Mercado Pago
+├── voiceAccess.mjs      # Permisos cortos para el servicio de voz
+├── safety/              # Copia del detector de crisis (npm run sync:safety)
 ├── accountServer.mjs    # Endpoints de cuenta/sesión/conectores + OAuth Google
 ├── accountAuth.mjs      # Hash de secretos y cookies HttpOnly de sesión
 ├── connectors.mjs       # Contrato provider-neutral + adaptadores no configurados
@@ -142,12 +159,12 @@ voice-service/           # Servicio Piper es-AR; instancia pública en Fly (auto
 
 ## Modos de generación
 
-| Modo      | Descripción                                                                                                                                                                                                                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Local** | Siempre disponible. Reglas determinísticas, sin red ni claves.                                                                                                                                                                                                                                         |
-| **IA**    | Requiere `npm run server` con `.env` configurado. Consentimiento independiente. Payload mínimo (`operational`, `personal`, `context`) idéntico en vista previa, detalle JSON y solicitud; sin consentimientos en el cuerpo. Fallback local si falla. **Experimental** hasta prueba con proveedor real. |
+| Modo      | Descripción                                                                                                                                                                                                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Local** | Siempre disponible. Reglas determinísticas, sin red ni claves.                                                                                                                                                                                                                                                                           |
+| **IA**    | En local requiere `npm run server` con `.env` configurado. Consentimiento independiente. Payload mínimo (`operational`, `personal`, `context`) idéntico en vista previa, detalle JSON y solicitud; sin consentimientos en el cuerpo. Fallback local si falla. En el sitio publicado sólo se llega con un código del paquete, hoy oculto. |
 
-Copiar `.env.example` a `.env` para probar IA. Sin `OPENAI_API_KEY`, el modo IA queda desactivado. La app sólo ofrece IA con el motor de Anthropic (`docs/GUION_CON_IA.md`), porque es el que nombran el permiso y la política de privacidad.
+Copiar `.env.example` a `.env` para probar IA. Hacen falta `AI_SCRIPT_ENGINE=claude` y `ANTHROPIC_API_KEY`: la app sólo ofrece IA con el motor de Anthropic (`docs/GUION_CON_IA.md`), porque es el que nombran el permiso y la política de privacidad.
 
 ## Cuentas y sesión (fase local)
 
@@ -278,8 +295,7 @@ llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agre
 
 ### Contador anónimo de totales, con permiso (13/10/2026)
 
-Mientras la API de cuentas no esté restaurada, el embudo detallado no recibe
-eventos. Para saber cuántas personas usan la app, el paso "Tu privacidad" ofrece
+No depende de la API de cuentas. Para saber cuántas personas usan la app, el paso "Tu privacidad" ofrece
 una casilla opcional y **desmarcada**: "Sumar mis meditaciones al contador
 anónimo". Sólo si se marca, el sitio publicado suma 1 a totales públicos en
 Abacus (`https://abacus.jasoncameron.dev`, espacio `pausa-mia-app`), sin cookies,
@@ -318,17 +334,16 @@ sumarlo a `tools/canales.mjs` y a la lista cerrada de `src/lib/anonymousCounter.
 
 ### Métricas voluntarias del recorrido
 
-Fase local nueva del06/10: informe privado por cohortes/días ART, conversiones y
+Fase del 06/10: informe privado por cohortes/días ART, conversiones y
 cobertura explícita, sin crear una base vacía cuando no hay datos accesibles.
-DNT/GPC bloquean el embudo sin ocultar borrado/reintentos. Código preparado,
-**no desplegado ni recibiendo eventos reales**; el servicio de API está pendiente
-de restauración. Alcance, pruebas y pendientes:
+DNT/GPC bloquean el embudo sin ocultar borrado/reintentos. La API se
+desplegó el 26/12/2026; **sin comprobar que reciba eventos reales**. Alcance, pruebas y pendientes:
 [USAGE_METRICS_PHASE1_2026-10-06.md](docs/USAGE_METRICS_PHASE1_2026-10-06.md).
 
 Segunda fase local: tiempo opcional de generación/validación del guion, medido
 en el cliente y persistido con el resultado consentido, sin contenido personal.
 [USAGE_METRICS_PHASE2_2026-10-06.md](docs/USAGE_METRICS_PHASE2_2026-10-06.md).
-Tampoco está desplegada; eventos antiguos sin tiempo no equivalen a0ms.
+Los eventos antiguos sin tiempo no equivalen a 0 ms.
 
 El cliente nuevo no envía visitas automáticas. Sólo tras un permiso separado y
 opcional envía nombres cerrados de pasos del recorrido a `/api/funnel/event`:
@@ -531,14 +546,12 @@ guion puede leerse en pantalla cuando ya esté generado en la sesión actual.
 
 ### Qué queda fuera del sitio publicado actual
 
-- El servidor local de IA (`server/`) no se despliega: Pages sirve sólo archivos estáticos.
-- Sin `/api` disponible, `isAvailable()` falla de forma controlada y el sitio publicado
-  usa el **motor local por reglas**. La voz argentina Piper sí puede descargarse bajo
-  demanda desde el repositorio público del modelo, únicamente después de que la
-  persona lo solicita.
-- La publicación estática actual todavía no incluye backend de cuentas, OAuth,
-  pagos ni analítica. El único envío opcional a un tercero es el texto del guion al
-  TTS remoto de Fly, y sólo tras consentimiento explícito.
+- Pages sirve sólo archivos estáticos. El servidor (`server/`) y la voz (`voice-service/`)
+  corren en Fly y se despliegan aparte: `docs/DESPLEGAR_SERVIDORES.md`.
+- La IA se usa sólo con un código del paquete. Con el paquete oculto, el sitio escribe el
+  guion con el **motor local por reglas**.
+- La voz argentina Piper se descarga del repositorio público del modelo, sólo cuando la
+  persona lo pide. El texto del guion va al servicio de voz sólo con permiso.
 - Los artefactos de audio de `artifacts/` quedan ignorados por Git y no viajan al build.
 
 ### Publicación verificada
@@ -573,12 +586,10 @@ verificó después de una ejecución exitosa de GitHub Actions.
   gesto/consentimiento explícitos — nunca en silencio. Ver la matriz en
   `docs/REMOTE_ARGENTINE_VOICE_DEVICE_VERIFICATION.md`.
 - El detector de seguridad es conservador por frases, no evalúa riesgo clínico.
-- El modo IA requiere servidor local y proveedor configurado; no se incluyen claves. Sigue experimental hasta una prueba real autorizada.
-- El backend local ya tiene cuentas opcionales y sesiones seguras, pero el sitio
-  publicado todavía no las expone; tampoco hay checkout ni OAuth real. No se envía
-  diario/perfil. El sitio publicado apunta a `https://pausa-mia-voz-ar.fly.dev` y
-  sólo envía texto del guion tras consentimiento (nunca en silencio; con endpoint la
-  ayuda por internet aparece sólo si falla la preparación en el dispositivo).
+- La IA pasó su prueba real (`docs/GUION_CON_IA.md`), pero en el sitio no se ofrece mientras
+  el paquete esté oculto.
+- El backend tiene cuentas opcionales, que guardan sólo duración, voz y estilo: nunca el
+  diario ni textos personales. La voz por internet pide permiso siempre.
 - OAuth quedó activo sólo para `google_calendar` y `google_drive` cuando hay
   variables de entorno configuradas. `social_networks` sigue desactivado.
 
@@ -605,4 +616,6 @@ local el endpoint sigue vacío salvo `.env`.
   cerrarla no queda nada guardado.
 - **Error inesperado en la pantalla:** `AppErrorBoundary` ofrece volver a abrir o
   borrar lo guardado, en vez de dejarla en blanco.
-- **Petición inválida al servidor de cuentas:** responde 400 o 500 y sigue atendiendo.
+- **Petición inválida al servidor de cuentas:** responde 400, 413 o 500 y sigue atendiendo.
+- **Teléfono viejo (iOS anterior a 16):** `oldBrowserFallback.ts` agrega lo que falta para
+  dar el permiso de estadísticas y usar el paquete.

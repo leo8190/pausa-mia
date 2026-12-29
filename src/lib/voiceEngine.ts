@@ -103,12 +103,9 @@ export function checkRemoteWavPlaybackSupport(): boolean {
 }
 
 /**
- * Identificador de voz Piper (mismo formato que `PATH_MAP` de
- * `@mintplex-labs/piper-tts-web`/`@diffusionstudio/vits-web`) y ruta relativa
- * dentro del repositorio `piper-voices`. Se documentan explícitamente para
- * Los modelos se seleccionan por variante, sin intercambiar sus acentos.
+ * Ruta de la voz es-AR dentro del repositorio `piper-voices`. Los modelos se
+ * seleccionan por variante, sin intercambiar sus acentos.
  */
-export const PIPER_ES_AR_VOICE_ID = 'es_AR-daniela-high';
 export const PIPER_ES_AR_VOICE_PATH = 'es/es_AR/daniela/high/es_AR-daniela-high.onnx';
 
 /**
@@ -127,23 +124,15 @@ export const PIPER_NEUTRAL_VOICE_ID = 'es_MX-ald-medium';
 export const PIPER_NEUTRAL_VOICE_REVISION = 'c10ece1aade47bb51c153c893d14e5bf8e5b7117';
 export const DEFAULT_NEUTRAL_VOICE_URL = `https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_NEUTRAL_VOICE_REVISION}/es/es_MX/ald/medium/${PIPER_NEUTRAL_VOICE_ID}.onnx`;
 export const DEFAULT_NEUTRAL_VOICE_CONFIG_URL = `${DEFAULT_NEUTRAL_VOICE_URL}.json`;
-export const NEUTRAL_VOICE_APPROX_SIZE_MB = 63;
-/** MODEL_CARD: dataset Ald Mexican Spanish bajo Unlicense; base davefx CC0. */
-export const NEUTRAL_VOICE_LICENSE =
-  'Unlicense (dataset Ald Mexican Spanish); base davefx CC0';
+// Licencia (MODEL_CARD): dataset Ald Mexican Spanish bajo Unlicense; base davefx CC0.
 
-/** Tamaño real del `.onnx` (114.199.011 bytes, verificado con `HEAD` el 2026-08-19). */
-export const ES_AR_VOICE_APPROX_SIZE_MB = 114;
-
-/**
- * Licencia real del dataset entrenado (`MODEL_CARD`, rhasspy/piper-voices):
+/*
+ * Licencia real del dataset de la voz es-AR (`MODEL_CARD`, rhasspy/piper-voices):
  * Creative Commons Attribution-ShareAlike 4.0, dataset OpenSLR #61. No es
  * MIT: cualquier redistribución del audio generado debe atribuir la fuente y
  * mantener la misma licencia. El código de Piper (motor) sí es MIT, pero eso
  * no cambia la licencia del modelo/voz en sí.
  */
-export const ES_AR_VOICE_LICENSE =
-  'CC BY-SA 4.0 (dataset OpenSLR #61, vía rhasspy/piper-voices)';
 
 function readEnvUrl(key: string): string | null {
   const value = (import.meta.env as Record<string, string | undefined>)[key];

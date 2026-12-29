@@ -32,6 +32,21 @@ describe('contextSources', () => {
     expect(sources[0].type).toBe('import-json');
   });
 
+  it('no convierte entradas JSON vacías en notas «null» ni «[object Object]»', () => {
+    const json = JSON.stringify([
+      null,
+      { text: null },
+      { text: '' },
+      { text: { nota: 'dormí mal' } },
+      { text: 7 },
+    ]);
+    expect(parseImportedContent(json, 'export.json').map((s) => s.content)).toEqual([
+      '{"nota":"dormí mal"}',
+      '7',
+    ]);
+    expect(parseImportedContent('[]', 'export.json')).toEqual([]);
+  });
+
   it('enforces max length per source', () => {
     const long = 'a'.repeat(CONTEXT_SOURCE_MAX_LENGTH + 100);
     const sources = parseImportedContent(long, 'long.txt');

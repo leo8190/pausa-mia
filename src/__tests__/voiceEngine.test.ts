@@ -4,7 +4,6 @@ import {
   checkRemoteWavPlaybackSupport,
   checkWebSpeechEngineSupport,
   DEFAULT_ES_AR_VOICE_URL,
-  ES_AR_VOICE_APPROX_SIZE_MB,
   loadAndCacheNeuralVoiceModel,
   getNeuralVoiceModelUrl,
   hasVerifiedNeuralVoiceInSession,
@@ -132,10 +131,6 @@ describe('voiceEngine', () => {
     expect(getNeuralVoiceModelUrl()).toBe(DEFAULT_ES_AR_VOICE_URL);
     expect(getNeuralVoiceModelUrl()).toContain('rhasspy/piper-voices');
     expect(getNeuralVoiceModelUrl()).toContain('es_AR-daniela-high.onnx');
-  });
-
-  it('documents the real approximate download size', () => {
-    expect(ES_AR_VOICE_APPROX_SIZE_MB).toBeGreaterThan(0);
   });
 
   describe('verificación de la voz neuronal', () => {
