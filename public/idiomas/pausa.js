@@ -50,6 +50,11 @@
   // Voces de lectura rápida de Apple, muy robóticas: sólo si no hay otra.
   var ROBOTIC_VOICES = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
 
+  // Apple traduce los nombres de las de broma («Good News» es «Buenas noticias» en un
+  // sistema en español) y sólo las trae en inglés: ahí van primero las naturales conocidas.
+  var NATURAL_ENGLISH =
+    /^(samantha|alex|ava|allison|susan|zoe|joelle|evan|nathan|noelle|tom|nicky|aaron|daniel|kate|serena|jamie|oliver|stephanie|karen|lee|matilda|moira|tessa|rishi|google)\b/i;
+
   /** Sólo voces del dispositivo: una por internet necesitaría permiso, según la política. */
   function findVoice() {
     var best = null;
@@ -63,6 +68,7 @@
       if (order < 0) return;
       var score =
         (ROBOTIC_VOICES.test(voice.name) ? 0 : 100) +
+        (NATURAL_ENGLISH.test(voice.name) ? 40 : 0) +
         (voice.default ? 50 : 0) +
         (VOICE_CODES.length - order);
       if (score > bestScore) {
@@ -178,7 +184,7 @@
       rest(gapAfter(index));
     };
     var fail = function () {
-      if (mine !== turn || over) return;
+      if (mine !== turn || over || sleptAway()) return;
       over = true;
       interrupt();
       showProgress();
@@ -205,8 +211,14 @@
       // Hay voces que no avisan el final: no dejar la pausa colgada.
       later(next, 10000 + current.phrases[index].length * 250);
     };
+    var askedAt = Date.now();
     utterance.onend = function () {
-      if (!startedAt) startedAt = Date.now();
+      // Con la pestaña en silencio, Chrome da la frase por dicha en el acto, sin decirla.
+      if (!startedAt && Date.now() - askedAt < 300) {
+        fail();
+        return;
+      }
+      if (!startedAt) startedAt = askedAt;
       next();
     };
     utterance.onerror = fail;
