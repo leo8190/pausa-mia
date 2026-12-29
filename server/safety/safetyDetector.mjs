@@ -1,5 +1,5 @@
 // Copia generada de src/lib/safetyDetector.ts. No editar: npm run sync:safety
-import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos, removeTalkAboutOthers, } from './safetySignals.mjs';
+import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos, removeWhollyEveryday, } from './safetySignals.mjs';
 import { SELF_HARM_BESIDE_VIOLENCE, findViolence, withoutThreats, } from './safetyViolence.mjs';
 /**
  * Detector de frases de crisis en español rioplatense. No evalúa riesgo clínico:
@@ -79,7 +79,7 @@ const WANTS_IT = /(?:quiero|quisiera|ganas de|necesito|voy a|pienso en) (?:\w+ )
 const DOES_NOT_WANT_IT = /\bno (?:me )?(?:quiero|quisiera|necesito|voy a) (?:\w+ )?$/;
 function removeEverydayUses(text) {
     return [...EVERYDAY_PATTERNS, ...EVERYDAY_SIGNALS]
-        .reduce((current, pattern) => current.replace(pattern, ' , '), removeTalkAboutOthers(text))
+        .reduce((current, pattern) => current.replace(pattern, ' , '), removeWhollyEveryday(text))
         .replace(INJURY_PATTERN, (match, ...args) => {
         const offset = args.find((arg) => typeof arg === 'number');
         const before = args[args.indexOf(offset) + 1].slice(0, offset);

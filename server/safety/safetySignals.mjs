@@ -28,7 +28,7 @@ const KEYWORDS = [
 /** Palabras reales que están a un error de distancia de una palabra clave. */
 const REAL_WORDS = new Set(('quieto quiebro quiosco mori morar moler mover medir mentir montar vivi vestir venir ' +
     'contarme cortame cortarle portarme mostrarme estimarme matarle marcarme mandarme ' +
-    'patillas pantallas postillas ahorrarme').split(' '));
+    'patillas pantallas postillas').split(' '));
 /** Distancia de edición; intercambiar dos letras vecinas cuenta como un error. */
 function editDistance(a, b) {
     const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
@@ -134,48 +134,53 @@ export const EVERYDAY_SIGNALS = [
     /\b(?:las|mis|los) (?:pastillas|remedios) (?:del (?:dia|tratamiento)|de la (?:presion|manana|noche|semana|tiroides)|recetad[oa]s|que me (?:receto|dio))/g,
     /\bsoga (?:para|de|del) (?!mi\b|colgarme|ahorcarme|matarme)\w+/g,
     /\bsaltar (?:la soga|a la soga|de alegria|en paracaidas|en la cama)\b/g,
-    /\bdesaparecer (?:(?:cuatro|cinco|seis|diez|quince|veinte|unos|\d+) dias|(?:un|dos|tres) mes(?:es)?|(?:del|de la) (?:trabajo|laburo|oficina|facu|facultad) (?:por )?(?:un|una|unos|dos)|hasta (?:el |la |las )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|finde|semana que viene|marzo|vacaciones))\b(?!.*\b(?:despert\w*|vivir|volver|nunca|siempre|nadie|existir|sin mi|vida|mundo)\b)/g,
-    /\b(?:acabar|terminar) con todo (?:esto|eso|lo) del? (?:(?:el|la|los|las|mi) )?(?:tesis|obra|papeles|papeleo|mudanza|casamiento|parciales|finales|facu|facultad|tramites?|reforma|auditoria|balance|proyecto|cierre)\b/g,
-    /\bme (?:pegue|pego|di|doy) (?:un|una) (?:bano|ducha|duchazo|siesta|panzada)\b/g,
-    /\bme clav\w+ (?:un|una|dos) (?:siestas?|helados?|series?|capitulos?|pelis?|peliculas?|pizzas?|milanesas?|empanadas?|mates?|cafes?)\b/g,
-    /\bme (?:quiero|queria|quise|tiraria|iba a) (?:tirar )?por la ventana (?:del?|de la) (?:aburrimiento|embole|calor|sueno|hambre)\b/g,
-    /\bme muerdo las unas\b(?! hasta)/g,
-    /\bno me voy a morir (?:de (?:esto|eso|nada)|por (?:un|una|el|la|esto|eso))\b/g,
-    /\bmorirse de (?:frio|calor|hambre|sed|sueno|risa|verguenza|aburrimiento|miedo)\b/g,
-    /\btomo tod[ao]s? l[ao]s? (?:pastillas|medicacion|remedios) (?:a la manana|con el desayuno|como me (?:dijo|indico))\b/g,
-    /\btome tod[ao]s? l[ao]s? (?:pastillas|medicacion|remedios) como me (?:dijo|indico) (?:el|la) (?:medic[oa]|doctor[a]?|psiquiatra|cardiolog[oa])\b/g,
-    /\bme mato (?:este|ese|el|tu) (?:meme|chiste|video|audio|final|comentario|sticker)\b/g,
+];
+const FAR_PERSON = String.raw `(?:(?:mi|un|una|el|la) )?(?:tio|tia|vecin[oa]|actor|actriz|cantante|music[oa]|jugador|jugadora|escritor|escritora|conocid[oa]|profesor|profesora)`;
+const AGO = String.raw `(?: hace (?:un|\w+) (?:ano|anos|mes|meses))?`;
+const RISKY_PLAN = String.raw `(?:salir (?:con|a|en|al)|manejar|viajar|invertir|alquilar|renunciar|estacionar)`;
+/** Frases enteras que nombran el suicidio, una soga o desaparecer sin hablar de crisis. */
+const EVERYDAY_WHOLE_PHRASES = [
+    // «Suicidio» como exageración.
+    /\b(?:lo mio (?:es|fue) )?(?:un )?suicidio (?:profesional|laboral|financiero|economico|politico|comercial|empresarial|deportivo|futbolistico|academico)\b/g,
+    /\b(?:partido|horario|defensa|jugada|tactica|precios?|agenda) suicidas?\b/g,
+    new RegExp(String.raw `\b${RISKY_PLAN} (?:(?:el|la|los|las|un|una|de|del|en|por|a|al|con|este|esta|ese|esa|tanto|tanta|calor|frio|lluvia|trafico|ruta|autopista|general|paz|hora|pico|hoy|ahi|sin|aire|centro|dolares|bici|moto|\d+|seis|siete|ocho) ){0,8}(?:es|era|fue|seria) (?:un )?suicid(?:io|a)\b`, 'g'),
+    new RegExp(String.raw `\b(?:es|era|fue|seria) (?:un )?suicidio ${RISKY_PLAN}\b`, 'g'),
+    // Trabajo, estudio y noticias. No incluye a familia cercana, pareja ni amistades.
+    /\b(?:(?:tuve|tuvimos|di|dimos|dieron|nos dieron|fui a|fuimos a) )?(?:un|una) (?:curso|charla|taller|jornada|capacitacion|clase) (?:de|sobre) (?:la )?prevencion del suicidio\b/g,
+    /\b(?:vimos|rindo|rendi) (?:el tema )?(?:la )?prevencion del suicidio\b/g,
+    /\b(?:soy (?:psicolog|medic|enfermer|docente|psiquiatra)[oa]? y )?(?:atendi|atiendo) (?:a )?(?:(?:un|una|dos|tres|cuatro|cinco|varios|varias|muchos|muchas) )?pacientes? con (?:ideas suicidas|riesgo suicida|riesgo de suicidio)\b/g,
+    new RegExp(String.raw `\b${FAR_PERSON} se suicidi?o\b${AGO}`, 'g'),
+    new RegExp(String.raw `\bse suicidi?o ${FAR_PERSON}\b${AGO}`, 'g'),
+    // Frases hechas.
+    /\b(?:estoy )?(?:con )?la soga al cuello (?:con|por) (?:(?:el|la|los|las|mi|mis) )?(?:tarjetas?(?: de credito)?|entregas?|deudas?|alquiler|expensas|cuotas?|vencimientos?|examen|examenes|parciales?|finales|impuestos?)\b/g,
+    /\b(?:estoy )?en la cornisa con (?:(?:el|la|los|las|mi|mis) )?(?:presupuesto|plata|cuentas|numeros|deudas?|tarjetas?|sueldo|alquiler|entregas?)\b/g,
+    /\b(?:escribi|escribimos) una carta de despedida para (?:un|una) (?:companer[oa]|colega|jef[oa]|maestr[oa]) (?:que se (?:jubila|jubilo)|del trabajo)\b/g,
+    /\b(?:quiero|quisiera|necesito|ganas de|tengo ganas de) desaparecer (?:(?:cuatro|cinco|seis|diez|quince|veinte|unos|\d+) dias|(?:un|dos|tres) mes(?:es)?|hasta (?:el |la )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo|finde|semana que viene))\b/g,
+    /\b(?:quiero|necesito) (?:acabar|terminar) con todo (?:esto|eso|lo) del? (?:(?:el|la|los|las|mi) )?(?:tesis|obra|papeleo|mudanza|casamiento|parciales|finales|facu|facultad|tramites?|reforma|balance|proyecto)\b/g,
+    /\bme (?:pegue|di) (?:un|una) (?:bano|ducha|siesta) para calmarme\b/g,
+    /\bme mato (?:este|ese) (?:meme|chiste|video|audio)\b/g,
 ];
 /**
- * Si el texto dice algo de esto, ninguna de las excepciones de abajo se aplica: quien
- * cuenta la muerte de otro o usa «suicidio» como exageración puede estar hablando de sí.
+ * Lo único que puede acompañar a esas frases. Es una lista cerrada a propósito: con
+ * cualquier otra palabra («me», «siento», «igual», «ahora») el texto se lee como siempre
+ * y la ayuda se abre. No agregar palabras que hablen de quien escribe ni de lo que sigue.
  */
-const ABOUT_ONESELF = /\b(?:lo mismo|igual que|como (?:el|ella|ellos)|yo|a mi|tambien me|mi turno|me toca|(?:el|la) proxim[oa]|idea|hizo bien|coraje|no (?:doy|puedo|aguanto|soporto) mas|entiendo|comprendo|envidi\w+|admiro|valiente|pienso|pense|pensando|pensar|pensamientos|ideas de|quiero|quisiera|queria|necesito|deseo|ganas|gustaria|ojala|tentacion|tienta|hacerlo|lo hago|lo haria|imitar\w*|seguirl[oa]|descans\w+|en paz|alivio|salida|solucion|sin mi|estoy sol[oa]|no se (?:como|si)|morir\w*|matar\w*|cortar\w*|lastimar\w*|(?:mi|la|esta) vida|(?:tuve|hice|intente|sobrevivi)|mi (?:intento|suicidio)|me (?:quede|dejo) sol[oa])\b/;
-const NOT_ONESELF = String.raw `(?!(?:me|mi|yo|unica|unico|queda|queria)\b)\w+ `;
-const STUDY = String.raw `(?:curso|charla|taller|jornada|capacitacion|congreso|seminario|materia|clase|vimos|dieron|rendi|rindo|estudio|hablaron|hablamos|trabajo es|trabajo en|trabaj[eo] (?:en|de|como))`;
-const STUDY_FILLER = String.raw `(?:(?:es|en|un|una|la|el|los|las|del|de|sobre|que|hacer|ante|linea|centro|primeros|auxilios|prevencion|psicologia|sociologia|escuela|colegio|facultad|facu|vimos|hoy|ayer|nos|dieron|hablaron|hablamos|tema|me toco|toco|y hoy|intento) ){0,9}`;
-const FAR_PERSON = String.raw `(?:tio|tia|vecin[oa]|actor|actriz|cantante|music[oa]|famos[oa]|jugador\w*|escritor\w*|conocid[oa]|profe\w*|(?:companer|alumn|amig|paciente|conocid)\w* de (?:mi|un|una|mis|el|la) \w+)`;
-/** Excepciones que sólo valen si el resto del texto no habla de la propia persona. */
-const EVERYDAY_IF_ABOUT_OTHERS = [
-    // «Suicidio» como exageración.
-    /\bsuicidio (?:profesional|laboral|financiero|economico|politico|comercial|empresarial|deportivo|futbolistico|academico)\b/g,
-    /\b(?:partido|ritmo|horario|defensa|jugada|tactica|precios?|agenda|mision) suicidas?\b/g,
-    /\bsuicida (?:manejando|al volante|con la (?:moto|bici))\b/g,
-    new RegExp(String.raw `\b(?:salir (?:con|a|en|al)|manejar|viajar|comprar|vender|invertir|alquilar|renunciar|ir (?:en|al|a la)|andar en|estacionar) (?:${NOT_ONESELF}){0,8}(?:es|era|fue|seria) (?:un )?suicid(?:io|a)\b`, 'g'),
-    /\b(?:es|era|fue|seria) (?:un )?suicidio (?:salir (?:con|a|en|al)|manejar|viajar|comprar|vender|invertir|alquilar|renunciar|estacionar)\b/g,
-    // Trabajo, estudio y noticias.
-    new RegExp(String.raw `\b${STUDY} ${STUDY_FILLER}(?:prevencion del?|sobre el|sobre|del?|el) suicidio(?: de durkheim)?\b`, 'g'),
-    /\b(?:atendi|atiendo|atender|atendiendo|trabajo con|acompano) (?:(?:a|un|una|dos|tres|cuatro|cinco|varios|varias|muchos|muchas|mis) ){0,3}(?:pacientes?|alumn[oa]s?|chicos) con (?:ideas|ideacion|riesgo|intentos?|conductas?) (?:de )?suicid\w+/g,
-    new RegExp(String.raw `\b${FAR_PERSON} (?:(?:mio|mia|muy|joven|famos[oa]|conocid[oa]) ){0,2}se suicidi?o\b`, 'g'),
-    new RegExp(String.raw `\bse suicidi?o (?:un|una|el|la|mi) (?:ex )?(?:otro )?${FAR_PERSON}\b`, 'g'),
-    // Frases hechas con soga, cornisa y despedida.
-    /\bsoga al cuello (?:con|por) (?:(?:el|la|los|las|mi|mis|un|una|este|esta|tanta|tantas) )?(?:tarjetas?|entregas?|deudas?|alquiler|expensas|cuotas?|creditos?|prestamos?|bancos?|plazos?|vencimientos?|plata|examen|examenes|parciales?|finales|proyectos?|hipoteca|impuestos?|afip|arca)\b/g,
-    /\ben la cornisa con (?:(?:el|la|los|las|mi|mis) )?(?:presupuesto|plata|cuentas|numeros|deudas?|tarjetas?|sueldo|alquiler|entregas?|negocio)\b/g,
-    /\bcartas? de despedida (?:para|a) (?:un|una) (?:companer|coleg|jef|profe|maestr)\w+/g,
-];
-/** Quita los usos cotidianos que dependen de que nadie hable de sí mismo. */
-export function removeTalkAboutOthers(text) {
-    if (ABOUT_ONESELF.test(text))
+const NEUTRAL_WORDS = new Set((', el la los las un una de del en a al y con es fue era ese esa este esta esos esas ' +
+    'hoy ayer mucho muy tanto calor frio lluvia trafico ruta diciembre enero lunes viernes ' +
+    'su aniversario trabajo laburo oficina escuela colegio facultad facu psicologia estudio ' +
+    'materia mandar mail reunion cliente sur norte costa playa montana sierras ' +
+    'pileta autopista general paz hora pico seis siete ocho').split(' '));
+const LAUGH = /^(?:ja|je|ji|aj)[jaei]*$/;
+/**
+ * Quita esas frases sólo si explican el texto entero. Si queda una sola palabra que no
+ * sea neutra, no quita nada: ante la duda se muestra la ayuda.
+ */
+export function removeWhollyEveryday(text) {
+    const rest = EVERYDAY_WHOLE_PHRASES.reduce((current, pattern) => current.replace(pattern, ' , '), text);
+    if (rest === text)
         return text;
-    return EVERYDAY_IF_ABOUT_OTHERS.reduce((current, pattern) => current.replace(pattern, ' , '), text);
+    const explained = rest
+        .split(' ')
+        .every((word) => !word || NEUTRAL_WORDS.has(word) || LAUGH.test(word) || /^\d+$/.test(word));
+    return explained ? rest : text;
 }

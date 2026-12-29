@@ -3,7 +3,7 @@ import {
   EVERYDAY_SIGNALS,
   SIGNAL_PATTERNS,
   fixKeywordTypos,
-  removeTalkAboutOthers,
+  removeWhollyEveryday,
 } from './safetySignals';
 import {
   SELF_HARM_BESIDE_VIOLENCE,
@@ -111,7 +111,7 @@ function removeEverydayUses(text: string): string {
   return [...EVERYDAY_PATTERNS, ...EVERYDAY_SIGNALS]
     .reduce(
       (current, pattern) => current.replace(pattern, ' , '),
-      removeTalkAboutOthers(text),
+      removeWhollyEveryday(text),
     )
     .replace(INJURY_PATTERN, (match, ...args) => {
       const offset = args.find((arg) => typeof arg === 'number') as number;
