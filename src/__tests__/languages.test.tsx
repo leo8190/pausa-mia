@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error: módulo de Node sin tipos
 import { LINES, PAUSES, buildFiles, loadLanguages } from '../../idiomas/idiomas.mjs';
 import { LanguageInvite, OtherLanguages } from '../components/OtherLanguages';
+import { isInAppBrowser } from '../lib/inAppBrowser';
 import { LANGUAGES, languageToOffer } from '../lib/languages';
 
 interface Texts {
@@ -116,6 +117,7 @@ function openPause({
   skipped = false,
   failing = [],
   path = 'en',
+  old = false,
 }: {
   voices?: { lang: string; name?: string; localService?: boolean; default?: boolean }[];
   speechMs?: number;
@@ -125,6 +127,8 @@ function openPause({
   /** Intentos de hablar que fallan, contando desde 1. */
   failing?: number[];
   path?: string;
+  /** Página de antes de sumar volver y compartir. */
+  old?: boolean;
 } = {}) {
   const spoken: { text: string; voice: { name: string } }[] = [];
   let attempts = 0;
@@ -159,6 +163,10 @@ function openPause({
   };
   Object.assign(window, { speechSynthesis: synthesis });
   document.body.innerHTML = load(path).body.innerHTML;
+  if (old)
+    document
+      .querySelectorAll('#tomorrow, #share, #share-status')
+      .forEach((element) => element.remove());
   // Mismo archivo que se publica, sin módulos ni compilación.
   new Function(readFileSync('public/idiomas/pausa.js', 'utf8'))();
   const get = (id: string) => document.getElementById(id)!;
@@ -363,5 +371,119 @@ describe('reproductor', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(held).toBe(0);
     Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+});
+
+describe('volver y compartir al terminar', () => {
+  it('con una página guardada de antes, la pausa anda igual', async () => {
+    vi.useFakeTimers();
+    const { start, get } = openPause({ old: true });
+    start('one');
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(get('finished').hidden).toBe(false);
+  });
+
+  it.each(['tomorrow', 'share'])('sin el script nuevo, #%s no se ve', (id) => {
+    expect(load('en').getElementById(id)!.hidden).toBe(true);
+  });
+
+  const finishPause = async (path = 'en') => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 59, 30) });
+    const { start, get } = openPause({ path, voices: [] });
+    expect(get('finished').hidden).toBe(true);
+    start('one');
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(get('finished').hidden).toBe(false);
+    return get;
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'clipboard');
+    document.body.innerHTML = '';
+  });
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(navigator, name, { configurable: true, value });
+
+  it.each(texts)('$path baja un recordatorio válido para mañana', async (language) => {
+    const get = await finishPause(language.path);
+    // Terminó pasada la medianoche del 31: mañana es el 2 de enero.
+    let blob: Blob | undefined;
+    vi.stubGlobal('URL', {
+      createObjectURL: (file: Blob) => {
+        blob = file;
+        return 'blob:x';
+      },
+      revokeObjectURL: () => undefined,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    get('remind').click();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    const file = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsText(blob!);
+    });
+    const lines = file.split('\r\n');
+    for (const line of lines)
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    const event = file.replace(/\r\n /g, '');
+    expect(event).toContain('DTSTART:20270102T000000\r\nDTEND:20270102T001000');
+    expect(event).toContain(
+      `SUMMARY:${language.ui.title.replace(/([;,])/g, '\\$1')}\r\n`,
+    );
+    expect(event).toContain(
+      `DESCRIPTION:https://leo8190.github.io/pausa-mia/${language.path}/\r\n`,
+    );
+    expect(event).not.toContain('RRULE');
+  });
+
+  it('comparte con el menú del teléfono; cerrarlo no copia nada', async () => {
+    const share = vi.fn().mockRejectedValue(new DOMException('', 'AbortError'));
+    const writeText = vi.fn();
+    define('share', share);
+    define('clipboard', { writeText });
+    const get = await finishPause();
+    get('share').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(share).toHaveBeenCalledWith({
+      title: english.ui.title,
+      url: 'https://leo8190.github.io/pausa-mia/en/',
+    });
+    expect(writeText).not.toHaveBeenCalled();
+    expect(get('share-status').textContent).toBe('');
+  });
+
+  it.each([
+    ['copia el enlace', { writeText: () => Promise.resolve() }, english.ui.copied],
+    [
+      'si no puede copiar, lo muestra',
+      { writeText: () => Promise.reject(new Error()) },
+      'https://leo8190.github.io/pausa-mia/en/',
+    ],
+    [
+      'sin portapapeles, lo muestra',
+      undefined,
+      'https://leo8190.github.io/pausa-mia/en/',
+    ],
+  ])('sin menú: %s', async (_, clipboard, expected) => {
+    define('clipboard', clipboard);
+    const get = await finishPause();
+    get('share').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(get('share-status').textContent).toBe(expected);
+  });
+
+  it.each([
+    'Mozilla/5.0 (iPhone) AppleWebKit Instagram 300.0',
+    'Mozilla/5.0 (Linux; Android 14; wv) Chrome/120',
+    'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile',
+    'Mozilla/5.0 (iPhone) Version/17.0 Safari/604.1',
+  ])('ofrece el calendario sólo donde el archivo baja: %s', (userAgent) => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    const { get } = openPause();
+    expect(get('tomorrow').hidden).toBe(isInAppBrowser(userAgent));
+    expect(get('share').hidden).toBe(false);
   });
 });

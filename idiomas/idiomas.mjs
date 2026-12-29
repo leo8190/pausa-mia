@@ -87,7 +87,7 @@ export const PAUSES = [
   },
 ];
 
-const PLAYER_TEXTS = ['pause', 'resume'];
+const PLAYER_TEXTS = ['pause', 'resume', 'title', 'copied'];
 
 export const loadLanguages = () =>
   readdirSync('idiomas/textos')
@@ -139,6 +139,7 @@ export function renderPage(language, languages) {
   const minutes = (n) => t.minutes.replace('{n}', n);
   const data = {
     lang,
+    url,
     pauses: Object.fromEntries(
       PAUSES.map((pause) => [
         pause.id,
@@ -207,6 +208,13 @@ ${others
 
         <section id="finished" tabindex="-1" hidden>
           <p class="phrase">${t.done}</p>
+          <div id="tomorrow" hidden>
+            <h2>${t.again}</h2>
+            <p id="remind-hint">${t.remindHint}</p>
+            <button type="button" id="remind" class="other" aria-describedby="remind-hint">${t.remind}</button>
+          </div>
+          <button type="button" id="share" class="other" hidden>${t.share}</button>
+          <p id="share-status" class="note" role="status"></p>
         </section>
 
         <noscript>
