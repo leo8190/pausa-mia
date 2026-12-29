@@ -55,9 +55,9 @@ describe('páginas en otros idiomas', () => {
     ).toBeNull();
     const help = page.querySelector('.help')!;
     expect(help.closest('[hidden], details')).toBeNull();
-    expect(help.querySelectorAll('a[href^="tel:"]')).toHaveLength(
-      Object.keys(countries).length,
-    );
+    const phones = Object.keys(countries).filter((country) => LINES[country].phone);
+    expect(help.querySelectorAll('a[href^="tel:"]')).toHaveLength(phones.length);
+    expect(help.querySelectorAll('ul li')).toHaveLength(Object.keys(countries).length);
     expect(help.querySelector('a[href="https://findahelpline.com/"]')).not.toBeNull();
   });
 
@@ -110,31 +110,42 @@ describe('portada', () => {
 
 /** Voz de mentira: cada frase tarda `speechMs`; con `silent`, nunca empieza. */
 function openPause({
-  voices = ['en-US'],
+  voices = [{ lang: 'en-US' }],
   speechMs = 3000,
   silent = false,
+  failing = [],
   path = 'en',
 }: {
-  voices?: string[];
+  voices?: { lang: string; name?: string; localService?: boolean; default?: boolean }[];
   speechMs?: number;
   silent?: boolean;
+  /** Intentos de hablar que fallan, contando desde 1. */
+  failing?: number[];
   path?: string;
 } = {}) {
-  const spoken: { text: string; lang: string }[] = [];
+  const spoken: { text: string; voice: { name: string } }[] = [];
+  let attempts = 0;
   let timer: ReturnType<typeof setTimeout>;
   // Grabable, no redefinible: así lo deja src/test/setup.ts.
   const synthesis = {
-    getVoices: () => voices.map((lang) => ({ lang, name: lang, localService: true })),
+    getVoices: () =>
+      voices.map((voice) => ({ name: voice.lang, localService: true, ...voice })),
     cancel: () => clearTimeout(timer),
     resume: () => undefined,
     speak: (item: {
       text: string;
-      lang: string;
+      voice: { name: string };
       onstart: () => void;
       onend: () => void;
+      onerror: () => void;
     }) => {
+      attempts += 1;
       if (silent) return;
-      spoken.push({ text: item.text, lang: item.lang });
+      if (failing.includes(attempts)) {
+        item.onerror();
+        return;
+      }
+      spoken.push({ text: item.text, voice: item.voice });
       item.onstart();
       timer = setTimeout(() => item.onend(), speechMs);
     },
@@ -178,7 +189,7 @@ describe('reproductor', () => {
 
   it('sin voz del idioma no usa una ajena: se lee, y dura lo mismo', async () => {
     const { start, get, spoken } = openPause({
-      voices: ['es-AR', 'en-US'],
+      voices: [{ lang: 'es-AR' }, { lang: 'en-US' }],
       path: 'km',
     });
     start('one');
@@ -194,9 +205,9 @@ describe('reproductor', () => {
   it('si la voz nunca arranca, sigue leyendo', async () => {
     const { start, get } = openPause({ silent: true });
     start('one');
-    await vi.advanceTimersByTimeAsync(5100);
+    await vi.advanceTimersByTimeAsync(10_600);
     expect(get('no-voice').hidden).toBe(false);
-    await vi.advanceTimersByTimeAsync(58_000);
+    await vi.advanceTimersByTimeAsync(52_000);
     expect(get('finished').hidden).toBe(false);
   });
 
@@ -227,5 +238,106 @@ describe('reproductor', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(spoken[1].text).toBe(english.phrases[16]);
     expect(spoken.filter(({ text }) => text === english.phrases[0])).toHaveLength(1);
+  });
+
+  it('un error suelto se reintenta; dos seguidos pasan a lectura', async () => {
+    const once = openPause({ failing: [2] });
+    once.start('one');
+    await vi.advanceTimersByTimeAsync(64_000);
+    expect(once.spoken).toHaveLength(5);
+    expect(once.get('no-voice').hidden).toBe(true);
+
+    const twice = openPause({ failing: [2, 3] });
+    twice.start('one');
+    await vi.advanceTimersByTimeAsync(64_000);
+    expect(twice.spoken).toHaveLength(1);
+    expect(twice.get('no-voice').hidden).toBe(false);
+  });
+
+  it.each([
+    [
+      'la predeterminada antes que la primera',
+      [
+        { lang: 'en-US', name: 'Alex' },
+        { lang: 'en-GB', name: 'Daniel', default: true },
+      ],
+      'Daniel',
+    ],
+    [
+      'nunca una de broma',
+      [
+        { lang: 'en-US', name: 'Albert', default: true },
+        { lang: 'en-US', name: 'Samantha' },
+      ],
+      'Samantha',
+    ],
+    [
+      'una robótica sólo si no hay otra',
+      [
+        { lang: 'en-US', name: 'Eddy (English (US))' },
+        { lang: 'en-AU', name: 'Karen' },
+      ],
+      'Karen',
+    ],
+    [
+      'nunca una por internet: se lee',
+      [{ lang: 'en-US', name: 'Google US English', localService: false }],
+      undefined,
+    ],
+  ])('elige la voz: %s', (_, voices, expected) => {
+    const { start, get, spoken } = openPause({ voices });
+    start('one');
+    expect(spoken[0]?.voice.name).toBe(expected);
+    expect(get('no-voice').hidden).toBe(expected !== undefined);
+  });
+
+  it('si la página se oculta, pausa', async () => {
+    const { start, get } = openPause();
+    start('one');
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(get('toggle').textContent).toBe('Resume');
+  });
+
+  it.each([2000, 6000])(
+    'si el teléfono durmió 8 horas (a los %s ms), vuelve en pausa y completa lo que falta',
+    async (ms) => {
+      const { start, get, spoken } = openPause();
+      start('sleep');
+      await vi.advanceTimersByTimeAsync(ms);
+      vi.setSystemTime(Date.now() + 8 * 3_600_000);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(get('toggle').textContent).toBe('Resume');
+      expect(spoken).toHaveLength(1);
+      get('toggle').click();
+      await vi.advanceTimersByTimeAsync(395_000);
+      expect(get('player').hidden).toBe(false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(get('finished').hidden).toBe(false);
+    },
+  );
+
+  it('no deja la pantalla encendida al tocar rápido y terminar', async () => {
+    let held = 0;
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          held += 1;
+          return { release: async () => void (held -= 1) };
+        },
+      },
+    });
+    const { start, get } = openPause();
+    start('one');
+    get('toggle').click();
+    get('toggle').click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(held).toBe(1);
+    get('end').click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(held).toBe(0);
+    Reflect.deleteProperty(navigator, 'wakeLock');
   });
 });

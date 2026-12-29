@@ -24,7 +24,7 @@
     "resume": "Resume",
     "end": "End",
     "minutes": "{n} min",
-    "voice": "The voice belongs to your device or browser. Some browsers create it online, with their maker's service.",
+    "voice": "The voice belongs to your device or browser.",
     "noTracking": "This page doesn't ask you for anything and doesn't save what you do.",
     "noVoice": "We couldn't play a voice in this language on your device. You can follow the pause by reading: each phrase will appear here.",
     "done": "You've finished. Thank you for giving yourself this time.",

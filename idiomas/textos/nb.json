@@ -19,7 +19,7 @@
     "resume": "Fortsett",
     "end": "Avslutt",
     "minutes": "{n} min",
-    "voice": "Stemmen tilhører enheten eller nettleseren din. Noen nettlesere lager den på nettet, med tjenesten til produsenten.",
+    "voice": "Stemmen tilhører enheten eller nettleseren din.",
     "noTracking": "Denne siden spør deg ikke om noe og lagrer ikke det du gjør.",
     "noVoice": "Vi klarte ikke å spille av en stemme på dette språket på enheten din. Du kan følge pausen ved å lese: hver setning vises her.",
     "done": "Du er ferdig. Takk for at du ga deg selv denne tiden.",

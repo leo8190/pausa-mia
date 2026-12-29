@@ -35,7 +35,12 @@ export const LINES = {
   LK: { phone: '1926', always: true, source: `${DIRECTORY}countries/lk` },
   MD: { phone: '112', emergency: true, source: `${DIRECTORY}countries/md` },
   MK: { phone: '112', emergency: true, source: `${DIRECTORY}countries/mk` },
-  MM: { phone: '09 777 206 035', always: true, source: `${DIRECTORY}countries/mm` },
+  // Atiende a todos, las 24 horas, por mensajes: su ficha no publica teléfono.
+  MM: {
+    service: 'Jue Jue’s Safe Space',
+    always: true,
+    source: `${DIRECTORY}countries/mm`,
+  },
   MY: { phone: '03-7627 2929', always: true, source: 'https://befrienders.org.my/' },
   NO: {
     phone: '116 123',
@@ -116,11 +121,12 @@ export const alternates = (languages) =>
     .join('\n');
 
 function helpLine(code, name, ui) {
-  const { phone, always, hours, emergency, source } = LINES[code];
+  const { phone, service, always, hours, emergency, source } = LINES[code];
   const when = emergency ? ui.emergency : always ? '24/7' : (hours ?? ui.limited);
   const label = escape(name);
+  const href = phone ? `tel:${dial(phone)}` : source;
   return `            <li>
-              <a href="tel:${dial(phone)}">${label}: <bdi dir="ltr">${phone}</bdi></a>
+              <a href="${href}">${label}: <bdi dir="ltr">${phone ?? service}</bdi></a>
               <span class="when">${escape(when)}</span>
               <a class="source" href="${source}" rel="noopener noreferrer" aria-label="${label}: ${new URL(source).hostname}">${new URL(source).hostname.replace('www.', '')}</a>
             </li>`;

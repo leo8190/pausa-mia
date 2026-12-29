@@ -333,7 +333,7 @@ tocarlos, `npm run idiomas` rehace las páginas, el sitemap y los enlaces.
 - Son páginas aparte, más simples: cuatro pausas de 1 a 7 minutos, sin nada para escribir.
   La detección de crisis sólo se midió en español; no sumar un campo de texto sin medirla
   en ese idioma. La ayuda está siempre a la vista, con la fuente de cada número.
-- Hablan con la voz del dispositivo, no con la de Leonardo. Si no hay una de ese idioma,
+- Hablan con una voz del dispositivo (nunca una por internet), no con la de Leonardo. Si no hay una de ese idioma,
   las frases se leen en pantalla y la pausa dura lo mismo.
 - La traducción es de una IA y la página lo dice. Falta que la lea alguien de cada idioma.
 

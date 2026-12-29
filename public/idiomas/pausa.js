@@ -23,6 +23,8 @@
   var START_LIMIT_MS = 5000;
   var MIN_GAP_MS = 2000;
   var LAST_GAP_MS = 4000;
+  var RETRY_MS = 500;
+  var SLEEP_MS = 10000;
 
   // Cada arranque, pausa o final invalida lo que haya quedado en camino.
   var turn = 0;
@@ -30,6 +32,7 @@
   var current = null;
   var utterance = null;
   var lock = null;
+  var lockRequest = 0;
 
   // Códigos que usan los sistemas, del preferido al último. Nunca una voz de otro idioma.
   var VOICE_CODES = {
@@ -41,27 +44,52 @@
     'sr-Latn': ['sr'],
   }[data.lang] || [data.lang.toLowerCase()];
 
+  // Voces de broma de Mac: suenan a chiste en una pausa.
+  var JOKE_VOICES =
+    /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|organ|pipe organ|ralph|superstar|trinoids|whisper|wobble|zarvox|fred|kathy)\b/i;
+  // Voces de lectura rápida de Apple, muy robóticas: sólo si no hay otra.
+  var ROBOTIC_VOICES = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+
+  /** Sólo voces del dispositivo: una por internet necesitaría permiso, según la política. */
   function findVoice() {
-    var voices = synth ? synth.getVoices() : [];
-    for (var i = 0; i < VOICE_CODES.length; i += 1) {
-      var matches = voices.filter(function (voice) {
-        var code = voice.lang.toLowerCase().replace(/_/g, '-');
-        return code === VOICE_CODES[i] || code.indexOf(VOICE_CODES[i] + '-') === 0;
+    var best = null;
+    var bestScore = -1;
+    (synth ? synth.getVoices() : []).forEach(function (voice) {
+      if (!voice.localService || JOKE_VOICES.test(voice.name)) return;
+      var code = voice.lang.toLowerCase().replace(/_/g, '-');
+      var order = VOICE_CODES.findIndex(function (wanted) {
+        return code === wanted || code.indexOf(wanted + '-') === 0;
       });
-      // La del dispositivo antes que una por internet.
-      var local = matches.filter(function (voice) {
-        return voice.localService;
-      });
-      if (matches.length) return local[0] || matches[0];
-    }
-    return null;
+      if (order < 0) return;
+      var score =
+        (ROBOTIC_VOICES.test(voice.name) ? 0 : 100) +
+        (voice.default ? 50 : 0) +
+        (VOICE_CODES.length - order);
+      if (score > bestScore) {
+        best = voice;
+        bestScore = score;
+      }
+    });
+    return best;
+  }
+
+  /**
+   * El teléfono se durmió y volvió: pausar, sin contar ese tiempo. Si no, la voz
+   * arrancaría sola horas después y diría de corrido lo que faltaba.
+   */
+  function sleptAway() {
+    var away = Date.now() - current.beat;
+    if (current.paused || away < SLEEP_MS) return false;
+    current.since += away;
+    pauseOrResume();
+    return true;
   }
 
   function later(run, ms) {
     var mine = turn;
     timers.push(
       setTimeout(function () {
-        if (mine === turn) run();
+        if (mine === turn && !(current && sleptAway())) run();
       }, ms),
     );
   }
@@ -75,18 +103,19 @@
   }
 
   function keepAwake(on) {
-    if (!on) {
-      if (lock) lock.release().catch(function () {});
-      lock = null;
-    } else if (navigator.wakeLock) {
-      navigator.wakeLock.request('screen').then(
-        function (granted) {
-          if (current && !current.paused) lock = granted;
-          else granted.release().catch(function () {});
-        },
-        function () {},
-      );
-    }
+    // Cada pedido anula al anterior: el navegador puede contestar tarde.
+    lockRequest += 1;
+    var mine = lockRequest;
+    if (lock) lock.release().catch(function () {});
+    lock = null;
+    if (!on || !navigator.wakeLock) return;
+    navigator.wakeLock.request('screen').then(
+      function (granted) {
+        if (mine === lockRequest) lock = granted;
+        else granted.release().catch(function () {});
+      },
+      function () {},
+    );
   }
 
   function elapsed() {
@@ -95,6 +124,7 @@
 
   function showProgress() {
     if (!current) return;
+    current.beat = Date.now();
     byId('progress').style.width =
       Math.min(100, (elapsed() / current.totalMs) * 100) + '%';
     if (!current.paused) later(showProgress, 1000);
@@ -139,9 +169,10 @@
     var startedAt = 0;
     var over = false;
     var next = function () {
-      if (mine !== turn || over) return;
+      if (mine !== turn || over || sleptAway()) return;
       over = true;
       utterance = null;
+      current.failures = 0;
       current.spoken += 1;
       current.spokenMs += Date.now() - startedAt;
       rest(gapAfter(index));
@@ -150,8 +181,16 @@
       if (mine !== turn || over) return;
       over = true;
       interrupt();
-      readInstead();
       showProgress();
+      current.failures += 1;
+      // Un corte suelto no deja muda la pausa: quien tiene los ojos cerrados no se entera.
+      if (current.failures < 2) {
+        later(function () {
+          say(index);
+        }, RETRY_MS);
+        return;
+      }
+      readInstead();
       rest(gapAfter(index));
     };
 
@@ -196,6 +235,8 @@
       gapLeft: 0,
       spoken: 0,
       spokenMs: 0,
+      failures: 0,
+      beat: Date.now(),
       voice: null,
     };
     choose.hidden = true;
@@ -235,6 +276,7 @@
     }
     current.paused = false;
     current.since = Date.now();
+    current.failures = 0;
     toggle.textContent = data.texts.pause;
     keepAwake(true);
     showProgress();
@@ -272,14 +314,14 @@
     leave();
     choose.querySelector('button').focus();
   });
-  // El navegador suelta la pantalla encendida al cambiar de pestaña.
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && current && !current.paused)
-      keepAwake(true);
-  });
-  window.addEventListener('pagehide', function () {
+  // Con el teléfono bloqueado o en otra pestaña el reloj no es confiable: pausar.
+  function pauseIfHidden() {
     if (current && !current.paused) pauseOrResume();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') pauseIfHidden();
   });
+  window.addEventListener('pagehide', pauseIfHidden);
   // La lista de voces puede tardar: pedirla ya, para tenerla al tocar.
   if (synth) synth.getVoices();
 })();

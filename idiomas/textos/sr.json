@@ -19,7 +19,7 @@
     "resume": "Nastavi",
     "end": "Završi",
     "minutes": "{n} min",
-    "voice": "Glas pripada vašem uređaju ili pregledaču. Neki pregledači ga prave preko interneta, uz uslugu svog proizvođača.",
+    "voice": "Glas pripada vašem uređaju ili pregledaču.",
     "noTracking": "Ova stranica vas ništa ne pita i ne čuva ono što radite.",
     "noVoice": "Nismo uspeli da pustimo glas na ovom jeziku na vašem uređaju. Pauzu možete pratiti čitajući: svaka rečenica će se pojaviti ovde.",
     "done": "Završili ste. Hvala što ste sebi dali ovo vreme.",
