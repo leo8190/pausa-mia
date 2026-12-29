@@ -192,16 +192,25 @@ describe('en la app', () => {
       const result = write(DOUBTFUL);
       act(() => result.current.setStep('summary'));
       await tick();
-      act(() => result.current.answerSafetyQuestion(true));
+      act(() => result.current.answerSafetyQuestion('help'));
       expect(result.current.session.step).toBe('safety');
       expect(asks(result)).toBe(false);
+    });
+
+    it('si dice que alguien lo lastima, la ayuda sabe que es violencia', async () => {
+      const result = write(DOUBTFUL);
+      act(() => result.current.setStep('summary'));
+      await tick();
+      act(() => result.current.answerSafetyQuestion('violence'));
+      expect(result.current.session.step).toBe('safety');
+      expect(result.current.violenceText).toBe(result.current.session.safetyText);
     });
 
     it('si dice que no, sigue y no repite la pregunta por el mismo texto', async () => {
       const result = write(DOUBTFUL);
       act(() => result.current.setStep('summary'));
       await tick();
-      act(() => result.current.answerSafetyQuestion(false));
+      act(() => result.current.answerSafetyQuestion('no'));
       expect(result.current.session.step).toBe('summary');
       act(() => void result.current.startNow());
       await tick();
@@ -213,7 +222,7 @@ describe('en la app', () => {
       const result = write(DOUBTFUL);
       act(() => result.current.setStep('summary'));
       await tick();
-      act(() => result.current.answerSafetyQuestion(false));
+      act(() => result.current.answerSafetyQuestion('no'));
       act(() => result.current.setStep('checkin'));
       act(() => result.current.updateCheckIn({ recentSituation: `${DOUBTFUL} a` }));
       act(() => result.current.setStep('summary'));
@@ -303,7 +312,7 @@ describe('en la app', () => {
         expect(result.current.isGenerating).toBe(false);
       }
       expect(fetchMock).not.toHaveBeenCalled();
-      act(() => result.current.answerSafetyQuestion(false));
+      act(() => result.current.answerSafetyQuestion('no'));
       act(() => void result.current.confirmAiGenerate());
       await tick();
       expect(fetchMock).toHaveBeenCalled();

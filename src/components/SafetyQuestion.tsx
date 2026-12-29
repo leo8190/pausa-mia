@@ -27,15 +27,22 @@ export function SafetyQuestion({ sessionApi }: { sessionApi: SessionApi }) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => sessionApi.answerSafetyQuestion(true)}
+          onClick={() => sessionApi.answerSafetyQuestion('help')}
         >
           Sí, o no sé
         </button>
         <button
           type="button"
           className="btn btn-secondary"
+          onClick={() => sessionApi.answerSafetyQuestion('violence')}
+        >
+          Alguien me está lastimando
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
           onClick={() => {
-            sessionApi.answerSafetyQuestion(false);
+            sessionApi.answerSafetyQuestion('no');
             document
               .querySelector<HTMLElement>('#main-content h2[tabindex]')
               ?.focus({ preventScroll: true });

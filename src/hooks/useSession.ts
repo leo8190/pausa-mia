@@ -146,6 +146,8 @@ export function useSession() {
   const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
   /** Textos dudosos por los que falta preguntar. No se guardan ni se envían. */
   const [doubtfulTexts, setDoubtfulTexts] = useState<string[]>([]);
+  /** Texto por el que la persona contestó «Alguien me está lastimando». No se guarda. */
+  const [violenceText, setViolenceText] = useState<string | null>(null);
   const doubtfulRef = useRef(doubtfulTexts);
   doubtfulRef.current = doubtfulTexts;
   const answeredNoRef = useRef(new Set<string>());
@@ -212,9 +214,11 @@ export function useSession() {
   }, []);
 
   const answerSafetyQuestion = useCallback(
-    (needsHelp: boolean) => {
-      if (needsHelp) {
-        openSafety(doubtfulTexts[0] ?? '');
+    (answer: 'help' | 'violence' | 'no') => {
+      if (answer !== 'no') {
+        const text = doubtfulTexts[0] ?? '';
+        setViolenceText(answer === 'violence' ? text : null);
+        openSafety(text);
         return;
       }
       doubtfulTexts.forEach((text) => answeredNoRef.current.add(text));
@@ -730,6 +734,7 @@ export function useSession() {
     hasSafetyQuestion: doubtfulTexts.length > 0 && STEPS_ASKING.has(session.step),
     doubtfulTexts,
     answerSafetyQuestion,
+    violenceText,
     canOfferGift: freshVisit && !safetySeen.current,
     setStep,
     updateConsent,
