@@ -117,6 +117,7 @@ function openPause({
   skipped = false,
   failing = [],
   path = 'en',
+  old = false,
 }: {
   voices?: { lang: string; name?: string; localService?: boolean; default?: boolean }[];
   speechMs?: number;
@@ -126,6 +127,8 @@ function openPause({
   /** Intentos de hablar que fallan, contando desde 1. */
   failing?: number[];
   path?: string;
+  /** Página de antes de sumar volver y compartir. */
+  old?: boolean;
 } = {}) {
   const spoken: { text: string; voice: { name: string } }[] = [];
   let attempts = 0;
@@ -160,6 +163,10 @@ function openPause({
   };
   Object.assign(window, { speechSynthesis: synthesis });
   document.body.innerHTML = load(path).body.innerHTML;
+  if (old)
+    document
+      .querySelectorAll('#tomorrow, #share, #share-status')
+      .forEach((element) => element.remove());
   // Mismo archivo que se publica, sin módulos ni compilación.
   new Function(readFileSync('public/idiomas/pausa.js', 'utf8'))();
   const get = (id: string) => document.getElementById(id)!;
@@ -368,6 +375,18 @@ describe('reproductor', () => {
 });
 
 describe('volver y compartir al terminar', () => {
+  it('con una página guardada de antes, la pausa anda igual', async () => {
+    vi.useFakeTimers();
+    const { start, get } = openPause({ old: true });
+    start('one');
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(get('finished').hidden).toBe(false);
+  });
+
+  it.each(['tomorrow', 'share'])('sin el script nuevo, #%s no se ve', (id) => {
+    expect(load('en').getElementById(id)!.hidden).toBe(true);
+  });
+
   const finishPause = async (path = 'en') => {
     vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 59, 30) });
     const { start, get } = openPause({ path, voices: [] });

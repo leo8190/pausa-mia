@@ -208,12 +208,12 @@ ${others
 
         <section id="finished" tabindex="-1" hidden>
           <p class="phrase">${t.done}</p>
-          <div id="tomorrow">
+          <div id="tomorrow" hidden>
             <h2>${t.again}</h2>
             <p id="remind-hint">${t.remindHint}</p>
             <button type="button" id="remind" class="other" aria-describedby="remind-hint">${t.remind}</button>
           </div>
-          <button type="button" id="share" class="other">${t.share}</button>
+          <button type="button" id="share" class="other" hidden>${t.share}</button>
           <p id="share-status" class="note" role="status"></p>
         </section>
 

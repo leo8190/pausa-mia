@@ -309,7 +309,7 @@
 
   function finish() {
     leave();
-    byId('share-status').textContent = '';
+    if (hasOffers) byId('share-status').textContent = '';
     finished.hidden = false;
     finished.focus();
   }
@@ -420,9 +420,15 @@
   // Adentro de estas apps el archivo no baja. Misma lista que src/lib/inAppBrowser.ts.
   var IN_APP =
     /Instagram|FBAN|FBAV|FB_IAB|Barcelona|musical_ly|BytedanceWebview|TikTok|Snapchat|LinkedInApp|Twitter for|MicroMessenger|\bLine\/|Android.*; wv\)/i;
-  byId('tomorrow').hidden = IN_APP.test(navigator.userAgent);
-  byId('remind').addEventListener('click', remind);
-  byId('share').addEventListener('click', share);
+  // Página y script se guardan por separado unos minutos: uno viejo con otro nuevo no
+  // puede romper la pausa ni mostrar botones que no hacen nada.
+  var hasOffers = Boolean(byId('tomorrow') && data.url);
+  if (hasOffers) {
+    byId('tomorrow').hidden = IN_APP.test(navigator.userAgent);
+    byId('remind').addEventListener('click', remind);
+    byId('share').hidden = false;
+    byId('share').addEventListener('click', share);
+  }
 
   Array.prototype.forEach.call(
     document.querySelectorAll('[data-pause]'),
