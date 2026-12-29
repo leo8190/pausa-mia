@@ -15,6 +15,7 @@ import { isCheckInComplete } from '../lib/session';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { AccountPanel } from './AccountPanel';
 import { BetaComments } from './BetaComments';
+import { LanguageInvite, OtherLanguages } from './OtherLanguages';
 import { WhoMakesThis } from './WhoMakesThis';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
@@ -164,6 +165,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
         </>
       }
     >
+      <LanguageInvite />
       {fromReminderLink && <ReminderCard sessionApi={sessionApi} arriving />}
 
       <section className="welcome-packs" aria-labelledby="welcome-packs-title">
@@ -199,6 +201,8 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
           ))}
         </p>
       </section>
+
+      <OtherLanguages />
 
       <WhoMakesThis />
 
