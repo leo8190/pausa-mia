@@ -130,6 +130,8 @@ describe('PackCard', () => {
       await screen.findByRole('button', { name: 'Comprar por $4.900' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/no es una suscripción/i)).toBeInTheDocument();
+    // El comprador ve otro nombre en Mercado Pago: se avisa antes de pagar.
+    expect(screen.getByText(/TrasteFiel/)).toBeInTheDocument();
   });
   it('no lleva a una dirección que no sea Mercado Pago', async () => {
     savePackCode(CODE);
