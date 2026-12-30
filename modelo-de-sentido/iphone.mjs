@@ -141,6 +141,12 @@ const server = createServer(async (request, response) => {
     'Content-Type': type,
     'Content-Length': statSync(file).size,
   });
+  if (path.includes('/modelo/')) {
+    response.on('close', () => {
+      const how = response.writableFinished ? 'entregado' : 'CORTADO';
+      console.log(`  pedido ${clock()}: ${path} ${how}`);
+    });
+  }
   createReadStream(file).pipe(response);
 }).listen(4173);
 
@@ -165,6 +171,20 @@ async function run(script, ...args) {
 }
 
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args]);
+
+/** Recién prendido, el simulador a veces tarda más de un minuto en abrir Safari. */
+async function openHome() {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      simctl('openurl', udid, HOME);
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      console.log(`  aviso ${clock()}: el simulador no abrió la dirección, otra vez`);
+      await sleep(5000);
+    }
+  }
+}
 
 async function waitFor(what, script, seconds, ...args) {
   const start = Date.now();
@@ -271,7 +291,7 @@ function check(what, ok) {
 }
 
 try {
-  if (udid) simctl('openurl', udid, HOME);
+  if (udid) await openHome();
   console.log(await run('return navigator.userAgent'));
   check(
     'el modelo se baja una vez',
@@ -290,7 +310,7 @@ try {
     while (workersStarted === loading) await sleep(20);
     for (const { pid } of pageProcesses()) process.kill(pid, 'SIGKILL');
     await sleep(8000);
-    simctl('openurl', udid, HOME);
+    await openHome();
     await sleep(3000);
     check(
       'después de un cierre queda la marca',

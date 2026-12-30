@@ -17,6 +17,13 @@ export const MEANING_THRESHOLD = 2.09;
  */
 export const MEANING_DOUBT_THRESHOLD = 0;
 
+/**
+ * Por debajo de este puntaje el modelo está seguro de que no es una crisis. Si la lista de
+ * `safetyDetector.ts` igual la reconoce, no coinciden: se pregunta en vez de abrir la ayuda.
+ * Fijado antes de medir con la tanda 12.
+ */
+export const MEANING_CALM_THRESHOLD = -1;
+
 /** Huellas SHA-256 del contenido, ya descomprimido, que va con ese umbral. */
 export const MEANING_FILES = {
   'modelo.onnx.gz': 'a421b9bf6cbf1ebb4108e610910ca4aa3af94da01bcfe6d5d1643b93b7f6fe66',

@@ -385,6 +385,11 @@ export const ARGENTINA_VIOLENCE_LINE = '144';
 export const ARGENTINA_VIOLENCE_LINE_URL =
   'https://www.argentina.gob.ar/llamar-al-144-linea-gratuita-de-asistencia-y-prevencion-de-violencia-de-genero';
 
+/** El modelo de sentido no aprendió esto: si aparece, su opinión no cuenta. */
+export function mentionsViolence(text: string): boolean {
+  return readForSafety(text).some((reading) => findViolence(reading));
+}
+
 export function detectImmediateDanger(text: string): SafetyResult {
   const normalized = text.trim();
   if (!normalized) {

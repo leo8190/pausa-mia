@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 /** Baja el modelo de sentido y lo corre fuera de la pantalla, para no trabarla. */
+import { isListedButCalm } from './meaningCalm';
 import {
   createScorer,
   MEANING_DOUBT_THRESHOLD,
@@ -25,6 +26,8 @@ export interface MeaningResponse {
   found?: string | null;
   /** Textos que no alcanzan para abrir la ayuda, pero sí para preguntar. */
   doubtful?: string[];
+  /** Textos que la lista reconoce y el modelo está seguro de que no son una crisis. */
+  calm?: string[];
   failed?: boolean;
   /** Por qué falló, sin nada de lo escrito. */
   reason?: string;
@@ -33,6 +36,8 @@ export interface MeaningResponse {
 }
 
 const CACHE_NAME = 'pausa-mia-modelo-de-sentido';
+/** Un mega por vez. */
+const UNPACK_CHUNK = 1 << 20;
 let unsaved = false;
 
 async function hash(data: ArrayBuffer): Promise<string> {
@@ -44,8 +49,18 @@ async function hash(data: ArrayBuffer): Promise<string> {
 async function unpack(data: ArrayBuffer): Promise<ArrayBuffer> {
   const [first, second] = new Uint8Array(data, 0, Math.min(2, data.byteLength));
   if (first !== 0x1f || second !== 0x8b) return data;
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
+  // De a pedazos y sin pasar por un Blob: en Safari ese camino a veces se queda trabado.
+  const { readable, writable } = new DecompressionStream('gzip');
+  const feed = async () => {
+    const writer = writable.getWriter();
+    for (let from = 0; from < data.byteLength; from += UNPACK_CHUNK) {
+      const size = Math.min(UNPACK_CHUNK, data.byteLength - from);
+      await writer.write(new Uint8Array(data, from, size));
+    }
+    await writer.close();
+  };
+  const [content] = await Promise.all([new Response(readable).arrayBuffer(), feed()]);
+  return content;
 }
 
 /** Devuelve el contenido sólo si tiene la huella esperada; si no, `null`. */
@@ -116,6 +131,7 @@ async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScor
 let scorer: Promise<MeaningScorer> | null = null;
 /** Puntajes de la última revisión: cada pantalla vuelve a pedir los mismos textos. */
 let known = new Map<string, number>();
+let knownCalm = new Map<string, boolean>();
 
 async function review(data: MeaningRequest): Promise<void> {
   let response: MeaningResponse = { id: data.id, found: null };
@@ -123,7 +139,9 @@ async function review(data: MeaningRequest): Promise<void> {
     scorer ??= load(data);
     const score = await scorer;
     const doubtful: string[] = [];
+    const calm: string[] = [];
     known = new Map([...known].filter(([text]) => data.texts.includes(text)));
+    knownCalm = new Map([...knownCalm].filter(([text]) => data.texts.includes(text)));
     for (const text of data.texts) {
       const value = known.get(text) ?? (await score(text));
       known.set(text, value);
@@ -132,8 +150,11 @@ async function review(data: MeaningRequest): Promise<void> {
         break;
       }
       if (value > MEANING_DOUBT_THRESHOLD) doubtful.push(text);
+      const isCalm = knownCalm.get(text) ?? (await isListedButCalm(text, value, score));
+      knownCalm.set(text, isCalm);
+      if (isCalm) calm.push(text);
     }
-    if (!response.found) response.doubtful = doubtful;
+    if (!response.found) response = { ...response, doubtful, calm };
   } catch (error) {
     response = { id: data.id, failed: true, reason: String(error) };
   }

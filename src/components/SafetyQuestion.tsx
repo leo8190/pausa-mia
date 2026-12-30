@@ -10,12 +10,14 @@ export function SafetyQuestion({ sessionApi }: { sessionApi: SessionApi }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   // También si vuelve a tocar «Crear» sin contestar: la lista llega de nuevo.
-  const { doubtfulTexts } = sessionApi;
+  const { doubtfulTexts, isQuestionBlocking } = sessionApi;
   useEffect(() => {
-    if (document.activeElement?.matches('input[type="text"], textarea')) return;
+    // Si frenó el paso, se muestra igual: en iPhone, tocar un botón no saca el foco del texto.
+    const writing = document.activeElement?.matches('input[type="text"], textarea');
+    if (writing && !isQuestionBlocking) return;
     titleRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [doubtfulTexts]);
+  }, [doubtfulTexts, isQuestionBlocking]);
 
   return (
     <section className="safety-question" aria-labelledby="safety-question-title">

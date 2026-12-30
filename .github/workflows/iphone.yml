@@ -23,7 +23,7 @@ jobs:
     name: iPhone simulado
     # Con Intel: el 28/12/2026 GitHub no asignó una Mac ARM en dos intentos de 15 minutos.
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +45,15 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" > /dev/null
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+      # Recién prendido, el simulador deja la Mac con más de 300 tareas en espera y Safari no contesta.
+      - name: Esperar a que la Mac se calme
+        run: |
+          for _ in $(seq 48); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "tareas en espera: $LOAD"
+            [ "$LOAD" -lt 15 ] && break
+            sleep 10
+          done
       - name: Probar en Safari
         run: node modelo-de-sentido/iphone.mjs "$RUNNER_TEMP/sitio" "$UDID"
       - name: Cierres inesperados

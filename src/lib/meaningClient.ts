@@ -162,6 +162,8 @@ export interface MeaningAnswer {
   danger: string | null;
   /** Textos dudosos: conviene preguntarle a la persona. */
   doubtful: string[];
+  /** Textos que la lista reconoce y el modelo está seguro de que no son una crisis. */
+  calm: string[];
 }
 
 /**
@@ -183,5 +185,9 @@ export async function findDangerByMeaning(
     response = await ask(written);
   }
   if (response.failed) return null;
-  return { danger: response.found ?? null, doubtful: response.doubtful ?? [] };
+  return {
+    danger: response.found ?? null,
+    doubtful: response.doubtful ?? [],
+    calm: response.calm ?? [],
+  };
 }

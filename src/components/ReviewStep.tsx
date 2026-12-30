@@ -45,8 +45,8 @@ export function ReviewStep({ sessionApi }: { sessionApi: SessionApi }) {
         )}
         {scriptTextWithheld && (
           <p className="field-hint" role="status">
-            No pudimos terminar de revisar lo que escribiste, así que no lo enviamos. La
-            inteligencia artificial usó sólo las opciones que elegiste.
+            Por cuidado, no enviamos lo que escribiste. La inteligencia artificial usó
+            sólo las opciones que elegiste.
           </p>
         )}
       </div>

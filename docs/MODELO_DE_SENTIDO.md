@@ -13,6 +13,17 @@ pertenezco a este mundo»). Sólo corre si se configura
   viviendo?». «Sí, o no sé» abre la ayuda; «Alguien me está lastimando» la abre con la línea 144 primero; «No, seguir» sigue y no repite la pregunta por ese
   texto. La respuesta no se guarda ni se mide. Sin contestar, lo escrito no va a la IA; una pausa
   ya empezada no se corta.
+- **Si no coinciden, pregunta:** cuando la lista reconoce algo pero el modelo puntúa por debajo de
+  `MEANING_CALM_THRESHOLD` (-1), se hace la misma pregunta en vez de abrir la ayuda, y no se avanza
+  hasta contestar. Con «No, seguir» continúa lo que la persona había tocado, y ese texto no va a la
+  IA. El modelo lo mira medio segundo después de dejar de escribir, y sólo si la lista reconoció
+  algo. Para estar seguro también mira cada pedazo entre comas, «y» o «pero» (`meaningCalm.ts`): un
+  aviso real rodeado de cosas cotidianas baja el puntaje del texto entero. Si cuenta que ya se lastimó o lo intentó, no se pregunta. Si no llegó a contestar, no corre o hay violencia, la ayuda se abre como siempre. Tanda 12
+  (29/12/2026, 220 frases nuevas de otro hilo, corte fijado antes): comunes que abren por error, de
+  14 a 7 de 100; crisis, 67 de 80 antes y después; mezcla de frase común y riesgo, 33 de 40 antes y
+  después. La frase de crisis más baja de las que abre la lista dio -0,22.
+- **Límite conocido de esa pregunta:** un «me quiero matar» de corrido, sin signos, en medio de algo
+  cotidiano, puede recibir la pregunta en vez de abrir la ayuda. Nunca pasa de largo.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
   segundos la primera vez; con el motor compartiendo la conexión, a los 32. La memoria subió de 147 a 341 MB y volvió
@@ -45,7 +56,11 @@ de pastillas, primero el 0800.
 ## Probar en iPhone
 
 `.github/workflows/iphone.yml` corre en cada PR que toca el modelo: usa la web en Safari de un
-iPhone simulado (`iphone.mjs`).
+iPhone simulado (`iphone.mjs`). Antes espera, hasta 8 minutos, a que la Mac se calme.
+
+El 30/12/2026 la primera vez quedó trabada más de 150 segundos entre pedir el modelo y comprobarlo.
+Desde entonces se descomprime de a pedazos y sin pasar por un `Blob`: en ese Safari, 16 corridas
+alternadas dieron entre 0,2 y 0,9 segundos contra entre 0,4 y 3,0.
 
 ## Archivos
 

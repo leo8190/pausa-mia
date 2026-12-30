@@ -25,6 +25,8 @@ const VOCABULARY: Vocabulary = [
 ];
 const PHRASE = 'no pertenezco a';
 const DOUBTFUL = 'no a mi';
+/** La lista la reconoce y el modelo de mentira está seguro de que no: ver `reply`. */
+const DISAGREE = 'me quiero matar con este calor';
 
 describe('cuenta del modelo', () => {
   const tokenize = createTokenizer(VOCABULARY);
@@ -96,6 +98,7 @@ class FakeWorker {
           id,
           found: texts.find((text) => text.includes('pertenezco')) ?? null,
           doubtful: texts.filter((text) => text.includes('mi')),
+          calm: texts.filter((text) => text.includes('calor')),
         };
     void Promise.resolve().then(() => this.onmessage?.({ data }));
   }
@@ -332,6 +335,136 @@ describe('en la app', () => {
       expect(result.current.session.step).toBe('safety');
     },
   );
+
+  describe('si la lista reconoce algo y el modelo está seguro de que no', () => {
+    const stopWriting = () =>
+      act(() => new Promise((resolve) => setTimeout(resolve, 520)));
+    const asks = (result: ReturnType<typeof write>) => result.current.hasSafetyQuestion;
+
+    it('frena y pregunta; si dice que no, sigue sola y no repite', async () => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      expect(asks(result)).toBe(false);
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('checkin');
+      expect(asks(result)).toBe(true);
+      expect(result.current.isQuestionBlocking).toBe(true);
+      act(() => result.current.answerSafetyQuestion('no'));
+      expect(result.current.session.step).toBe('playback');
+      expect(asks(result)).toBe(false);
+    });
+
+    it.each(['context', 'summary'] as const)('también al ir a %s', async (step) => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => result.current.setStep(step));
+      expect(result.current.session.step).toBe('checkin');
+      expect(asks(result)).toBe(true);
+      act(() => result.current.answerSafetyQuestion('no'));
+      expect(result.current.session.step).toBe(step);
+      await tick();
+      expect(asks(result)).toBe(false);
+    });
+
+    it.each(['help', 'violence'] as const)('si contesta %s, abre', async (answer) => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => void result.current.startNow());
+      act(() => result.current.answerSafetyQuestion(answer));
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si avanza antes de que el modelo conteste, abre', async () => {
+      const result = write(DISAGREE);
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('con el modelo caído, abre', async () => {
+      FakeWorker.down = true;
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => result.current.setStep('summary'));
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si además cuenta violencia, abre', async () => {
+      const result = write('mi marido me pega y hace calor');
+      await stopWriting();
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si otro campo la abre, no pregunta', async () => {
+      const result = write(DISAGREE);
+      act(() => result.current.updateCheckIn({ avoidTopics: 'quiero morirme' }));
+      await stopWriting();
+      act(() => void result.current.startNow());
+      expect(result.current.session.step).toBe('safety');
+      expect(result.current.session.safetyText).toBe('quiero morirme');
+    });
+
+    it('si después de decir que no cambia el texto, vuelve a abrir', async () => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => result.current.setStep('summary'));
+      act(() => result.current.answerSafetyQuestion('no'));
+      act(() => result.current.setStep('checkin'));
+      act(() => result.current.updateCheckIn({ recentSituation: 'quiero morirme' }));
+      act(() => result.current.setStep('summary'));
+      expect(result.current.session.step).toBe('safety');
+    });
+
+    it('si vuelve atrás sin contestar, pregunta otra vez al avanzar', async () => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => result.current.setStep('context'));
+      act(() => result.current.setStep('consent'));
+      expect(asks(result)).toBe(false);
+      act(() => result.current.setStep('summary'));
+      expect(result.current.session.step).toBe('consent');
+      expect(asks(result)).toBe(true);
+    });
+
+    it('el toque de la portada tampoco se lo saltea', async () => {
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => result.current.setStep('welcome'));
+      const fields = {
+        moment: 'ahora',
+        intention: 'descansar',
+        experience: 'primera-vez',
+        style: 'respiracion-natural',
+        duration: 1,
+      } as Parameters<typeof result.current.startQuick>[0];
+      act(() => void result.current.startQuick(fields));
+      expect(result.current.session.step).toBe('welcome');
+      expect(asks(result)).toBe(true);
+      act(() => result.current.answerSafetyQuestion('no'));
+      expect(result.current.session.step).toBe('playback');
+    });
+
+    it('aunque diga que no, ese texto no va a la IA', async () => {
+      const fetchMock = vi.fn(() => Promise.reject(new Error('sin servidor')));
+      vi.stubGlobal('fetch', fetchMock);
+      const result = write(DISAGREE);
+      await stopWriting();
+      act(() => {
+        result.current.updateConsent({ aiTransmission: true });
+        result.current.setUseAiEngine(true);
+      });
+      act(() => result.current.setStep('summary'));
+      act(() => result.current.answerSafetyQuestion('no'));
+      act(() => result.current.setStep('ai-consent'));
+      await tick();
+      fetchMock.mockClear();
+      act(() => void result.current.confirmAiGenerate());
+      await tick();
+      expect(fetchMock).toHaveBeenCalled();
+      expect(JSON.stringify(fetchMock.mock.calls)).not.toContain('calor');
+      expect(result.current.session.step).not.toBe('safety');
+    });
+  });
 
   it('no la abre por un texto que la persona ya borró', async () => {
     FakeWorker.autoReply = false;
