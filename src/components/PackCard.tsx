@@ -169,7 +169,8 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
       </button>
       <p className="field-hint">
         Precio final, en pesos. Pagás una sola vez con Mercado Pago: no es una
-        suscripción. <a href={`${import.meta.env.BASE_URL}paquete/`}>Condiciones</a>
+        suscripción. Ahí vas a ver «TrasteFiel», el nombre de la cuenta que cobra.{' '}
+        <a href={`${import.meta.env.BASE_URL}paquete/`}>Condiciones</a>
       </p>
     </>
   );
