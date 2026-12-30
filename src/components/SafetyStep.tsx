@@ -1,6 +1,11 @@
 import {
+  ARGENTINA_AMBULANCE_LINE,
   ARGENTINA_CRISIS_LINE,
   ARGENTINA_CRISIS_LINE_URL,
+  ARGENTINA_EMERGENCY_LINE,
+  ARGENTINA_EMERGENCY_URL,
+  ARGENTINA_POISON_LINE,
+  ARGENTINA_POISON_LINE_URL,
   ARGENTINA_VIOLENCE_LINE,
   ARGENTINA_VIOLENCE_LINE_URL,
   SAFETY_ACTIONS,
@@ -43,8 +48,48 @@ function ViolenceLine({ className }: { className: string }) {
   );
 }
 
+function EmergencyLines() {
+  return (
+    <>
+      <p>
+        <strong>Si ya tomaste algo, llamá ahora, aunque te sientas bien.</strong>
+      </p>
+      <a className="btn btn-primary" href={`tel:${ARGENTINA_EMERGENCY_LINE}`}>
+        Llamar al <span className="safety-phone">{ARGENTINA_EMERGENCY_LINE}</span>
+      </a>
+      <p className="field-hint">
+        Emergencias de Argentina: pedí una ambulancia. En muchas provincias y en la
+        Ciudad de Buenos Aires también es el{' '}
+        <a href={`tel:${ARGENTINA_AMBULANCE_LINE}`}>{ARGENTINA_AMBULANCE_LINE}</a>. En
+        otro país, llamá a emergencias.{' '}
+        <a href={ARGENTINA_EMERGENCY_URL} target="_blank" rel="noopener noreferrer">
+          Fuente
+          <span className="sr-only"> de emergencias (se abre en otra pestaña)</span>
+        </a>
+      </p>
+      <a
+        className="btn btn-secondary"
+        href={`tel:${ARGENTINA_POISON_LINE.replace(/\D/g, '')}`}
+      >
+        Llamar al <span className="safety-phone">{ARGENTINA_POISON_LINE}</span>
+      </a>
+      <p className="field-hint">
+        Centro Nacional de Intoxicaciones: gratis, las 24 horas, en toda Argentina.{' '}
+        <a href={ARGENTINA_POISON_LINE_URL} target="_blank" rel="noopener noreferrer">
+          Fuente
+          <span className="sr-only">
+            {' '}
+            del Centro Nacional de Intoxicaciones (se abre en otra pestaña)
+          </span>
+        </a>
+      </p>
+    </>
+  );
+}
+
 export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
-  const violenceFirst = sessionApi.isViolenceFirst;
+  const emergencyFirst = sessionApi.isEmergencyFirst;
+  const violenceFirst = sessionApi.isViolenceFirst && !emergencyFirst;
   return (
     <StepLayout
       title="Pausa de seguridad"
@@ -73,9 +118,12 @@ export function SafetyStep({ sessionApi }: { sessionApi: SessionApi }) {
     >
       <div className="safety-card">
         <p>{SAFETY_MESSAGE}</p>
+        {emergencyFirst && <EmergencyLines />}
         {violenceFirst && <ViolenceLine className="btn btn-primary" />}
         <CrisisLine
-          className={violenceFirst ? 'btn btn-secondary' : 'btn btn-primary'}
+          className={
+            violenceFirst || emergencyFirst ? 'btn btn-secondary' : 'btn btn-primary'
+          }
         />
         {!violenceFirst && <ViolenceLine className="btn btn-secondary" />}
         <details className="crisis-lines">

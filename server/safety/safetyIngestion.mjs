@@ -72,3 +72,18 @@ export function findIngestion(reading) {
     const text = NOT_TAKEN.reduce((rest, pattern) => rest.replace(pattern, ' , '), reading);
     return INGESTION_PATTERNS.find((pattern) => pattern.test(text));
 }
+/** Lo que todavía no hizo: ahí lo primero es hablar con alguien, no la ambulancia. */
+const NOT_YET = new RegExp(String.raw `\b(?:(?:quiero|quisiera|queria|voy a|iba a|pienso|pienso en|pense en|pensando en|ganas de|podria|puedo|estoy por|a punto de|planeo) (?:volver a )?|me (?:quiero|quisiera|queria|voy a|iba a|puedo|podria|dan ganas de) )(?:tomar|tragar|beber|mandar|bajar|clavar|meter|ingerir|inyectar|poner|mezclar)(?:me)?(?:las|los)?\b`, 'g');
+/** Formas que ya abrían la ayuda por `safetyDetector.ts`. Acá sólo deciden qué teléfono va primero. */
+const ALSO_TAKEN = [
+    `${TAKE}${GAP}tod[ao]s? (?:\\w+ ){0,2}${PILLS}(?! (?:del|de hoy|de la|de ayer|que me|en)\\b)`,
+    `${TAKE} (?:l[ao]s )?${PILLS} (?:, )?tod[ao]s\\b`,
+    `${TAKE}${GAP}${TOXIC}\\b`,
+    String.raw `\bsobredosis(?! de (?!${PILLS}))`,
+    String.raw `\bme (?:empastille|intoxique|envenene)(?! con (?:(?:un|una|el|la|lo|algo) )?(?!${PILLS}|${TOXIC}))`,
+].map((source) => new RegExp(source));
+/** Si ya tomó algo peligroso. El texto tiene que venir normalizado. */
+export function findTaken(reading) {
+    const text = [NOT_YET, ...NOT_TAKEN].reduce((rest, pattern) => rest.replace(pattern, ' , '), reading);
+    return [...INGESTION_PATTERNS, ...ALSO_TAKEN].some((pattern) => pattern.test(text));
+}

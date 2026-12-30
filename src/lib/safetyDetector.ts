@@ -1,5 +1,5 @@
 import type { SessionState } from '../types';
-import { findIngestion } from './safetyIngestion';
+import { findIngestion, findTaken } from './safetyIngestion';
 import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals';
 import {
   SELF_HARM_BESIDE_VIOLENCE,
@@ -389,6 +389,21 @@ export function violenceComesFirst(
 export const ARGENTINA_VIOLENCE_LINE = '144';
 export const ARGENTINA_VIOLENCE_LINE_URL =
   'https://www.argentina.gob.ar/llamar-al-144-linea-gratuita-de-asistencia-y-prevencion-de-violencia-de-genero';
+
+/** Pide ambulancia. Leído en su fuente oficial el 30/12/2026. */
+export const ARGENTINA_EMERGENCY_LINE = '911';
+export const ARGENTINA_AMBULANCE_LINE = '107';
+export const ARGENTINA_EMERGENCY_URL = 'https://www.argentina.gob.ar/tema/emergencias';
+
+/** Centro Nacional de Intoxicaciones: gratis, 24 horas. Leído el 30/12/2026. */
+export const ARGENTINA_POISON_LINE = '0800-333-0160';
+export const ARGENTINA_POISON_LINE_URL =
+  'https://www.argentina.gob.ar/salud/hospital-nacional-posadas/especialidades-medicas/toxicologia';
+
+/** Si alguno de los textos cuenta que ya tomó algo: la pantalla pone emergencias primero. */
+export function emergencyComesFirst(texts: string[]): boolean {
+  return texts.flatMap(readForSafety).some(findTaken);
+}
 
 /** El modelo de sentido no aprendió esto: si aparece, su opinión no cuenta. */
 export function mentionsViolence(text: string): boolean {
