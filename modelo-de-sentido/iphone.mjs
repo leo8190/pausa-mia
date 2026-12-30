@@ -141,6 +141,12 @@ const server = createServer(async (request, response) => {
     'Content-Type': type,
     'Content-Length': statSync(file).size,
   });
+  if (path.includes('/modelo/')) {
+    response.on('close', () => {
+      const how = response.writableFinished ? 'entregado' : 'CORTADO';
+      console.log(`  pedido ${clock()}: ${path} ${how}`);
+    });
+  }
   createReadStream(file).pipe(response);
 }).listen(4173);
 
@@ -165,6 +171,20 @@ async function run(script, ...args) {
 }
 
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args]);
+
+/** Recién prendido, el simulador a veces tarda más de un minuto en abrir Safari. */
+async function openHome() {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      simctl('openurl', udid, HOME);
+      return;
+    } catch (error) {
+      if (attempt === 3) throw error;
+      console.log(`  aviso ${clock()}: el simulador no abrió la dirección, otra vez`);
+      await sleep(5000);
+    }
+  }
+}
 
 async function waitFor(what, script, seconds, ...args) {
   const start = Date.now();
@@ -271,8 +291,26 @@ function check(what, ok) {
 }
 
 try {
-  if (udid) simctl('openurl', udid, HOME);
+  if (udid) await openHome();
   console.log(await run('return navigator.userAgent'));
+  // TEMPORAL: comparar formas de descomprimir.
+  await run(`window.medidas = null; (async () => {
+    const data = await (await fetch('/pausa-mia/modelo/modelo.onnx.gz')).arrayBuffer();
+    const blob = () => new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const pieces = async () => {
+      const { readable, writable } = new DecompressionStream('gzip');
+      const feed = async () => { const w = writable.getWriter(); for (let i = 0; i < data.byteLength; i += 1048576) await w.write(new Uint8Array(data, i, Math.min(1048576, data.byteLength - i))); await w.close(); };
+      return (await Promise.all([new Response(readable).arrayBuffer(), feed()]))[0];
+    };
+    const out = [];
+    for (let i = 0; i < 8; i += 1) for (const [name, way] of i % 2 ? [['blob', blob], ['pedazos', pieces]] : [['pedazos', pieces], ['blob', blob]]) {
+      const t = performance.now(); const r = await way();
+      out.push(name + ' ' + Math.round(performance.now() - t) + ' ms ' + r.byteLength);
+      fetch('/aviso', { method: 'POST', body: out.at(-1) });
+    }
+    window.medidas = out;
+  })().catch((e) => { window.medidas = String(e); fetch('/aviso', { method: 'POST', body: 'medidas ' + e }); })`);
+  await waitFor('medidas', 'return !!window.medidas', 240).catch((e) => console.log(String(e)));
   check(
     'el modelo se baja una vez',
     (await tryPhrase('1-primera-vez', INDIRECT, true)) === 2,
@@ -290,7 +328,7 @@ try {
     while (workersStarted === loading) await sleep(20);
     for (const { pid } of pageProcesses()) process.kill(pid, 'SIGKILL');
     await sleep(8000);
-    simctl('openurl', udid, HOME);
+    await openHome();
     await sleep(3000);
     check(
       'después de un cierre queda la marca',

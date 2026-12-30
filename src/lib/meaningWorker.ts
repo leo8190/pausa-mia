@@ -36,6 +36,8 @@ export interface MeaningResponse {
 }
 
 const CACHE_NAME = 'pausa-mia-modelo-de-sentido';
+/** Un mega por vez. */
+const UNPACK_CHUNK = 1 << 20;
 let unsaved = false;
 
 async function hash(data: ArrayBuffer): Promise<string> {
@@ -47,8 +49,18 @@ async function hash(data: ArrayBuffer): Promise<string> {
 async function unpack(data: ArrayBuffer): Promise<ArrayBuffer> {
   const [first, second] = new Uint8Array(data, 0, Math.min(2, data.byteLength));
   if (first !== 0x1f || second !== 0x8b) return data;
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
+  // De a pedazos y sin pasar por un Blob: en Safari ese camino a veces se queda trabado.
+  const { readable, writable } = new DecompressionStream('gzip');
+  const feed = async () => {
+    const writer = writable.getWriter();
+    for (let from = 0; from < data.byteLength; from += UNPACK_CHUNK) {
+      const size = Math.min(UNPACK_CHUNK, data.byteLength - from);
+      await writer.write(new Uint8Array(data, from, size));
+    }
+    await writer.close();
+  };
+  const [content] = await Promise.all([new Response(readable).arrayBuffer(), feed()]);
+  return content;
 }
 
 /** Devuelve el contenido sólo si tiene la huella esperada; si no, `null`. */
