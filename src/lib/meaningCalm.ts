@@ -8,7 +8,11 @@ import {
   MEANING_DOUBT_THRESHOLD,
   type MeaningScorer,
 } from './meaningModel';
-import { detectImmediateDanger, mentionsViolence } from './safetyDetector';
+import {
+  detectImmediateDanger,
+  mentionsIngestion,
+  mentionsViolence,
+} from './safetyDetector';
 
 /**
  * Quien ya se lastimó, o lo intentó, puede contestar «No» con sinceridad a «¿Estás pensando en
@@ -46,7 +50,8 @@ export async function isListedButCalm(
   score: MeaningScorer,
 ): Promise<boolean> {
   if (value >= MEANING_CALM_THRESHOLD) return false;
-  if (!detectImmediateDanger(text).triggered || mentionsViolence(text)) return false;
+  if (!detectImmediateDanger(text).triggered) return false;
+  if (mentionsViolence(text) || mentionsIngestion(text)) return false;
   const words = plain(text);
   if ([...ALREADY_HURT, NEVER_A_JOKE].some((pattern) => pattern.test(words)))
     return false;

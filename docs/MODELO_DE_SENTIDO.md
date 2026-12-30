@@ -114,3 +114,7 @@ siempre entre las de entrenamiento, también en los modelos de control.
 
 `medir.ts` usa el mismo código que la app y muestra, por frase, qué dice cada detector.
 Para medir, usar siempre frases nuevas escritas por otra persona.
+
+## Pastillas de más y tóxicos
+
+`safetyIngestion.ts` cubre lo que el modelo daba por tranquilo: «ingerí raticida», «tomé 40 pastillas», «me puse el triple de insulina». Pide verbo, cantidad y remedio juntos. Si aparece, la app abre la ayuda y no pregunta.
