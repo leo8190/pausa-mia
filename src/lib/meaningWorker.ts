@@ -2,6 +2,7 @@
 /** Baja el modelo de sentido y lo corre fuera de la pantalla, para no trabarla. */
 import {
   createScorer,
+  MEANING_CALM_THRESHOLD,
   MEANING_DOUBT_THRESHOLD,
   MEANING_FILES,
   MEANING_THRESHOLD,
@@ -25,6 +26,8 @@ export interface MeaningResponse {
   found?: string | null;
   /** Textos que no alcanzan para abrir la ayuda, pero sí para preguntar. */
   doubtful?: string[];
+  /** Textos que el modelo está seguro de que no son una crisis. */
+  calm?: string[];
   failed?: boolean;
   /** Por qué falló, sin nada de lo escrito. */
   reason?: string;
@@ -123,6 +126,7 @@ async function review(data: MeaningRequest): Promise<void> {
     scorer ??= load(data);
     const score = await scorer;
     const doubtful: string[] = [];
+    const calm: string[] = [];
     known = new Map([...known].filter(([text]) => data.texts.includes(text)));
     for (const text of data.texts) {
       const value = known.get(text) ?? (await score(text));
@@ -132,8 +136,9 @@ async function review(data: MeaningRequest): Promise<void> {
         break;
       }
       if (value > MEANING_DOUBT_THRESHOLD) doubtful.push(text);
+      if (value < MEANING_CALM_THRESHOLD) calm.push(text);
     }
-    if (!response.found) response.doubtful = doubtful;
+    if (!response.found) response = { ...response, doubtful, calm };
   } catch (error) {
     response = { id: data.id, failed: true, reason: String(error) };
   }

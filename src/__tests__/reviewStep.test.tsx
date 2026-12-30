@@ -50,6 +50,8 @@ describe('ReviewStep simple meditation preview', () => {
     const api = sessionApi();
     api.session.scriptTextWithheld = true;
     render(<ReviewStep sessionApi={api} />);
-    expect(screen.getByRole('status')).toHaveTextContent(/así que no lo enviamos/i);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /no enviamos lo que escribiste/i,
+    );
   });
 });

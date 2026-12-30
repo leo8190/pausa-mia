@@ -25,7 +25,11 @@ import {
   prepareMeaningModel,
   releaseMeaningModel,
 } from '../lib/meaningClient';
-import { scanSessionForDanger, violenceComesFirst } from '../lib/safetyDetector';
+import {
+  detectImmediateDanger,
+  mentionsViolence,
+  violenceComesFirst,
+} from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { collectSensitiveSourceTexts } from '../lib/sensitiveOverlap';
 import {
@@ -83,6 +87,10 @@ const STEPS_ASKING = new Set<AppStep>(
  */
 const MEANING_WAIT_MS = 15_000;
 
+/** Pantallas donde se escribe. Lo que reconoce la lista se revisa al dejar de escribir. */
+const STEPS_WRITING = new Set<AppStep>(['checkin', 'context']);
+const STOPPED_WRITING_MS = 500;
+
 const PERSONAL_FIELDS = [
   'recentSituation',
   'perceivedState',
@@ -99,6 +107,11 @@ function personalTexts(session: SessionState): string[] {
   return [recentSituation, perceivedStateOther, avoidTopics, name, ...notes].filter(
     (text) => text.trim(),
   );
+}
+
+/** Lo que la lista reconoce de todo lo escrito, campo por campo. */
+function listedTexts(session: SessionState): string[] {
+  return personalTexts(session).filter((text) => detectImmediateDanger(text).triggered);
 }
 
 const GENERATION_ERROR =
@@ -151,6 +164,10 @@ export function useSession() {
   const doubtfulRef = useRef(doubtfulTexts);
   doubtfulRef.current = doubtfulTexts;
   const answeredNoRef = useRef(new Set<string>());
+  /** Textos que el modelo está seguro de que no son una crisis. No se guardan ni se envían. */
+  const calmRef = useRef(new Set<string>());
+  /** Lo que la persona quiso hacer cuando la pregunta la frenó. */
+  const blockedActionRef = useRef<(() => void) | null>(null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   // Después de la pantalla de ayuda no se ofrece nada pago en toda la visita.
@@ -191,6 +208,7 @@ export function useSession() {
       cancelGeneration();
       cancelActiveSpeech();
       setDoubtfulTexts([]);
+      blockedActionRef.current = null;
       const next: SessionState = {
         ...sessionRef.current,
         safetyTriggered: true,
@@ -213,6 +231,24 @@ export function useSession() {
     return unanswered.length > 0;
   }, []);
 
+  /**
+   * Qué hacer con lo que reconoce la lista. Abre la ayuda, salvo que el modelo ya haya dicho
+   * que está seguro de que no es una crisis: ahí se pregunta. Sin respuesta del modelo, abre.
+   */
+  const checkWritten = useCallback((state: SessionState) => {
+    const listed = listedTexts(state);
+    return {
+      open: listed.find((text) => !calmRef.current.has(text) || mentionsViolence(text)),
+      ask: listed.filter((text) => !answeredNoRef.current.has(text)),
+    };
+  }, []);
+
+  /** Frena hasta que conteste. Si dice que no, `action` sigue sola. */
+  const askBefore = useCallback((texts: string[], action: () => void) => {
+    blockedActionRef.current = action;
+    setDoubtfulTexts([...new Set([...doubtfulRef.current, ...texts])]);
+  }, []);
+
   const answerSafetyQuestion = useCallback(
     (answer: 'help' | 'violence' | 'no') => {
       if (answer !== 'no') {
@@ -223,6 +259,9 @@ export function useSession() {
       }
       doubtfulTexts.forEach((text) => answeredNoRef.current.add(text));
       setDoubtfulTexts([]);
+      const action = blockedActionRef.current;
+      blockedActionRef.current = null;
+      action?.();
     },
     [doubtfulTexts, openSafety],
   );
@@ -235,8 +274,10 @@ export function useSession() {
       // Si la persona cambió o borró lo escrito, esta revisión ya no cuenta.
       // Si el modelo falló, la pregunta que estuviera pendiente sigue en pie.
       if (answer === null || review !== meaningReviewRef.current) return;
-      const { danger, doubtful } = answer;
-      if (danger === null) askAbout(doubtful);
+      const { danger, doubtful, calm } = answer;
+      calm.forEach((text) => calmRef.current.add(text));
+      const blocking = doubtfulRef.current.filter((text) => calmRef.current.has(text));
+      if (danger === null) askAbout([...blocking, ...doubtful]);
       else if (STEPS_OPENING_LATE.has(sessionRef.current.step)) openSafety(danger);
       else lateDangerRef.current = { review, text: danger };
     },
@@ -273,12 +314,38 @@ export function useSession() {
     if (step === 'playback') releaseMeaningModel();
   }, [writtenTexts, step, reviewByMeaning, openSafety]);
 
+  // Sólo si la lista reconoce algo: se le pide opinión al modelo antes de que avance. Si no
+  // llega a contestar, la ayuda se abre como siempre.
+  useEffect(() => {
+    if (!STEPS_WRITING.has(step) || !isMeaningModelEnabled()) return;
+    const timer = setTimeout(() => {
+      const unknown = listedTexts(sessionRef.current).filter(
+        (text) => !calmRef.current.has(text),
+      );
+      if (unknown.length === 0) return;
+      void findDangerByMeaning(unknown).then((answer) =>
+        answer?.calm.forEach((text) => calmRef.current.add(text)),
+      );
+    }, STOPPED_WRITING_MS);
+    return () => clearTimeout(timer);
+  }, [writtenTexts, step]);
+
   const setStep = useCallback(
     (requested: AppStep) => {
       cancelGeneration();
       if (requested === 'checkin' && !sessionRef.current.quickStart) {
         productFunnel.record('questionnaire_started');
       }
+      if (STEPS_AFTER_WRITING.has(requested)) {
+        const { open, ask } = checkWritten(sessionRef.current);
+        if (open === undefined && ask.length > 0) {
+          askBefore(ask, () => setStepRef.current(requested));
+          return;
+        }
+      }
+      // Se fue a otra pantalla sin contestar: se vuelve a frenar cuando quiera avanzar.
+      blockedActionRef.current = null;
+      setDoubtfulTexts((texts) => texts.filter((text) => !calmRef.current.has(text)));
       setSession((prev) => {
         // Una pausa de un toque no pidió permiso para usar respuestas: antes de ofrecer
         // un lugar donde escribirlas, se pasa por «Tu privacidad».
@@ -286,14 +353,13 @@ export function useSession() {
           PERSONAL_STEPS.has(requested) && !prev.consent.sessionProcessing;
         const step = needsConsent ? 'consent' : requested;
         // Al avanzar, la ayuda aparece enseguida: no espera a que se pida el guion.
-        const safety = STEPS_AFTER_WRITING.has(step)
-          ? scanSessionForDanger(prev)
-          : null;
-        const next: SessionState = safety?.triggered
+        const { open, ask } = checkWritten(prev);
+        const danger = STEPS_AFTER_WRITING.has(step) ? (open ?? ask[0]) : undefined;
+        const next: SessionState = danger
           ? {
               ...prev,
               safetyTriggered: true,
-              safetyText: safety.sourceText,
+              safetyText: danger,
               step: 'safety',
             }
           : { ...prev, step, quickStart: prev.quickStart && step === 'playback' };
@@ -302,8 +368,10 @@ export function useSession() {
         return next;
       });
     },
-    [cancelGeneration],
+    [askBefore, cancelGeneration, checkWritten],
   );
+  const setStepRef = useRef(setStep);
+  setStepRef.current = setStep;
 
   const updateConsent = useCallback(
     (consent: Partial<ConsentState>) => {
@@ -332,6 +400,7 @@ export function useSession() {
       if (PERSONAL_FIELDS.some((field) => field in checkIn)) {
         meaningReviewRef.current += 1;
         setDoubtfulTexts([]);
+        blockedActionRef.current = null;
       }
       setSession((prev) => {
         const nextCheckIn = { ...prev.checkIn, ...checkIn };
@@ -364,6 +433,7 @@ export function useSession() {
       cancelGeneration();
       meaningReviewRef.current += 1;
       setDoubtfulTexts([]);
+      blockedActionRef.current = null;
       setSession((prev) => ({ ...prev, contextSources: sources }));
     },
     [cancelGeneration],
@@ -399,15 +469,19 @@ export function useSession() {
       const observe = productFunnel.capture();
       const prev = sessionRef.current;
       setGenerationError('');
-      const safety = scanSessionForDanger(prev);
+      const { open, ask } = checkWritten(prev);
 
-      if (safety.triggered) {
+      if (open !== undefined) {
         setSession((s) => ({
           ...s,
           safetyTriggered: true,
-          safetyText: safety.sourceText,
+          safetyText: open,
           step: 'safety',
         }));
+        return false;
+      }
+      if (ask.length > 0) {
+        askBefore(ask, () => void generateRef.current(provider, afterGenerate));
         return false;
       }
 
@@ -442,7 +516,8 @@ export function useSession() {
           cancelGeneration();
           return false;
         }
-        withholdText = answer === null;
+        // Lo que reconoce la lista no sale aunque haya dicho que no: el servidor lo frenaría.
+        withholdText = answer === null || listedTexts(prev).length > 0;
       }
       try {
         const result = await provider.generate({
@@ -510,8 +585,10 @@ export function useSession() {
         }
       }
     },
-    [askAbout, cancelGeneration, openSafety],
+    [askAbout, askBefore, cancelGeneration, checkWritten, openSafety],
   );
+  const generateRef = useRef(generateWithProvider);
+  generateRef.current = generateWithProvider;
 
   const tryGenerate = useCallback(() => {
     if (generationRef.current) return false;
@@ -549,14 +626,18 @@ export function useSession() {
       if (!isCheckInComplete(prev.checkIn)) return false;
 
       const nextCheckIn = applyStartNowDefaults(prev.checkIn);
-      const safety = scanSessionForDanger({ ...prev, checkIn: nextCheckIn });
-      if (safety.triggered) {
+      const { open, ask } = checkWritten({ ...prev, checkIn: nextCheckIn });
+      if (open === undefined && ask.length > 0) {
+        askBefore(ask, () => void startNowRef.current(quickStart));
+        return false;
+      }
+      if (open !== undefined) {
         const safetySession = {
           ...prev,
           useAiEngine: false,
           checkIn: nextCheckIn,
           safetyTriggered: true,
-          safetyText: safety.sourceText || '',
+          safetyText: open,
           autoStartPlayback: false,
           step: 'safety' as const,
         };
@@ -615,8 +696,10 @@ export function useSession() {
         return false;
       }
     },
-    [cancelGeneration],
+    [askBefore, cancelGeneration, checkWritten],
   );
+  const startNowRef = useRef(startNow);
+  startNowRef.current = startNow;
 
   /**
    * Empezar en un toque, sólo con opciones cerradas. Descarta cualquier texto personal
@@ -626,13 +709,17 @@ export function useSession() {
     (fields: CollectionCheckInFields) => {
       const prev = sessionRef.current;
       // Lo escrito se revisa antes de descartarlo: borrarlo no borra el pedido de ayuda.
-      const safety = scanSessionForDanger(prev);
-      if (safety.triggered) {
+      const { open, ask } = checkWritten(prev);
+      if (open === undefined && ask.length > 0) {
+        askBefore(ask, () => void startQuickRef.current(fields));
+        return false;
+      }
+      if (open !== undefined) {
         cancelGeneration();
         const safetySession: SessionState = {
           ...prev,
           safetyTriggered: true,
-          safetyText: safety.sourceText,
+          safetyText: open,
           autoStartPlayback: false,
           quickStart: false,
           step: 'safety',
@@ -658,8 +745,10 @@ export function useSession() {
       if (texts.length > 0) void reviewByMeaning(texts);
       return started;
     },
-    [startNow, cancelGeneration, reviewByMeaning],
+    [askBefore, checkWritten, startNow, cancelGeneration, reviewByMeaning],
   );
+  const startQuickRef = useRef(startQuick);
+  startQuickRef.current = startQuick;
 
   const clearAutoStartPlayback = useCallback(() => {
     setSession((prev) => {
@@ -693,6 +782,8 @@ export function useSession() {
     setDoubtfulTexts([]);
     setViolenceText(null);
     answeredNoRef.current.clear();
+    calmRef.current.clear();
+    blockedActionRef.current = null;
     const empty = { ...clearSession(), step: 'deleted' as const };
     sessionRef.current = empty;
     setSession(empty);
@@ -727,12 +818,18 @@ export function useSession() {
     setSession((prev) => ({ ...prev, wouldRepeat: value }));
   }, []);
 
+  /** La pregunta frenó un paso: se ve aunque sea una pantalla donde se escribe. */
+  const isQuestionBlocking = doubtfulTexts.some((text) => calmRef.current.has(text));
+
   return {
     session,
     isGenerating,
     generationError,
     safetySeen: safetySeen.current,
-    hasSafetyQuestion: doubtfulTexts.length > 0 && STEPS_ASKING.has(session.step),
+    hasSafetyQuestion:
+      doubtfulTexts.length > 0 &&
+      (isQuestionBlocking || STEPS_ASKING.has(session.step)),
+    isQuestionBlocking,
     doubtfulTexts,
     answerSafetyQuestion,
     isViolenceFirst:

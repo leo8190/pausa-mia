@@ -332,6 +332,10 @@ export function violenceComesFirst(opened, written, reported) {
 /** Violencia: gratis, 24 horas, todo el país. Leída en su fuente oficial el 28/12/2026. */
 export const ARGENTINA_VIOLENCE_LINE = '144';
 export const ARGENTINA_VIOLENCE_LINE_URL = 'https://www.argentina.gob.ar/llamar-al-144-linea-gratuita-de-asistencia-y-prevencion-de-violencia-de-genero';
+/** El modelo de sentido no aprendió esto: si aparece, su opinión no cuenta. */
+export function mentionsViolence(text) {
+    return readForSafety(text).some((reading) => findViolence(reading));
+}
 export function detectImmediateDanger(text) {
     const normalized = text.trim();
     if (!normalized) {
