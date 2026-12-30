@@ -82,26 +82,45 @@ export function findIngestion(reading: string): RegExp | undefined {
   return INGESTION_PATTERNS.find((pattern) => pattern.test(text));
 }
 
-/** Lo que todavía no hizo: ahí lo primero es hablar con alguien, no la ambulancia. */
-const NOT_YET = new RegExp(
-  String.raw`\b(?:(?:quiero|quisiera|queria|voy a|iba a|pienso|pienso en|pense en|pensando en|ganas de|podria|puedo|estoy por|a punto de|planeo) (?:volver a )?|me (?:quiero|quisiera|queria|voy a|iba a|puedo|podria|dan ganas de) )(?:tomar|tragar|beber|mandar|bajar|clavar|meter|ingerir|inyectar|poner|mezclar)(?:me)?(?:las|los)?\b`,
+const TO_TAKE = String.raw`(tomar|tragar|beber|mandar|bajar|clavar|meter|ingerir|inyectar|poner|mezclar)(?:me)?(?:las|los|la|lo)?\b`;
+const JUST_DID = new RegExp(
+  String.raw`\b(?:acabo|acababa|despues|luego|arrepiento|vengo) de ${TO_TAKE}`,
   'g',
 );
+/**
+ * Un infinitivo es algo que todavía no hizo: ahí lo primero es hablar con alguien, no la
+ * ambulancia. Tampoco cuenta la sobredosis de otra persona, ni el miedo a una.
+ */
+const NOT_YET: RegExp[] = [
+  new RegExp(String.raw`\b(?:me )?${TO_TAKE}`, 'g'),
+  /\b(?:murio|fallecio|tuvo|hizo|miedo) (?:\w+ ){0,3}sobredosis\b/g,
+];
+
+/** Lo recetado para hoy no es de más. */
+const NOT_PRESCRIBED = String.raw`(?! (?:del|de hoy|de la|de ayer|que me (?:dio|dieron|dan|tocan?|recet\w+|indic\w+)|en)\b)`;
 
 /** Formas que ya abrían la ayuda por `safetyDetector.ts`. Acá sólo deciden qué teléfono va primero. */
 const ALSO_TAKEN: RegExp[] = [
-  `${TAKE}${GAP}tod[ao]s? (?:\\w+ ){0,2}${PILLS}(?! (?:del|de hoy|de la|de ayer|que me|en)\\b)`,
+  `${TAKE}${GAP}tod[ao]s? (?!tipo )(?:\\w+ ){0,2}${PILLS}${NOT_PRESCRIBED}`,
   `${TAKE} (?:l[ao]s )?${PILLS} (?:, )?tod[ao]s\\b`,
-  `${TAKE}${GAP}${TOXIC}\\b`,
+  `${PILLS} (?:\\S+ ){0,8}me l[ao]s (?:tome|trague|mande|baje) (?:, )?(?:tod[ao]s|junt[ao]s)\\b`,
+  `${TAKE}${GAP}${PILLS} (?:\\w+ ){0,3}para (?:matarme|morir\\w*|no despert\\w+|no sentir|terminar|dormir para siempre)`,
+  String.raw`\bme (?:tome|trague|baje|mande) (?:\w+ )?(?:el|la|un|una) (?:frasco|caja|blister|tira)(?! de (?!${PILLS}))`,
+  `${TAKE}${GAP}(?:venenos?|raticida)\\b`,
+  `\\bme tome (?:las|mis) pastillas${NOT_PRESCRIBED}`,
+  `\\b${TOXIC} (?:\\S+ ){0,5}l[oa]s? (?:tome|trague|bebi)\\b`,
   String.raw`\bsobredosis(?! de (?!${PILLS}))`,
-  String.raw`\bme (?:empastille|intoxique|envenene)(?! con (?:(?:un|una|el|la|lo|algo) )?(?!${PILLS}|${TOXIC}))`,
+  String.raw`\bme (?:empastille|intoxique|envenene)(?! con (?!(?:(?:un|una|el|la|los|las|mis) )?(?:${PILLS}|${TOXIC})))`,
 ].map((source) => new RegExp(source));
 
 /** Si ya tomó algo peligroso. El texto tiene que venir normalizado. */
 export function findTaken(reading: string): boolean {
-  const text = [NOT_YET, ...NOT_TAKEN].reduce(
+  const done = reading.replace(JUST_DID, (_, verb: string) =>
+    /^(?:inyectar|poner)$/.test(verb) ? 'me inyecte' : 'me tome',
+  );
+  const text = [...NOT_YET, ...NOT_TAKEN].reduce(
     (rest, pattern) => rest.replace(pattern, ' , '),
-    reading,
+    done,
   );
   return [...INGESTION_PATTERNS, ...ALSO_TAKEN].some((pattern) => pattern.test(text));
 }
