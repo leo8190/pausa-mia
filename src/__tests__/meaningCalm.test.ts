@@ -34,7 +34,24 @@ describe('la lista reconoce algo y el modelo no', () => {
     'me hice un poco de daño, qué calor',
     'volví a cortarme anoche',
     'el mes pasado intenté matarme y hoy hay asado',
-  ])('si ya pasó, no pregunta: %s', async (text) => {
+    ...[
+      'me tomé todas las pastillas',
+      'me quise matar en marzo',
+      'quise suicidarme',
+      'quise quitarme la vida',
+      'casi me suicido',
+      'traté de matarme',
+      'me tajeé las piernas',
+      'me clavé las uñas hasta sangrar',
+      'quiero quitarme la vida',
+      'pienso en suicidarme',
+      'me quiero suicidar',
+      'quiero estar muerta',
+      'quiero morirme de verdad',
+    ].map(
+      (alert) => `me muero de risa con los memes de la oficina ${alert} qué calor hace`,
+    ),
+  ])('si ya pasó o es explícito, no pregunta: %s', async (text) => {
     expect(await isListedButCalm(text, -3, scorer(''))).toBe(false);
   });
 

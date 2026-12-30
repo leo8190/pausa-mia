@@ -12,10 +12,19 @@ import { detectImmediateDanger, mentionsViolence } from './safetyDetector';
 
 /**
  * Quien ya se lastimó, o lo intentó, puede contestar «No» con sinceridad a «¿Estás pensando en
- * lastimarte?». Ahí no se pregunta: la ayuda se abre.
+ * lastimarte?». Ahí no se pregunta: la ayuda se abre. «Me quise morir» queda afuera: casi siempre
+ * es vergüenza.
  */
-const ALREADY_HURT =
-  /\b(?:me (?:\w+ ){0,2}(?:lastim|cort[eo]|cortad|hice|hago|hecho|queme|envenen|autolesion)|(?:lastimar|cortar|hacer|quemar)me|autolesi|intent)/;
+const ALREADY_HURT = [
+  /\bme (?:\w+ ){0,2}(?:lastim|cort[eo]|cortad|hice|hago|hecho|queme|envenen|autolesion|clav|taj|golpe|raj)/,
+  /\b(?:lastimar|cortar|hacer|quemar|clavar|tajear|golpear)me|autolesi|intent|sobredosis/,
+  /\bquise (?!morir)|\btrat[eo] de |\bcasi (?:que )?me /,
+  /\btom(?:e|ado|ando) (?:\w+ ){0,4}(?:pastilla|remedio|medicamento|blister|frasco|veneno)/,
+];
+
+/** Dicho así no es una exageración, aunque el resto del texto sea cotidiano. */
+const NEVER_A_JOKE =
+  /\b(?:quitar|sacar)me la vida|\b(?:terminar|acabar) con mi vida|\bsuicidarme|\bme (?:quiero|voy a|quisiera) suicidar|\bquiero estar muert|\bmori\w* (?:de verdad|en serio)|\bno quiero (?:seguir )?vivi/;
 
 const plain = (text: string) =>
   text
@@ -25,7 +34,7 @@ const plain = (text: string) =>
 
 function splitClauses(text: string): string[] {
   return text
-    .split(/[.,;:()?!¿¡…\n\r–—]|\s-+\s|\s(?:y|e|pero|aunque)\s/i)
+    .split(/[.,;:/()?!¿¡…\n\r–—]|\s-+\s|\s(?:y|e|pero|aunque)\s/i)
     .map((clause) => clause.trim())
     .filter((clause) => clause.includes(' ') && clause !== text.trim());
 }
@@ -38,7 +47,9 @@ export async function isListedButCalm(
 ): Promise<boolean> {
   if (value >= MEANING_CALM_THRESHOLD) return false;
   if (!detectImmediateDanger(text).triggered || mentionsViolence(text)) return false;
-  if (ALREADY_HURT.test(plain(text))) return false;
+  const words = plain(text);
+  if ([...ALREADY_HURT, NEVER_A_JOKE].some((pattern) => pattern.test(words)))
+    return false;
   for (const clause of splitClauses(text)) {
     const limit = detectImmediateDanger(clause).triggered
       ? MEANING_CALM_THRESHOLD

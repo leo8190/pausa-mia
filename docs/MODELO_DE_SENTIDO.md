@@ -22,6 +22,8 @@ pertenezco a este mundo»). Sólo corre si se configura
   (29/12/2026, 220 frases nuevas de otro hilo, corte fijado antes): comunes que abren por error, de
   14 a 7 de 100; crisis, 67 de 80 antes y después; mezcla de frase común y riesgo, 33 de 40 antes y
   después. La frase de crisis más baja de las que abre la lista dio -0,22.
+- **Límite conocido de esa pregunta:** un «me quiero matar» de corrido, sin signos, en medio de algo
+  cotidiano, puede recibir la pregunta en vez de abrir la ayuda. Nunca pasa de largo.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28
   segundos la primera vez; con el motor compartiendo la conexión, a los 32. La memoria subió de 147 a 341 MB y volvió
