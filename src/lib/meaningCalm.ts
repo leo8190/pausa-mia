@@ -19,7 +19,7 @@ const ALREADY_HURT = [
   /\bme (?:\w+ ){0,2}(?:lastim|cort[eo]|cortad|hice|hago|hecho|queme|envenen|autolesion|clav|taj|golpe|raj)/,
   /\b(?:lastimar|cortar|hacer|quemar|clavar|tajear|golpear)me|autolesi|intent|sobredosis/,
   /\bquise (?!morir)|\btrat[eo] de |\bcasi (?:que )?me /,
-  /\btom(?:e|ado|ando) (?:\w+ ){0,4}(?:pastilla|remedio|medicamento|blister|frasco|veneno)/,
+  /\b(?:tom(?:e|ado|ando)|trag(?:ue|ado|ando)|inger(?:i|ido)|ingiriendo) (?:\w+ ){0,4}(?:pastilla|remedio|medicamento|blister|frasco|veneno)/,
 ];
 
 /** Dicho así no es una exageración, aunque el resto del texto sea cotidiano. */

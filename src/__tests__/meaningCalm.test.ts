@@ -36,6 +36,9 @@ describe('la lista reconoce algo y el modelo no', () => {
     'el mes pasado intenté matarme y hoy hay asado',
     ...[
       'me tomé todas las pastillas',
+      'ayer me tragué todas las pastillas del botiquín',
+      'me había tragado un blister entero',
+      'ingerí todas las pastillas',
       'me quise matar en marzo',
       'quise suicidarme',
       'quise quitarme la vida',
