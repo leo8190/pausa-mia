@@ -162,7 +162,7 @@ export interface MeaningAnswer {
   danger: string | null;
   /** Textos dudosos: conviene preguntarle a la persona. */
   doubtful: string[];
-  /** Textos que el modelo está seguro de que no son una crisis. */
+  /** Textos que la lista reconoce y el modelo está seguro de que no son una crisis. */
   calm: string[];
 }
 

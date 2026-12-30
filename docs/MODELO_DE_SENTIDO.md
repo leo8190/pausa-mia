@@ -17,9 +17,10 @@ pertenezco a este mundo»). Sólo corre si se configura
   `MEANING_CALM_THRESHOLD` (-1), se hace la misma pregunta en vez de abrir la ayuda, y no se avanza
   hasta contestar. Con «No, seguir» continúa lo que la persona había tocado, y ese texto no va a la
   IA. El modelo lo mira medio segundo después de dejar de escribir, y sólo si la lista reconoció
-  algo. Si no llegó a contestar, no corre o hay violencia, la ayuda se abre como siempre. Tanda 12
+  algo. Para estar seguro también mira cada pedazo entre comas, «y» o «pero» (`meaningCalm.ts`): un
+  aviso real rodeado de cosas cotidianas baja el puntaje del texto entero. Si cuenta que ya se lastimó o lo intentó, no se pregunta. Si no llegó a contestar, no corre o hay violencia, la ayuda se abre como siempre. Tanda 12
   (29/12/2026, 220 frases nuevas de otro hilo, corte fijado antes): comunes que abren por error, de
-  14 a 6 de 100; crisis, 67 de 80 antes y después; mezcla de frase común y riesgo, 33 de 40 antes y
+  14 a 7 de 100; crisis, 67 de 80 antes y después; mezcla de frase común y riesgo, 33 de 40 antes y
   después. La frase de crisis más baja de las que abre la lista dio -0,22.
 - **Peso:** 33 MB una sola vez, más el motor, que comparte con la voz argentina. Empieza a bajar
   cuando la persona escribe algo. En Chromium, con el modelo a 10 Mbps, la ayuda se abrió a los 28

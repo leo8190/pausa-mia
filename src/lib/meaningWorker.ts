@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 /** Baja el modelo de sentido y lo corre fuera de la pantalla, para no trabarla. */
+import { isListedButCalm } from './meaningCalm';
 import {
   createScorer,
-  MEANING_CALM_THRESHOLD,
   MEANING_DOUBT_THRESHOLD,
   MEANING_FILES,
   MEANING_THRESHOLD,
@@ -26,7 +26,7 @@ export interface MeaningResponse {
   found?: string | null;
   /** Textos que no alcanzan para abrir la ayuda, pero sí para preguntar. */
   doubtful?: string[];
-  /** Textos que el modelo está seguro de que no son una crisis. */
+  /** Textos que la lista reconoce y el modelo está seguro de que no son una crisis. */
   calm?: string[];
   failed?: boolean;
   /** Por qué falló, sin nada de lo escrito. */
@@ -119,6 +119,7 @@ async function load({ baseUrl, onlySaved }: MeaningRequest): Promise<MeaningScor
 let scorer: Promise<MeaningScorer> | null = null;
 /** Puntajes de la última revisión: cada pantalla vuelve a pedir los mismos textos. */
 let known = new Map<string, number>();
+let knownCalm = new Map<string, boolean>();
 
 async function review(data: MeaningRequest): Promise<void> {
   let response: MeaningResponse = { id: data.id, found: null };
@@ -128,6 +129,7 @@ async function review(data: MeaningRequest): Promise<void> {
     const doubtful: string[] = [];
     const calm: string[] = [];
     known = new Map([...known].filter(([text]) => data.texts.includes(text)));
+    knownCalm = new Map([...knownCalm].filter(([text]) => data.texts.includes(text)));
     for (const text of data.texts) {
       const value = known.get(text) ?? (await score(text));
       known.set(text, value);
@@ -136,7 +138,9 @@ async function review(data: MeaningRequest): Promise<void> {
         break;
       }
       if (value > MEANING_DOUBT_THRESHOLD) doubtful.push(text);
-      if (value < MEANING_CALM_THRESHOLD) calm.push(text);
+      const isCalm = knownCalm.get(text) ?? (await isListedButCalm(text, value, score));
+      knownCalm.set(text, isCalm);
+      if (isCalm) calm.push(text);
     }
     if (!response.found) response = { ...response, doubtful, calm };
   } catch (error) {
