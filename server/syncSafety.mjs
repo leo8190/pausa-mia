@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const FILES = ['safetyDetector', 'safetySignals', 'safetyViolence'];
+const FILES = ['safetyDetector', 'safetySignals', 'safetyViolence', 'safetyIngestion'];
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sourcePath = (name) => join(HERE, '..', 'src', 'lib', `${name}.ts`);

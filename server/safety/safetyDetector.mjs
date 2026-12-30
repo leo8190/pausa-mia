@@ -1,4 +1,5 @@
 // Copia generada de src/lib/safetyDetector.ts. No editar: npm run sync:safety
+import { findIngestion } from './safetyIngestion.mjs';
 import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals.mjs';
 import { SELF_HARM_BESIDE_VIOLENCE, findViolence, withoutThreats, } from './safetyViolence.mjs';
 /**
@@ -324,7 +325,8 @@ export function violenceComesFirst(opened, written, reported) {
     const talksOfSelfHarm = [opened, ...written]
         .flatMap(readForSafety)
         .map(withoutThreats)
-        .some((reading) => selfHarm.some((pattern) => pattern.test(reading)));
+        .some((reading) => selfHarm.some((pattern) => pattern.test(reading)) ||
+        Boolean(findIngestion(reading)));
     if (talksOfSelfHarm)
         return false;
     return reported || readForSafety(opened).some((reading) => findViolence(reading));
@@ -336,13 +338,19 @@ export const ARGENTINA_VIOLENCE_LINE_URL = 'https://www.argentina.gob.ar/llamar-
 export function mentionsViolence(text) {
     return readForSafety(text).some((reading) => findViolence(reading));
 }
+/** Quien ya tomó algo puede contestar «No» con sinceridad: ahí tampoco se pregunta. */
+export function mentionsIngestion(text) {
+    return readForSafety(text).some((reading) => findIngestion(reading));
+}
 export function detectImmediateDanger(text) {
     const normalized = text.trim();
     if (!normalized) {
         return { triggered: false, matchedPattern: null, sourceText: normalized };
     }
     const readings = readForSafety(normalized);
-    const matched = [...DANGER_PATTERNS, ...SIGNAL_PATTERNS].find((pattern) => readings.some((reading) => pattern.test(reading))) ?? readings.map(findViolence).find(Boolean);
+    const matched = [...DANGER_PATTERNS, ...SIGNAL_PATTERNS].find((pattern) => readings.some((reading) => pattern.test(reading))) ??
+        readings.map(findIngestion).find(Boolean) ??
+        readings.map(findViolence).find(Boolean);
     if (matched) {
         return { triggered: true, matchedPattern: matched.source, sourceText: normalized };
     }

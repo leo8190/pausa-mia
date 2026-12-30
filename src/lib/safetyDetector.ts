@@ -1,4 +1,5 @@
 import type { SessionState } from '../types';
+import { findIngestion } from './safetyIngestion';
 import { EVERYDAY_SIGNALS, SIGNAL_PATTERNS, fixKeywordTypos } from './safetySignals';
 import {
   SELF_HARM_BESIDE_VIOLENCE,
@@ -375,7 +376,11 @@ export function violenceComesFirst(
   const talksOfSelfHarm = [opened, ...written]
     .flatMap(readForSafety)
     .map(withoutThreats)
-    .some((reading) => selfHarm.some((pattern) => pattern.test(reading)));
+    .some(
+      (reading) =>
+        selfHarm.some((pattern) => pattern.test(reading)) ||
+        Boolean(findIngestion(reading)),
+    );
   if (talksOfSelfHarm) return false;
   return reported || readForSafety(opened).some((reading) => findViolence(reading));
 }
@@ -390,6 +395,11 @@ export function mentionsViolence(text: string): boolean {
   return readForSafety(text).some((reading) => findViolence(reading));
 }
 
+/** Quien ya tomó algo puede contestar «No» con sinceridad: ahí tampoco se pregunta. */
+export function mentionsIngestion(text: string): boolean {
+  return readForSafety(text).some((reading) => findIngestion(reading));
+}
+
 export function detectImmediateDanger(text: string): SafetyResult {
   const normalized = text.trim();
   if (!normalized) {
@@ -400,7 +410,9 @@ export function detectImmediateDanger(text: string): SafetyResult {
   const matched =
     [...DANGER_PATTERNS, ...SIGNAL_PATTERNS].find((pattern) =>
       readings.some((reading) => pattern.test(reading)),
-    ) ?? readings.map(findViolence).find(Boolean);
+    ) ??
+    readings.map(findIngestion).find(Boolean) ??
+    readings.map(findViolence).find(Boolean);
   if (matched) {
     return { triggered: true, matchedPattern: matched.source, sourceText: normalized };
   }
