@@ -56,7 +56,11 @@ de pastillas, primero el 0800.
 ## Probar en iPhone
 
 `.github/workflows/iphone.yml` corre en cada PR que toca el modelo: usa la web en Safari de un
-iPhone simulado (`iphone.mjs`).
+iPhone simulado (`iphone.mjs`). Antes espera, hasta 8 minutos, a que la Mac se calme.
+
+El 30/12/2026 la primera vez quedó trabada más de 150 segundos entre pedir el modelo y comprobarlo.
+Desde entonces se descomprime de a pedazos y sin pasar por un `Blob`: en ese Safari, 16 corridas
+alternadas dieron entre 0,2 y 0,9 segundos contra entre 0,4 y 3,0.
 
 ## Archivos
 
