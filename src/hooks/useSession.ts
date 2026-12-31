@@ -28,6 +28,7 @@ import {
 import {
   detectImmediateDanger,
   mentionsViolence,
+  emergencyComesFirst,
   violenceComesFirst,
 } from '../lib/safetyDetector';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
@@ -832,6 +833,9 @@ export function useSession() {
     isQuestionBlocking,
     doubtfulTexts,
     answerSafetyQuestion,
+    isEmergencyFirst:
+      session.step === 'safety' &&
+      emergencyComesFirst([session.safetyText, ...personalTexts(session)]),
     isViolenceFirst:
       session.step === 'safety' &&
       violenceComesFirst(
