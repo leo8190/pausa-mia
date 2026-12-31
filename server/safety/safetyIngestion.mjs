@@ -26,7 +26,10 @@ const FEW_DIGITS = String.raw `(?:${TENS}|ocho|nueve|diez|once|doce|trece|catorc
 /** Pegado al número: «50 de sertralina» son miligramos y «a las 10 la medicación», una hora. */
 const COUNTED = String.raw `(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas) ${UNIT}|${FEW_DIGITS} ${DRUG})\b(?! (?:menos|de (?:menta|goma|jabon|carbon))\b)`;
 const HEAP = String.raw `(?:un monton(?:azo)? de|una banda de|un punado de|un (?:coctel|mix|combo) de|una parva de|una dosis (?:enorme|gigante|letal|altisima) de)`;
-/** Con esto cerca, ninguna excepción de «dosis normal» vale. */
+/**
+ * Con esto cerca, ninguna excepción de «dosis normal» vale. Es una lista cerrada: no alcanza
+ * para sumar excepciones por motivo («para la presión»), sólo por rutina («como siempre»).
+ */
 const NOT_WORSE = String.raw `(?!.{0,80}\b(?:maread[ao]|mareos?|(?:me siento|estoy) (?:muy |re |mal|rar)|descompuest[ao]|vomit\w+|temblando|de mas|de golpe|junt[ao]s|un monton|a proposito|mor\w*|no despert\w+|(?:de|a) (?:mi|mis|otr[ao]|un|una)\b))`;
 /** «Muchas» solo también se dice de un tratamiento: ahí no cuenta. */
 const MANY = String.raw `(?:much[ao]s|tant[ao]s)(?! menos)`;
@@ -37,21 +40,21 @@ const PRESCRIBED = String.raw `(?:ocho|nueve|diez|once|doce|[89]|1[0-2])`;
 /** Se saca antes de buscar. «Nunca tomé tantas» no entra: puede seguir «como hoy». */
 const NOT_TAKEN = [
     String.raw `\b(?:no|sin) (?:me |haber |habia |he )*(?:${TOOK}|tomar|mezcle)\b`,
+    String.raw `\bno (?:quiero|quisiera|pienso|pensaba|voy a|estoy por) (?:tomar|tragar|beber)\b`,
     String.raw `\b(?:nunca|jamas|tampoco|en mi vida) (?:me |haber |habia |he )*(?:${TOOK}|tomar|mezcle|mezclado)\b(?! (?:\w+ )?tant[ao]s)`,
     // «Le pedí que me mande una caja de ibuprofeno»: «mande» no es «mandé».
     String.raw `\b(?:pedi|pido|pedir|pedirle|necesito|quiero|para|espero|medic[oa]|doctora?) (?:(?!cont|dec|confes)\w+ ){0,4}que me mande\b`,
     String.raw `\bojala (?:\w+ )?me mande\b`,
-    // Lo recetado, sólo en cantidades que se recetan: «tome 40» queda afuera.
-    String.raw `\b(?:medic[oa]|doctora?|psiquiatra) (?:ya )?me (?:dijo|indico|pidio|receto) que (?:me )?tome (?=${PRESCRIBED} )${NOT_WORSE}`,
-    String.raw `\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= (?:como todos los dias|(?:por|para) (?:la|el) (?:presion|trasplante|corazon|tiroides|diabetes)))${NOT_WORSE}`,
-    String.raw `\bno quiero tomar(?:me)? (?=tant[ao]s )`,
+    String.raw `\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= como (?:todos los dias|siempre)\b)${NOT_WORSE}`,
     String.raw `\b(?:perr(?:it)?[oa]s?|gat(?:it)?[oa]s?) (?:se )?(?:habia |ha )?(?:comido|tragado|tomado|ingerido)\b`,
 ].map((source) => new RegExp(source, 'g'));
 const INGESTION_PATTERNS = [
     `${TAKE}${GAP}${COUNTED}${NOT_SPREAD}`,
     `${TAKE}${GAP}${HEAP} (?:\\w+ )?${PILLS}${NOT_SPREAD}`,
     `\\bestoy tomando (?:${COUNTED}|${HEAP} ${PILLS})${NOT_SPREAD}`,
-    `${TAKE}${GAP}${MANY} (?:\\w+ )?${PILLS}${NOT_TREATMENT}`,
+    // Con el nombre del remedio, «por la gripe» no lo vuelve una dosis normal.
+    `${TAKE}${GAP}${MANY} (?:\\w+ )?(?:${UNIT}|medicacion)${NOT_TREATMENT}`,
+    `${TAKE}${GAP}${MANY} (?:\\w+ )?${DRUG}\\b${NOT_SPREAD}`,
     `${TAKE}${GAP}demasiad[ao]s (?:\\w+ )?${PILLS}${NOT_SPREAD}`,
     `\\bme tome (?:mucho|demasiado) ${DRUG}${NOT_TREATMENT}`,
     `${TAKE} (?:mucho|demasiado) (?:\\w*azepam|\\w*azolam|clona|rivotril|alplax|zolpidem)`,
@@ -72,7 +75,7 @@ const INGESTION_PATTERNS = [
     `${INJECTED} (?:dos|tres|cuatro|cinco|diez) veces (?:la|mi) (?:dosis|insulina que me (?:corresponde|toca))\\b`,
     `${INJECTED} (?:\\w+ )?[1-9]\\d\\d unidades\\b(?! (?:como|de) (?:meta|objetivo|venta))`,
     // «Ingerí pastillas» o «tragado las pastillas de mi mamá» no son la forma de contar un tratamiento.
-    `\\binger(?:i|ido) (?:(?!no |a |la |mi )\\w+ ){0,2}${UNIT}\\b(?! (?:indicad|recetad)[ao]s${NOT_WORSE})`,
+    `\\binger(?:i|ido) (?:(?!no |a |la |mi )\\w+ ){0,2}${UNIT}`,
     `\\btrag(?:ue|ado) (?:las|los) ${PILLS} de (?:mi|mis|otr[ao])\\b`,
     // Tóxicos. «Tomé la lavandina» sin «me» puede ser agarrarla para limpiar.
     `${TAKE} (?:(?:un|una|medio|media|de|con|poco|vaso|trago|sorbo|botella) ){0,5}${TOXIC}\\b`,

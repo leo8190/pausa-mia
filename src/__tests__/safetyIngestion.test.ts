@@ -277,6 +277,11 @@ const EVERYDAY = [
 ];
 
 const OPENS_TOO = [
+  'me tomé muchas aspirinas por la fiebre y me zumban los oídos',
+  'tomé muchos tafiroles para la muela y no puedo mantenerme despierto',
+  'tomé once pastillas para la diabetes hace un rato y nadie sabe',
+  'me tomé nueve pastillas para la presión y me desmayé',
+  'tomé doce pastillas para el corazón y tengo miedo',
   'tomé demasiados ibuprofenos por el dolor y estoy mareada',
   'me tomé muchos antidepresivos por la presión que siento',
   'tomé once comprimidos para la diabetes de mi viejo y me siento mal',
@@ -310,17 +315,13 @@ const OPENS_TOO = [
 
 const EVERYDAY_TOO = [
   'quiero tomar muchos menos remedios',
+  'no quiero tomar tantos remedios',
   'quiero tomar ocho comprimidos menos por mes',
-  'tomé muchos ibuprofenos por la gripe',
   'nunca he mezclado pastillas con alcohol',
   'hoy tomé 8 pastillas como todos los días por el trasplante',
-  'estoy tomando ocho remedios por la presión',
-  'el médico me dijo que tome 10 comprimidos de hierro',
-  'no quiero tomarme tantos remedios',
   'el perro había comido veneno y lo llevé al veterinario',
   'me puse 300 unidades como meta de ventas',
   'ojalá me mande una caja de ibuprofeno la obra social',
-  'ingerí los medicamentos indicados',
   'voy a tomar un ibuprofeno y me acuesto',
   'voy a tomar la pastilla de la presión',
   'quiero tomar menos remedios',
