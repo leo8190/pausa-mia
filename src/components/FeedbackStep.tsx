@@ -41,6 +41,17 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
           >
             Nueva sesión
           </button>
+          {/* Una pausa de un toque ya se repite desde la portada, sin volver a pedir permiso. */}
+          {sessionApi.session.script &&
+            sessionApi.session.consent.sessionProcessing && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => sessionApi.setStep('playback')}
+              >
+                Volver a esta pausa
+              </button>
+            )}
           <DeleteSessionButton sessionApi={sessionApi} />
         </>
       }
