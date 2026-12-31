@@ -147,7 +147,11 @@ export function createClaudeCaller({ apiKey, cap, fetchImpl = fetch, log = () =>
     if (!res.ok) {
       // Un error de la API no se cobra. Un corte o una demora sí puede: ahí la reserva queda.
       cap.add(-worst);
-      throw Object.assign(new Error('PROVIDER_ERROR'), { status: res.status });
+      const body = await res.json().catch(() => null);
+      throw Object.assign(new Error('PROVIDER_ERROR'), {
+        status: res.status,
+        code: body?.error?.details?.error_code,
+      });
     }
 
     const data = await res.json();
@@ -168,8 +172,9 @@ const WRITE_CHECK_MS = 10 * 60_000;
 
 /**
  * Un pedido mínimo antes de cobrar, de menos de US$ 0,001. Da false si la API nos
- * rechaza: clave vencida, cuenta sin saldo o tope de gasto. Un corte o una demora se
- * pasan solos y las pausas no vencen: ahí se vende igual.
+ * rechaza: clave vencida, cuenta sin saldo o tope de gasto. Un corte, una demora o el
+ * límite por minuto se pasan solos y las pausas no vencen: ahí se vende igual.
+ * Códigos: platform.claude.com/docs/en/api/errors
  */
 export function createWriteCheck(callModel, model, nowMs = Date.now) {
   let okUntil = 0;
@@ -192,7 +197,8 @@ export function createWriteCheck(callModel, model, nowMs = Date.now) {
       });
       okUntil = nowMs() + WRITE_CHECK_MS;
       return true;
-    } catch ({ status }) {
+    } catch ({ status, code }) {
+      if (status === 429) return code !== 'enforced_spend_limit_reached';
       return !(status >= 400 && status < 500);
     }
   };

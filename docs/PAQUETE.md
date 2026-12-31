@@ -29,7 +29,9 @@ flowchart LR
 - Antes de cobrar, el servidor le hace un pedido mínimo a la IA: menos de US$ 0,001 y, si
   anda, no lo repite por 10 minutos. Si la IA lo rechaza (clave vencida, sin saldo o tope de
   gasto), no se vende y la app dice que no se cobró nada. Un corte pasajero no frena la
-  venta, porque las pausas no vencen.
+  venta, porque las pausas no vencen. **Rige desde el primer despliegue de la API posterior
+  al 31/12/2026**; `938eb01` todavía no pregunta. Qué versión corre está en
+  `docs/DESPLEGAR_SERVIDORES.md`.
 - El código se guarda antes de ir a pagar, así cerrar la pestaña no pierde la compra.
 - Una pausa se descuenta sólo si el guion salió entero. Repetir el mismo intento no gasta
   otra (hasta 3 entregas), y se puede repetir hasta escucharla, también tras recargar. Si la app
@@ -68,9 +70,10 @@ debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, ap
 
 ## La clave de la IA vence
 
-Hay que crear otra antes y cargarla en Fly (paso 4 de abajo). Si vence, la venta se frena
-sola, pero nadie puede usar lo que ya pagó hasta que se cambie: la app arma la pausa con
-frases ya escritas, avisa y no descuenta nada.
+Hay que crear otra antes y cargarla en Fly (paso 4 de abajo). Si vence, nadie puede usar lo
+que ya pagó hasta que se cambie: la app arma la pausa con frases ya escritas, avisa y no
+descuenta nada. La venta se frena sola únicamente si la API desplegada ya pregunta antes de
+cobrar (ver arriba); si no, hay que frenarla a mano.
 
 ## Cómo se encendió, por si hay que repetirlo
 

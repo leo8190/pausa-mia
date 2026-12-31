@@ -117,17 +117,25 @@ describe('antes de cobrar, la IA tiene que contestar', () => {
     return { asked, buy };
   }
 
-  it.each([400, 401, 402, 403, 404, 429])(
-    'con un %i (clave vencida, sin saldo o tope de gasto) no se cobra',
-    async (status) => {
-      const { asked, buy } = shop(() => Response.json({}, { status }));
-      await expect(buy()).rejects.toThrow('SALES_PAUSED');
-      expect(asked).toEqual(['api.anthropic.com']);
-    },
-  );
+  const refuse = (status, error_code) => () =>
+    Response.json({ type: 'error', error: { details: { error_code } } }, { status });
 
   it.each([
-    ['un error de Anthropic', () => Response.json({}, { status: 529 })],
+    ['la clave vencida', refuse(401)],
+    ['la cuenta sin saldo', refuse(402)],
+    ['la clave sin permiso', refuse(403)],
+    ['el modelo retirado', refuse(404)],
+    ['el tope de gasto que puso Leo', refuse(400)],
+    ['el tope de gasto del mes', refuse(429, 'enforced_spend_limit_reached')],
+  ])('con %s no se cobra', async (_, anthropic) => {
+    const { asked, buy } = shop(anthropic);
+    await expect(buy()).rejects.toThrow('SALES_PAUSED');
+    expect(asked).toEqual(['api.anthropic.com']);
+  });
+
+  it.each([
+    ['un error de Anthropic', refuse(529)],
+    ['el límite por minuto', refuse(429)],
     ['un corte', () => Promise.reject(new TypeError('fetch failed'))],
   ])('%s se pasa solo: se vende igual', async (_, anthropic) => {
     const { buy } = shop(anthropic);
