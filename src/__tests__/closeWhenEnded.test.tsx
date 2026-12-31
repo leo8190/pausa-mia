@@ -7,6 +7,13 @@ import {
   loadGuestProgress,
   saveGuestProgress,
 } from '../lib/guestProgressStorage';
+import {
+  getPackCode,
+  hasUnheardPackPause,
+  markPackDelivery,
+  removePackCode,
+  savePackCode,
+} from '../lib/pack';
 import { createAudioObservation, takeAudioHeard } from '../lib/productFunnel';
 
 type Props = { status: string; index: number; count?: number; engine?: string };
@@ -91,6 +98,19 @@ describe('el cierre aparece solo cuando la pausa terminó', () => {
       expect(setStep).not.toHaveBeenCalled();
       // «Terminar mi pausa» suma sólo si queda algo sin anotar.
       expect(takeAudioHeard()).toBe(false);
+    });
+
+    it('la del paquete queda pendiente hasta que suena entera', () => {
+      savePackCode('PAUSA-2345-6789-ABCD');
+      markPackDelivery();
+      const { rerender } = setup(playing);
+      sound();
+      rerender({ ...ended, index: 1 });
+      expect(hasUnheardPackPause()).toBe(true);
+      rerender(ended);
+      expect(hasUnheardPackPause()).toBe(false);
+      expect(getPackCode()).toBe('PAUSA-2345-6789-ABCD');
+      removePackCode();
     });
 
     it('no la anota si la detuvo a la mitad o si no sonó nada', () => {

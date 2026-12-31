@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { GeneratedScript } from '../types';
 import { loadGuestProgress, saveGuestProgress } from '../lib/guestProgressStorage';
+import { finishPackUse } from '../lib/pack';
 import { takeAudioHeard } from '../lib/productFunnel';
 import type { SessionApi } from './useSession';
 
@@ -21,6 +22,8 @@ function notePauseDone() {
     meditationCount: progress.meditationCount + 1,
     updatedAt: undefined,
   });
+  // Ya se escuchó entera: al recargar no figura como pendiente. Acá se puede repetir igual.
+  finishPackUse();
 }
 
 /**
