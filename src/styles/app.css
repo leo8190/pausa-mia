@@ -1007,6 +1007,7 @@ fieldset.field {
 
 .checkbox-option .field-hint {
   display: block;
+  font-weight: 400;
   margin-top: 0.35rem;
 }
 

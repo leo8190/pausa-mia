@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
+import { useCloseWhenEnded } from '../hooks/useCloseWhenEnded';
 import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
 import { packVoiceActive } from '../lib/pack';
 import { charsToGenerate } from '../lib/recordedPhrases';
@@ -10,6 +11,12 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
   const { state, nativeReady, native, play, pause, resume, stop, mountAudio } =
     useLeonardoVoicePlayer();
   const script = sessionApi.session.script;
+  useCloseWhenEnded(
+    state.status,
+    state.currentSegmentIndex,
+    script,
+    sessionApi.setStep,
+  );
   const { autoStartPlayback, quickStart } = sessionApi.session;
   const clearAutoStartPlayback = sessionApi.clearAutoStartPlayback;
   const pendingChars = script

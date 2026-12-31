@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { PRICE_OPTIONS, type PriceOption } from '../types';
 import type { SessionApi } from '../hooks/useSession';
 import { productFunnel } from '../lib/productFunnel';
+import { HelpLine } from './HelpLine';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 import { BetaComments } from './BetaComments';
 import { CounterConsentOption } from './CounterConsentOption';
@@ -21,7 +22,7 @@ function shouldOfferSoftAccountNudge(): boolean {
 }
 
 export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
-  const { rating, selectedPrice, wouldRepeat } = sessionApi.session;
+  const { script, rating, selectedPrice, wouldRepeat } = sessionApi.session;
 
   // Llegar al cierre nunca acredita que el audio haya terminado.
   useEffect(() => {
@@ -32,6 +33,7 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
     <StepLayout
       title="¿Cómo te sentís ahora?"
       lead="Si querés, contanos cómo fue tu pausa."
+      afterActions={<HelpLine />}
       actions={
         <>
           <button
@@ -41,6 +43,18 @@ export function FeedbackStep({ sessionApi }: { sessionApi: SessionApi }) {
           >
             Nueva sesión
           </button>
+          {/* La de un toque se repite desde la portada; la de IA gastaría cupo de voz otra vez. */}
+          {script &&
+            script.engine !== 'ai' &&
+            sessionApi.session.consent.sessionProcessing && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => sessionApi.setStep('playback')}
+              >
+                Volver a esta pausa
+              </button>
+            )}
           <DeleteSessionButton sessionApi={sessionApi} />
         </>
       }

@@ -1,6 +1,7 @@
 import { HelpLine } from './HelpLine';
 import { LeonardoPlayback } from './LeonardoPlayback';
 import { useEffect, useRef, useState } from 'react';
+import { useCloseWhenEnded } from '../hooks/useCloseWhenEnded';
 import { useSpeechPlayer } from '../hooks/useSpeechPlayer';
 import { useArgentineVoicePlayer } from '../hooks/useArgentineVoicePlayer';
 import type { SessionApi } from '../hooks/useSession';
@@ -61,6 +62,13 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
   } = useArgentineVoicePlayer(argentineMode, checkIn.voiceVariant);
 
   const useNeuralEngine = !useDeviceFallback;
+  const activePlayer = useNeuralEngine ? neuralState : playerState;
+  useCloseWhenEnded(
+    activePlayer.status,
+    activePlayer.currentSegmentIndex,
+    script,
+    sessionApi.setStep,
+  );
 
   useEffect(() => {
     // Al cambiar de guion o de variante, se descarta cualquier confirmación
