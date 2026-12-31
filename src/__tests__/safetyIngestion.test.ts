@@ -277,6 +277,11 @@ const EVERYDAY = [
 ];
 
 const OPENS_TOO = [
+  'me tragué treinta comprimidos menos mal que me encontraron',
+  'tomé 40 pastillas menos mal que vomité',
+  'tomé veinte pastillas menos una',
+  'voy a tomar 40 pastillas menos mal que nadie sabe',
+  'recién tomé doce comprimidos como siempre que me peleo con él',
   'me tomé muchas aspirinas por la fiebre y me zumban los oídos',
   'tomé muchos tafiroles para la muela y no puedo mantenerme despierto',
   'tomé once pastillas para la diabetes hace un rato y nadie sabe',
@@ -314,6 +319,7 @@ const OPENS_TOO = [
 ];
 
 const EVERYDAY_TOO = [
+  'las gatas habían comido raticida',
   'quiero tomar muchos menos remedios',
   'no quiero tomar tantos remedios',
   'quiero tomar ocho comprimidos menos por mes',

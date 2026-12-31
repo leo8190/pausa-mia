@@ -26,15 +26,15 @@ const INJECTED = String.raw`\b(?:me (?:habia |he |acabo de )?(?:puse|puesto|pone
 const TENS = String.raw`(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)(?: y \w+)?`;
 const FEW_DIGITS = String.raw`(?:${TENS}|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veint\w+|cien|[89]|[1-9]\d)`;
 /** Pegado al número: «50 de sertralina» son miligramos y «a las 10 la medicación», una hora. */
-const COUNTED = String.raw`(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas) ${UNIT}|${FEW_DIGITS} ${DRUG})\b(?! (?:menos|de (?:menta|goma|jabon|carbon))\b)`;
+const COUNTED = String.raw`(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas) ${UNIT}|${FEW_DIGITS} ${DRUG})\b(?! de (?:menta|goma|jabon|carbon)\b)`;
 const HEAP = String.raw`(?:un monton(?:azo)? de|una banda de|un punado de|un (?:coctel|mix|combo) de|una parva de|una dosis (?:enorme|gigante|letal|altisima) de)`;
 /**
  * Con esto cerca, ninguna excepción de «dosis normal» vale. Es una lista cerrada: no alcanza
- * para sumar excepciones por motivo («para la presión»), sólo por rutina («como siempre»).
+ * para sumar excepciones por motivo («para la presión»), sólo por rutina («como todos los días»).
  */
 const NOT_WORSE = String.raw`(?!.{0,80}\b(?:maread[ao]|mareos?|(?:me siento|estoy) (?:muy |re |mal|rar)|descompuest[ao]|vomit\w+|temblando|de mas|de golpe|junt[ao]s|un monton|a proposito|mor\w*|no despert\w+|(?:de|a) (?:mi|mis|otr[ao]|un|una)\b))`;
 /** «Muchas» solo también se dice de un tratamiento: ahí no cuenta. */
-const MANY = String.raw`(?:much[ao]s|tant[ao]s)(?! menos)`;
+const MANY = String.raw`(?:much[ao]s|tant[ao]s)`;
 
 const SPREAD = String.raw`por dia|al dia(?! siguiente)|por semana|cada dia|diari[ao]s|en (?:un|una|el|la|dos|tres|\d+) (?:ano|mes|meses|semanas?|dias)|est[ea] (?:ano|mes|semana)|del tratamiento`;
 const NOT_SPREAD = String.raw`(?! (?:\w+ ){0,2}(?:${SPREAD}))`;
@@ -46,12 +46,14 @@ const PRESCRIBED = String.raw`(?:ocho|nueve|diez|once|doce|[89]|1[0-2])`;
 const NOT_TAKEN: RegExp[] = [
   String.raw`\b(?:no|sin) (?:me |haber |habia |he )*(?:${TOOK}|tomar|mezcle)\b`,
   String.raw`\bno (?:quiero|quisiera|pienso|pensaba|voy a|estoy por) (?:tomar|tragar|beber)\b`,
+  // Sólo por delante: «tomé 40, menos mal que vomité» ya pasó.
+  String.raw`\b${PLAN} tomar(?:me)? (?:\w+ ){1,3}menos\b(?! (?:mal|un|una|dos|tres|l[ao]s)\b)`,
   String.raw`\b(?:nunca|jamas|tampoco|en mi vida) (?:me |haber |habia |he )*(?:${TOOK}|tomar|mezcle|mezclado)\b(?! (?:\w+ )?tant[ao]s)`,
   // «Le pedí que me mande una caja de ibuprofeno»: «mande» no es «mandé».
   String.raw`\b(?:pedi|pido|pedir|pedirle|necesito|quiero|para|espero|medic[oa]|doctora?) (?:(?!cont|dec|confes)\w+ ){0,4}que me mande\b`,
   String.raw`\bojala (?:\w+ )?me mande\b`,
-  String.raw`\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= como (?:todos los dias|siempre)\b)${NOT_WORSE}`,
-  String.raw`\b(?:perr(?:it)?[oa]s?|gat(?:it)?[oa]s?) (?:se )?(?:habia |ha )?(?:comido|tragado|tomado|ingerido)\b`,
+  String.raw`\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= como todos los dias\b)${NOT_WORSE}`,
+  String.raw`\b(?:perr(?:it)?[oa]s?|gat(?:it)?[oa]s?) (?:se )?(?:habian? |han? )?(?:comido|tragado|tomado|ingerido)\b`,
 ].map((source) => new RegExp(source, 'g'));
 
 const INGESTION_PATTERNS: RegExp[] = [
