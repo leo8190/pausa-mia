@@ -5,13 +5,14 @@ import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
 import { packVoiceActive } from '../lib/pack';
 import { charsToGenerate } from '../lib/recordedPhrases';
 import { HelpLine } from './HelpLine';
+import { ReminderCard } from './ReminderCard';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
   const { state, nativeReady, native, play, pause, resume, stop, mountAudio } =
     useLeonardoVoicePlayer();
   const script = sessionApi.session.script;
-  useCloseWhenEnded(
+  const endedHere = useCloseWhenEnded(
     state.status,
     state.currentSegmentIndex,
     script,
@@ -187,6 +188,7 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
                   ? 'Tu pausa terminó'
                   : 'Podés leer el guion antes de escucharlo.'}
       </p>
+      {endedHere && <ReminderCard sessionApi={sessionApi} />}
       {!native && <div ref={mountAudio} aria-label="Audio con la voz de Leonardo" />}
     </StepLayout>
   );
