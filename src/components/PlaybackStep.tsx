@@ -11,6 +11,7 @@ import {
   NEURAL_VOICE_RELOAD_MESSAGE,
 } from '../lib/voiceEngine';
 import { isRemoteArgentineTtsConfigured } from '../lib/remoteVoiceService';
+import { ReminderCard } from './ReminderCard';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
@@ -63,7 +64,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
 
   const useNeuralEngine = !useDeviceFallback;
   const activePlayer = useNeuralEngine ? neuralState : playerState;
-  useCloseWhenEnded(
+  const endedHere = useCloseWhenEnded(
     activePlayer.status,
     activePlayer.currentSegmentIndex,
     script,
@@ -516,6 +517,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
             </div>
           )}
         </div>
+        {endedHere && <ReminderCard sessionApi={sessionApi} />}
       </StepLayout>
     );
   }
@@ -722,6 +724,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
           </p>
         </div>
       </div>
+      {endedHere && <ReminderCard sessionApi={sessionApi} />}
     </StepLayout>
   );
 }

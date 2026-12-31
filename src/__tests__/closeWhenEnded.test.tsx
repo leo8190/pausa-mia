@@ -2,6 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GeneratedScript } from '../types';
 import { CLOSING_DELAY_MS, useCloseWhenEnded } from '../hooks/useCloseWhenEnded';
+import {
+  clearGuestProgress,
+  loadGuestProgress,
+  saveGuestProgress,
+} from '../lib/guestProgressStorage';
+import { createAudioObservation, takeAudioHeard } from '../lib/productFunnel';
 
 type Props = { status: string; index: number; count?: number; engine?: string };
 
@@ -45,11 +51,57 @@ describe('el cierre aparece solo cuando la pausa terminó', () => {
     ['está en pausa', { status: 'paused', index: 3 }],
     ['falló', { status: 'error', index: 3 }],
     ['no hay guion', { status: 'stopped', index: 0, count: 0 }],
-    ['el guion es de IA', { status: 'stopped', index: 3, engine: 'ai' }],
   ])('no se mueve si %s', (_, props) => {
     const { setStep } = setup(props);
     wait();
     expect(setStep).not.toHaveBeenCalled();
+  });
+
+  describe('con un guion de IA', () => {
+    const count = () => loadGuestProgress()?.meditationCount;
+    beforeEach(() => {
+      takeAudioHeard();
+      saveGuestProgress({
+        duration: 5,
+        voiceVariant: 'leonardo',
+        intention: '',
+        style: '',
+        moment: '',
+        experience: '',
+        step: 'playback',
+        meditationCompleted: false,
+        meditationCount: 2,
+      });
+    });
+    afterEach(() => clearGuestProgress());
+    const sound = () => createAudioObservation(3, () => undefined).started(0);
+    const playing = { status: 'playing', index: 2, engine: 'ai' };
+    const ended = { status: 'stopped', index: 3, engine: 'ai' };
+
+    it('no se mueve, anota la pausa una vez y avisa que terminó', () => {
+      const { setStep, rerender, result } = setup(playing);
+      sound();
+      expect(result.current).toBe(false);
+      rerender(ended);
+      rerender(ended);
+      wait();
+      expect(result.current).toBe(true);
+      expect(count()).toBe(3);
+      expect(loadGuestProgress()?.meditationCompleted).toBe(true);
+      expect(setStep).not.toHaveBeenCalled();
+      // «Terminar mi pausa» suma sólo si queda algo sin anotar.
+      expect(takeAudioHeard()).toBe(false);
+    });
+
+    it('no la anota si la detuvo a la mitad o si no sonó nada', () => {
+      const { rerender, result } = setup(playing);
+      rerender(ended);
+      expect(count()).toBe(2);
+      sound();
+      rerender({ ...ended, index: 1 });
+      expect(result.current).toBe(false);
+      expect(count()).toBe(2);
+    });
   });
 
   it('volver a reproducir o salir de la pantalla lo cancela', () => {
