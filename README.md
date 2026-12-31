@@ -90,7 +90,7 @@ npm audit --omit=dev
     neuronal (Piper en el dispositivo o remota con permiso) o neutra neuronal (Piper
     en el dispositivo). La voz del navegador sólo se ofrece si la persona la elige.
 11. **Cierre** — valoración y repetición deseada; encuesta opcional de precios, que no
-    aparece cuando se vende el paquete ([docs/PAQUETE.md](docs/PAQUETE.md), hoy oculto).
+    aparece mientras se vende el paquete ([docs/PAQUETE.md](docs/PAQUETE.md)).
 12. **Borrado** — limpia sesión, preferencias locales y cancela audio en curso;
     muestra confirmación explícita (“Borrado confirmado”) sin dejar check-in,
     diario ni guion en pantalla.
@@ -131,7 +131,7 @@ src/
 │   ├── reminder.ts           # Recordatorio en el calendario
 │   ├── inAppBrowser.ts       # Navegadores adentro de Instagram, Facebook o TikTok
 │   ├── installPrompt.ts      # Ícono en el inicio del teléfono
-│   ├── pack.ts               # Paquete de 5 pausas (oculto)
+│   ├── pack.ts               # Paquete de 5 pausas
 │   ├── speechController.ts   # Cancelación global de audio
 │   └── session.ts            # Estado de sesión en memoria
 ├── types/
@@ -561,8 +561,8 @@ guion puede leerse en pantalla cuando ya esté generado en la sesión actual.
 
 - Pages sirve sólo archivos estáticos. El servidor (`server/`) y la voz (`voice-service/`)
   corren en Fly y se despliegan aparte: `docs/DESPLEGAR_SERVIDORES.md`.
-- La IA se usa sólo con un código del paquete. Con el paquete oculto, el sitio escribe el
-  guion con el **motor local por reglas**.
+- La IA se usa sólo con un código del paquete, de regalo o comprado. Sin código, el sitio
+  escribe el guion con el **motor local por reglas**.
 - La voz argentina Piper se descarga del repositorio público del modelo, sólo cuando la
   persona lo pide. El texto del guion va al servicio de voz sólo con permiso.
 - Los artefactos de audio de `artifacts/` quedan ignorados por Git y no viajan al build.
@@ -599,8 +599,8 @@ verificó después de una ejecución exitosa de GitHub Actions.
   gesto/consentimiento explícitos — nunca en silencio. Ver la matriz en
   `docs/REMOTE_ARGENTINE_VOICE_DEVICE_VERIFICATION.md`.
 - El detector de seguridad es conservador por frases, no evalúa riesgo clínico.
-- La IA pasó su prueba real (`docs/GUION_CON_IA.md`), pero en el sitio no se ofrece mientras
-  el paquete esté oculto.
+- La IA pasó su prueba real (`docs/GUION_CON_IA.md`). El paquete se vende sólo en la web
+  (`docs/PAQUETE.md`).
 - El backend tiene cuentas opcionales, que guardan sólo duración, voz y estilo: nunca el
   diario ni textos personales. La voz por internet pide permiso siempre.
 - OAuth quedó activo sólo para `google_calendar` y `google_drive` cuando hay

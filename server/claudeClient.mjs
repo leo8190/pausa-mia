@@ -164,6 +164,40 @@ export function createClaudeCaller({ apiKey, cap, fetchImpl = fetch, log = () =>
   };
 }
 
+const WRITE_CHECK_MS = 10 * 60_000;
+
+/**
+ * Un pedido mínimo antes de cobrar, de menos de US$ 0,001. Da false si la API nos
+ * rechaza: clave vencida, cuenta sin saldo o tope de gasto. Un corte o una demora se
+ * pasan solos y las pausas no vencen: ahí se vende igual.
+ */
+export function createWriteCheck(callModel, model, nowMs = Date.now) {
+  let okUntil = 0;
+  return async function canWrite() {
+    if (nowMs() < okUntil) return true;
+    try {
+      await callModel({
+        model,
+        effort: 'low',
+        maxTokens: 500,
+        system: 'Contestá que sí.',
+        user: '¿Estás?',
+        schema: {
+          type: 'object',
+          properties: { si: { type: 'boolean' } },
+          required: ['si'],
+          additionalProperties: false,
+        },
+        signal: AbortSignal.timeout(4000),
+      });
+      okUntil = nowMs() + WRITE_CHECK_MS;
+      return true;
+    } catch ({ status }) {
+      return !(status >= 400 && status < 500);
+    }
+  };
+}
+
 /**
  * Apagado salvo que se pida el motor y exista la clave. En producción exige además
  * dónde guardar el gasto: Fly apaga la máquina sola y en memoria el tope volvería a cero.

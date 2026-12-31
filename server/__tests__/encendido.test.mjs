@@ -1,10 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { DailySpendCap, GiftSpendCap, resolveClaudeOptions } from '../claudeClient.mjs';
 import { buildClaudeAi } from '../index.mjs';
-import { resolvePackOptions } from '../packs.mjs';
+import { buildPackService, resolvePackOptions } from '../packs.mjs';
 
 /** Variables de [env] de un fly.toml, tal como las va a recibir el servidor. */
 function flyEnv(path) {
@@ -75,6 +75,75 @@ describe('configuración para encender la venta', () => {
     expect(readFileSync('.github/workflows/iphone.yml', 'utf8')).not.toContain(
       'VITE_PACKS_ENABLED',
     );
+  });
+});
+
+describe('antes de cobrar, la IA tiene que contestar', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pausa-cobro-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const answers = () =>
+    Response.json({
+      stop_reason: 'end_turn',
+      usage: { input_tokens: 200, output_tokens: 20 },
+      content: [{ type: 'text', text: '{"si":true}' }],
+    });
+
+  /** Todo armado como en producción: sólo se simula lo que contesta la red. */
+  function shop(anthropic) {
+    const asked = [];
+    vi.stubGlobal('fetch', async (url) => {
+      const { hostname } = new URL(url);
+      asked.push(hostname);
+      return hostname === 'api.anthropic.com'
+        ? anthropic()
+        : Response.json({ init_point: 'https://www.mercadopago.com.ar/x' });
+    });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const env = {
+      ...api,
+      ANTHROPIC_API_KEY: 'x',
+      MERCADOPAGO_ACCESS_TOKEN: 'x',
+      AI_SCRIPT_SPEND_PATH: join(dir, 'ai.json'),
+      PACK_LEDGER_PATH: join(dir, 'packs.json'),
+      PACK_SALES_PAUSED: 'false',
+    };
+    const packs = buildPackService(env, console, buildClaudeAi(env));
+    const buy = () => packs.startCheckout('https://leo8190.github.io', null, '1.2.3.4');
+    return { asked, buy };
+  }
+
+  it.each([400, 401, 402, 403, 404, 429])(
+    'con un %i (clave vencida, sin saldo o tope de gasto) no se cobra',
+    async (status) => {
+      const { asked, buy } = shop(() => Response.json({}, { status }));
+      await expect(buy()).rejects.toThrow('SALES_PAUSED');
+      expect(asked).toEqual(['api.anthropic.com']);
+    },
+  );
+
+  it.each([
+    ['un error de Anthropic', () => Response.json({}, { status: 529 })],
+    ['un corte', () => Promise.reject(new TypeError('fetch failed'))],
+  ])('%s se pasa solo: se vende igual', async (_, anthropic) => {
+    const { buy } = shop(anthropic);
+    expect(await buy()).toMatchObject({
+      checkoutUrl: 'https://www.mercadopago.com.ar/x',
+    });
+  });
+
+  it('si contesta vende, y no vuelve a preguntar en la compra siguiente', async () => {
+    const { asked, buy } = shop(answers);
+    for (let i = 0; i < 2; i += 1) expect((await buy()).code).toMatch(/^PAUSA-/);
+    expect(asked).toEqual([
+      'api.anthropic.com',
+      'api.mercadopago.com',
+      'api.mercadopago.com',
+    ]);
   });
 });
 

@@ -1,7 +1,7 @@
 # Guion nuevo en cada pausa, escrito con IA
 
-Estado al 28/12/2026: construido, probado con IA real y con la clave cargada en el servidor.
-En el sitio no se ofrece mientras el paquete siga oculto ([PAQUETE.md](PAQUETE.md)).
+Estado al 31/12/2026: en uso en la web, con la pausa de regalo y con el paquete
+([PAQUETE.md](PAQUETE.md)).
 
 ## Cómo funciona
 
