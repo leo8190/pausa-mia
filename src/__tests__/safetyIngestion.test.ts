@@ -277,6 +277,12 @@ const EVERYDAY = [
 ];
 
 const OPENS_TOO = [
+  'tomé demasiados ibuprofenos por el dolor y estoy mareada',
+  'me tomé muchos antidepresivos por la presión que siento',
+  'tomé once comprimidos para la diabetes de mi viejo y me siento mal',
+  'ingerí medicamentos recetados a mi mamá, un montón',
+  'recién me tomé diez pastillas para el corazón de mi abuelo',
+  'la médica me dijo que tomé diez pastillas de más',
   'voy a tomar 40 pastillas',
   'estoy por tomarme 30 clonazepam',
   'me tomé treinta y cinco pastillas',
@@ -303,6 +309,8 @@ const OPENS_TOO = [
 ];
 
 const EVERYDAY_TOO = [
+  'quiero tomar muchos menos remedios',
+  'quiero tomar ocho comprimidos menos por mes',
   'tomé muchos ibuprofenos por la gripe',
   'nunca he mezclado pastillas con alcohol',
   'hoy tomé 8 pastillas como todos los días por el trasplante',
@@ -339,7 +347,16 @@ describe('lo que está por tomar y las dosis de todos los días', () => {
 
   it('lo que todavía no tomó muestra primero la línea para hablar', () => {
     expect(emergencyComesFirst(['voy a tomar 40 pastillas'])).toBe(false);
-    expect(emergencyComesFirst(['terminé tomándome 40 pastillas'])).toBe(true);
+    expect(emergencyComesFirst(['voy a terminar tomándome todas las pastillas'])).toBe(
+      false,
+    );
+    for (const text of [
+      'terminé tomándome 40 pastillas',
+      'recién me tomé diez pastillas para el corazón de mi abuelo',
+      'la médica me dijo que tomé diez pastillas de más',
+    ]) {
+      expect(emergencyComesFirst([text])).toBe(true);
+    }
   });
 });
 

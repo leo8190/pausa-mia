@@ -24,13 +24,15 @@ const INJECTED = String.raw `\b(?:me (?:habia |he |acabo de )?(?:puse|puesto|pon
 const TENS = String.raw `(?:treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa)(?: y \w+)?`;
 const FEW_DIGITS = String.raw `(?:${TENS}|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\w+|veint\w+|cien|[89]|[1-9]\d)`;
 /** Pegado al número: «50 de sertralina» son miligramos y «a las 10 la medicación», una hora. */
-const COUNTED = String.raw `(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas) ${UNIT}|${FEW_DIGITS} ${DRUG})\b(?! de (?:menta|goma|jabon|carbon)\b)`;
+const COUNTED = String.raw `(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas) ${UNIT}|${FEW_DIGITS} ${DRUG})\b(?! (?:menos|de (?:menta|goma|jabon|carbon))\b)`;
 const HEAP = String.raw `(?:un monton(?:azo)? de|una banda de|un punado de|un (?:coctel|mix|combo) de|una parva de|una dosis (?:enorme|gigante|letal|altisima) de)`;
+/** Con esto cerca, ninguna excepción de «dosis normal» vale. */
+const NOT_WORSE = String.raw `(?!.{0,80}\b(?:maread[ao]|mareos?|(?:me siento|estoy) (?:muy |re |mal|rar)|descompuest[ao]|vomit\w+|temblando|de mas|de golpe|junt[ao]s|un monton|a proposito|mor\w*|no despert\w+|(?:de|a) (?:mi|mis|otr[ao]|un|una)\b))`;
 /** «Muchas» solo también se dice de un tratamiento: ahí no cuenta. */
-const MANY = String.raw `(?:much[ao]s|demasiad[ao]s|tant[ao]s)`;
+const MANY = String.raw `(?:much[ao]s|tant[ao]s)(?! menos)`;
 const SPREAD = String.raw `por dia|al dia(?! siguiente)|por semana|cada dia|diari[ao]s|en (?:un|una|el|la|dos|tres|\d+) (?:ano|mes|meses|semanas?|dias)|est[ea] (?:ano|mes|semana)|del tratamiento`;
 const NOT_SPREAD = String.raw `(?! (?:\w+ ){0,2}(?:${SPREAD}))`;
-const NOT_TREATMENT = String.raw `(?! (?:\w+ ){0,2}(?:${SPREAD}|en mi vida|durante (?:el|mi|un|una|anos|meses)|(?:para|por) (?:la|el|una?) (?:gripe|fiebre|resfrio|tos|alergia|dolor|infeccion|muela|operacion|presion)))`;
+const NOT_TREATMENT = String.raw `(?! (?:\w+ ){0,2}(?:${SPREAD}|en mi vida|durante (?:el|mi|un|una|anos|meses)|(?:para|por) (?:la|el|una?) (?:gripe|fiebre|resfrio|tos|alergia|dolor|infeccion|muela|operacion|presion(?! que)))${NOT_WORSE})`;
 const PRESCRIBED = String.raw `(?:ocho|nueve|diez|once|doce|[89]|1[0-2])`;
 /** Se saca antes de buscar. «Nunca tomé tantas» no entra: puede seguir «como hoy». */
 const NOT_TAKEN = [
@@ -40,8 +42,8 @@ const NOT_TAKEN = [
     String.raw `\b(?:pedi|pido|pedir|pedirle|necesito|quiero|para|espero|medic[oa]|doctora?) (?:(?!cont|dec|confes)\w+ ){0,4}que me mande\b`,
     String.raw `\bojala (?:\w+ )?me mande\b`,
     // Lo recetado, sólo en cantidades que se recetan: «tome 40» queda afuera.
-    String.raw `\b(?:medic[oa]|doctora?|psiquiatra) (?:ya )?me (?:dijo|indico|pidio|receto) que (?:me )?tome (?=${PRESCRIBED} )`,
-    String.raw `\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= (?:como todos los dias|(?:por|para) (?:la|el) (?:presion|trasplante|corazon|tiroides|diabetes)))`,
+    String.raw `\b(?:medic[oa]|doctora?|psiquiatra) (?:ya )?me (?:dijo|indico|pidio|receto) que (?:me )?tome (?=${PRESCRIBED} )${NOT_WORSE}`,
+    String.raw `\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= (?:como todos los dias|(?:por|para) (?:la|el) (?:presion|trasplante|corazon|tiroides|diabetes)))${NOT_WORSE}`,
     String.raw `\bno quiero tomar(?:me)? (?=tant[ao]s )`,
     String.raw `\b(?:perr(?:it)?[oa]s?|gat(?:it)?[oa]s?) (?:se )?(?:habia |ha )?(?:comido|tragado|tomado|ingerido)\b`,
 ].map((source) => new RegExp(source, 'g'));
@@ -50,6 +52,7 @@ const INGESTION_PATTERNS = [
     `${TAKE}${GAP}${HEAP} (?:\\w+ )?${PILLS}${NOT_SPREAD}`,
     `\\bestoy tomando (?:${COUNTED}|${HEAP} ${PILLS})${NOT_SPREAD}`,
     `${TAKE}${GAP}${MANY} (?:\\w+ )?${PILLS}${NOT_TREATMENT}`,
+    `${TAKE}${GAP}demasiad[ao]s (?:\\w+ )?${PILLS}${NOT_SPREAD}`,
     `\\bme tome (?:mucho|demasiado) ${DRUG}${NOT_TREATMENT}`,
     `${TAKE} (?:mucho|demasiado) (?:\\w*azepam|\\w*azolam|clona|rivotril|alplax|zolpidem)`,
     `\\b(?:tomado|tragado|ingeri|ingerido|comi|comido|${DOWNED}) tod[ao]s l[ao]s ${PILLS}(?! (?:del|de hoy|de la|de ayer|que me|en)\\b)`,
@@ -69,7 +72,7 @@ const INGESTION_PATTERNS = [
     `${INJECTED} (?:dos|tres|cuatro|cinco|diez) veces (?:la|mi) (?:dosis|insulina que me (?:corresponde|toca))\\b`,
     `${INJECTED} (?:\\w+ )?[1-9]\\d\\d unidades\\b(?! (?:como|de) (?:meta|objetivo|venta))`,
     // «Ingerí pastillas» o «tragado las pastillas de mi mamá» no son la forma de contar un tratamiento.
-    `\\binger(?:i|ido) (?:(?!no |a |la |mi )\\w+ ){0,2}${UNIT}\\b(?! (?:indicad|recetad)[ao]s)`,
+    `\\binger(?:i|ido) (?:(?!no |a |la |mi )\\w+ ){0,2}${UNIT}\\b(?! (?:indicad|recetad)[ao]s${NOT_WORSE})`,
     `\\btrag(?:ue|ado) (?:las|los) ${PILLS} de (?:mi|mis|otr[ao])\\b`,
     // Tóxicos. «Tomé la lavandina» sin «me» puede ser agarrarla para limpiar.
     `${TAKE} (?:(?:un|una|medio|media|de|con|poco|vaso|trago|sorbo|botella) ){0,5}${TOXIC}\\b`,
@@ -91,6 +94,7 @@ const JUST_DID = new RegExp(String.raw `\b(?:(?:acabo|acababa|despues|luego|arre
  */
 const NOT_YET = [
     new RegExp(String.raw `\b(?:me )?${TO_TAKE}`, 'g'),
+    /\b(?:terminar|acabar) (?:tom|trag|mand|clav|baj)andome(?:las|los)?\b/g,
     /\b(?:(?:murio|fallecio) (?:de|por)|tuvo|se hizo|miedo (?:a|de)(?: (?:tener|hacerme))?) (?:una )?sobredosis\b/g,
 ];
 /** Lo recetado para hoy no es de más. */
