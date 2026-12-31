@@ -14,7 +14,7 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
   useCloseWhenEnded(
     state.status,
     state.currentSegmentIndex,
-    script?.segments.length ?? 0,
+    script,
     sessionApi.setStep,
   );
   const { autoStartPlayback, quickStart } = sessionApi.session;

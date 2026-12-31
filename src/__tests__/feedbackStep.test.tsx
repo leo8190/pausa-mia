@@ -317,28 +317,33 @@ describe('FeedbackStep soft account nudge', () => {
 
 describe('Volver a la pausa desde el cierre', () => {
   it.each([
-    [true, 1],
-    [false, 0],
-  ])('con permiso de uso %s, el botón aparece %i vez', (sessionProcessing, count) => {
-    const session = createInitialSession();
-    const setStep = vi.fn();
-    render(
-      <FeedbackStep
-        sessionApi={
-          {
-            session: {
-              ...session,
-              consent: { ...session.consent, sessionProcessing },
-              script: { segments: [{ text: 'Respirá.' }] },
-            },
-            setStep,
-          } as unknown as SessionApi
-        }
-      />,
-    );
-    const buttons = screen.queryAllByRole('button', { name: 'Volver a esta pausa' });
-    expect(buttons).toHaveLength(count);
-    buttons.forEach((button) => fireEvent.click(button));
-    expect(setStep.mock.calls).toEqual(count ? [['playback']] : []);
-  });
+    [true, 'local', 1],
+    [false, 'local', 0],
+    [true, 'ai', 0],
+  ])(
+    'con permiso %s y guion %s, aparece %i vez',
+    (sessionProcessing, engine, count) => {
+      const session = createInitialSession();
+      const setStep = vi.fn();
+      render(
+        <FeedbackStep
+          sessionApi={
+            {
+              session: {
+                ...session,
+                consent: { ...session.consent, sessionProcessing },
+                script: { engine, segments: [{ text: 'Respirá.' }] },
+              },
+              setStep,
+            } as unknown as SessionApi
+          }
+        />,
+      );
+      expect(screen.getByText(/0800-999-0091/)).toBeInTheDocument();
+      const buttons = screen.queryAllByRole('button', { name: 'Volver a esta pausa' });
+      expect(buttons).toHaveLength(count);
+      buttons.forEach((button) => fireEvent.click(button));
+      expect(setStep.mock.calls).toEqual(count ? [['playback']] : []);
+    },
+  );
 });

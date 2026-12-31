@@ -66,7 +66,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
   useCloseWhenEnded(
     activePlayer.status,
     activePlayer.currentSegmentIndex,
-    script?.segments.length ?? 0,
+    script,
     sessionApi.setStep,
   );
 
