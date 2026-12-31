@@ -23,12 +23,11 @@ No lo pegues en ningún chat. Si ya tenés `fly` instalado, salteá la primera l
 [Environments](https://github.com/leo8190/pausa-mia/settings/environments), tocá
 **New environment**, escribí `fly` y tocá **Configure environment**. Después:
 
-1. Marcá **Required reviewers** y agregá `leo8190`. Dejá **sin marcar** «Prevent
-   self-review»: vos arrancás y vos aprobás.
-2. Tocá **Save protection rules**.
-3. En **Deployment branches and tags**, elegí **Selected branches and tags**, tocá
+1. Dejá **Required reviewers** sin marcar. Leo lo sacó el 26/12/2026: GitHub ya no frena
+   nada, así que **antes de arrancar un despliegue hace falta su OK**.
+2. En **Deployment branches and tags**, elegí **Selected branches and tags**, tocá
    **Add deployment branch or tag rule**, escribí `main` y confirmá.
-4. En **Environment secrets**, tocá **Add environment secret** dos veces:
+3. En **Environment secrets**, tocá **Add environment secret** dos veces:
    - `FLY_API_TOKEN_VOZ`: el token de `pausa-mia-voz-ar`.
    - `FLY_API_TOKEN_API`: el token de `pausa-mia-api`.
 
@@ -44,9 +43,7 @@ nuevo.
 1. Entrá a [Desplegar servidores](https://github.com/leo8190/pausa-mia/actions/workflows/desplegar-servidores.yml)
    y tocá **Run workflow**. Dejá la rama `main`, elegí el servidor y la acción, y tocá el
    botón verde.
-2. Abrí la corrida que aparece. Tocá **Review deployments**, marcá `fly` y tocá
-   **Approve and deploy**.
-3. Al terminar, el resumen de esa misma página dice cómo salió.
+2. Abrí la corrida que aparece. Al terminar, el resumen de esa página dice cómo salió.
 
 La primera vez, usá **revisar** con cada servidor.
 

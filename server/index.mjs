@@ -13,12 +13,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createAppHandler } from './accountServer.mjs';
-import { createScriptGenerator } from './aiScript.mjs';
+import { DEFAULT_REVIEW_MODEL, createScriptGenerator } from './aiScript.mjs';
 import {
   ClientLimiter,
   DailySpendCap,
   GiftSpendCap,
   createClaudeCaller,
+  createWriteCheck,
   resolveClaudeOptions,
 } from './claudeClient.mjs';
 import { clientNetwork } from './clientNetwork.mjs';
@@ -123,22 +124,25 @@ export function buildClaudeAi(env = process.env) {
       claude.spendPath && `${claude.spendPath}.regalos`,
     ),
   );
+  const callerWith = (spendCap) =>
+    createClaudeCaller({
+      apiKey: claude.apiKey,
+      cap: spendCap,
+      // Sólo números: nunca texto, respuestas ni IP.
+      log: (usage) => console.log(`[ai-script] ${JSON.stringify(usage)}`),
+    });
   const generatorWith = (spendCap) =>
     createScriptGenerator({
       scriptModel: claude.scriptModel,
       onReject: (issues) => console.log(`[ai-script] rechazado: ${issues.join(', ')}`),
-      callModel: createClaudeCaller({
-        apiKey: claude.apiKey,
-        cap: spendCap,
-        // Sólo números: nunca texto, respuestas ni IP.
-        log: (usage) => console.log(`[ai-script] ${JSON.stringify(usage)}`),
-      }),
+      callModel: callerWith(spendCap),
     });
   return {
     generateScript: generatorWith(cap),
     generateGiftScript: generatorWith(giftCap),
     canSell: () => cap.left() >= MIN_USD_TO_SELL,
     canGift: () => giftCap.left() >= MIN_USD_TO_GIFT,
+    canWrite: createWriteCheck(callerWith(cap), DEFAULT_REVIEW_MODEL),
     limiter: new ClientLimiter(),
     getClient: (req) =>
       clientNetwork(

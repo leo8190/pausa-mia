@@ -1,8 +1,8 @@
 # Paquete de 5 pausas
 
-Estado al 28/12/2026: construido, con los servidores desplegados y el botón **oculto**.
-Precio elegido por Leo: **$4.900**. El token
-de Mercado Pago ya está en Fly y es válido; todavía no se hizo ningún cobro.
+Estado al 31/12/2026: **encendido** en la web, a **$4.900**, el precio que eligió Leo. Se
+probó con plata real: Leo pagó desde otra cuenta de Mercado Pago, el servidor acreditó las 5
+pausas y entregó una con IA y la voz de Leonardo. Sin probar con plata real: una devolución.
 
 ## Qué se vende
 
@@ -26,6 +26,12 @@ flowchart LR
 - Antes de cobrar otra vez se consulta el pago anterior; si no se puede consultar, no se
   cobra. Una orden sin pagar se borra a los 30 días y sólo si Mercado Pago confirma que
   nadie la pagó. El enlace de pago vence a los 3 días.
+- Antes de cobrar, el servidor le hace un pedido mínimo a la IA: menos de US$ 0,001 y, si
+  anda, no lo repite por 10 minutos. Si la IA lo rechaza (clave vencida, sin saldo o tope de
+  gasto), no se vende y la app dice que no se cobró nada. Un corte pasajero no frena la
+  venta, porque las pausas no vencen. **Rige desde el primer despliegue de la API posterior
+  al 31/12/2026**; `938eb01` todavía no pregunta. Qué versión corre está en
+  `docs/DESPLEGAR_SERVIDORES.md`.
 - El código se guarda antes de ir a pagar, así cerrar la pestaña no pierde la compra.
 - Una pausa se descuenta sólo si el guion salió entero. Repetir el mismo intento no gasta
   otra (hasta 3 entregas), y se puede repetir hasta escucharla, también tras recargar. Si la app
@@ -62,11 +68,19 @@ enlaces a otro medio de pago salvo en algunos países ([reglas 3.1.1 y 3.1.3](ht
 Por eso el servidor sólo vende a las páginas de `PACK_RETURN_URLS`, y la app de iPhone no
 debe llevar `VITE_PACKS_ENABLED`. Vender en iPhone requiere compras de Apple, aparte.
 
-## Para encenderlo, en este orden
+## La clave de la IA vence
 
-Hay tres llaves separadas: el secreto `ANTHROPIC_API_KEY` en Fly (sin él, el servidor no
-vende ni escribe con IA), el despliegue de los servidores y la variable `VITE_PACKS_ENABLED`
-de GitHub (sin ella, la web no muestra nada). No pasar a un paso si falla el anterior.
+Hay que crear otra antes y cargarla en Fly (paso 4 de abajo). Si vence, nadie puede usar lo
+que ya pagó hasta que se cambie: la app arma la pausa con frases ya escritas, avisa y no
+descuenta nada. La venta se frena sola únicamente si la API desplegada ya pregunta antes de
+cobrar (ver arriba); si no, hay que frenarla a mano.
+
+## Cómo se encendió, por si hay que repetirlo
+
+Se hizo del 26 al 31/12/2026, salvo el paso 8. Hay tres llaves separadas: el secreto
+`ANTHROPIC_API_KEY` en Fly (sin él, el servidor no vende ni escribe con IA), el despliegue de
+los servidores y la variable `VITE_PACKS_ENABLED` de GitHub (sin ella, la web no muestra
+nada). No pasar a un paso si falla el anterior.
 
 1. **IA aprobada: hecho.** Pasó la prueba real del 26/12/2026 (`docs/GUION_CON_IA.md`). Si
    después cambian los pedidos, los modelos o la revisión, hay que repetirla.
@@ -106,9 +120,9 @@ de GitHub (sin ella, la web no muestra nada). No pasar a un paso si falla el ant
    PAQUETE_CODIGO=PAUSA-… node server/probarEntrega.mjs
    ```
 
-8. **Devolver esa compra** desde Mercado Pago. El paquete se revisa una vez por día; para
-   verlo en el momento, repetir `checkout` con ese código en el cuerpo: tiene que dar un
-   código nuevo, y `status` del viejo, `remaining: 0`. No pagar el enlace nuevo.
+8. **Devolver esa compra** desde Mercado Pago (optativo). El paquete se revisa una vez por
+   día; para verlo en el momento, repetir `checkout` con ese código en el cuerpo: tiene que
+   dar un código nuevo, y `status` del viejo, `remaining: 0`. No pagar el enlace nuevo.
 9. **Recién ahí, encender la web:** variable del repo `VITE_PACKS_ENABLED` en `true` y
    volver a correr «Publicar Pausa Mía en GitHub Pages». Recorrerla en el celular con una
    pausa de regalo.

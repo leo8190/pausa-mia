@@ -2,7 +2,8 @@ name: Desplegar servidores (manual)
 
 # Sólo arranca a mano, desde main y por el dueño del repo. No tiene push ni
 # pull_request: un PR de afuera no puede correrlo ni ver los tokens, que viven en el
-# entorno «fly». Ese entorno pide la aprobación de Leo y sólo acepta main.
+# entorno «fly», que sólo acepta main. GitHub ya no pide aprobar cada despliegue: antes
+# de arrancarlo hace falta el OK de Leo.
 # Guía: docs/DESPLEGAR_SERVIDORES.md
 on:
   workflow_dispatch:

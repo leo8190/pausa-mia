@@ -461,6 +461,26 @@ describe('por HTTP', () => {
     expect(await offer(WEB)).toEqual({ enabled: false });
     expect((await post('/api/pack/checkout')).status).toBe(403);
   });
+  it('si la IA no contesta no cobra ni anota una orden, y lo ya pagado vale', async () => {
+    const canWrite = vi.fn(async () => true);
+    const createCheckout = vi.fn(async () => 'https://www.mercadopago.com.ar/x');
+    let found = [];
+    const packs = makeService(
+      { createCheckout, findPayments: async () => found },
+      { canWrite },
+    );
+    const { code } = await packs.startCheckout(WEB);
+    canWrite.mockResolvedValue(false);
+    for (const known of [undefined, code])
+      await expect(packs.startCheckout(WEB, known)).rejects.toThrow('SALES_PAUSED');
+    expect(createCheckout).toHaveBeenCalledOnce();
+    const saved = JSON.parse(readFileSync(join(dir, 'packs.json'), 'utf-8'));
+    expect(Object.keys(saved.packs)).toHaveLength(1);
+
+    found = PAID;
+    clock += 5000;
+    expect(await packs.startCheckout(WEB, code)).toEqual({ code, checkoutUrl: null });
+  });
   it('con la venta en pausa no cobra ni regala, y entrega lo ya pagado', async () => {
     let paused = false;
     const createCheckout = vi.fn(async () => 'https://www.mercadopago.com.ar/x');

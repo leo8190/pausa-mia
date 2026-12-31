@@ -210,6 +210,7 @@ export function createPackService({
   salesPaused = false,
   canSell = () => true,
   canGift = () => true,
+  canWrite = async () => true,
   now = Date.now,
   logger = console,
 }) {
@@ -418,7 +419,7 @@ export function createPackService({
         if (remaining(hash(code), pack) > 0) return { code, checkoutUrl: null };
       }
       // Recién acá: quien ya había pagado recibe sus pausas aunque no se venda más.
-      if (!selling()) throw new PackError('SALES_PAUSED', 409);
+      if (!selling() || !(await canWrite())) throw new PackError('SALES_PAUSED', 409);
       void pruneAbandoned();
 
       // Volver a intentar el mismo pago conserva el código que la persona ya tiene.
@@ -530,7 +531,7 @@ export function createPackService({
 export function buildPackService(
   env = process.env,
   logger = console,
-  { canSell, canGift } = {},
+  { canSell, canGift, canWrite } = {},
 ) {
   const options = resolvePackOptions(env);
   if (!options) return null;
@@ -540,6 +541,7 @@ export function buildPackService(
       payments: createMercadoPago(options.accessToken),
       canSell,
       canGift,
+      canWrite,
       logger,
     });
     service.removeOldTrials();
