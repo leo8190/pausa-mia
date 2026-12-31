@@ -73,14 +73,14 @@ export function findIngestion(reading) {
     return INGESTION_PATTERNS.find((pattern) => pattern.test(text));
 }
 const TO_TAKE = String.raw `(tomar|tragar|beber|mandar|bajar|clavar|meter|ingerir|inyectar|poner|mezclar)(?:me)?(?:las|los|la|lo)?\b`;
-const JUST_DID = new RegExp(String.raw `\b(?:acabo|acababa|despues|luego|arrepiento|vengo) de ${TO_TAKE}`, 'g');
+const JUST_DID = new RegExp(String.raw `\b(?:(?:acabo|acababa|despues|luego|arrepiento|arrepenti|vengo|termine) de|(?:alcance|llegue|volvi|empece) a) ${TO_TAKE}`, 'g');
 /**
  * Un infinitivo es algo que todavía no hizo: ahí lo primero es hablar con alguien, no la
  * ambulancia. Tampoco cuenta la sobredosis de otra persona, ni el miedo a una.
  */
 const NOT_YET = [
     new RegExp(String.raw `\b(?:me )?${TO_TAKE}`, 'g'),
-    /\b(?:murio|fallecio|tuvo|hizo|miedo) (?:\w+ ){0,3}sobredosis\b/g,
+    /\b(?:(?:murio|fallecio) (?:de|por)|tuvo|se hizo|miedo (?:a|de)(?: (?:tener|hacerme))?) (?:una )?sobredosis\b/g,
 ];
 /** Lo recetado para hoy no es de más. */
 const NOT_PRESCRIBED = String.raw `(?! (?:del|de hoy|de la|de ayer|que me (?:dio|dieron|dan|tocan?|recet\w+|indic\w+)|en)\b)`;
@@ -91,7 +91,8 @@ const ALSO_TAKEN = [
     `${PILLS} (?:\\S+ ){0,8}me l[ao]s (?:tome|trague|mande|baje) (?:, )?(?:tod[ao]s|junt[ao]s)\\b`,
     `${TAKE}${GAP}${PILLS} (?:\\w+ ){0,3}para (?:matarme|morir\\w*|no despert\\w+|no sentir|terminar|dormir para siempre)`,
     String.raw `\bme (?:tome|trague|baje|mande) (?:\w+ )?(?:el|la|un|una) (?:frasco|caja|blister|tira)(?! de (?!${PILLS}))`,
-    `${TAKE}${GAP}(?:venenos?|raticida)\\b`,
+    `${TAKE} (?!(?:el|la) )(?:(?!no |nunca |sin |a )\\w+ ){0,4}${TOXIC}\\b`,
+    `\\btome (?:el|la) (?:venenos?|raticida)\\b`,
     `\\bme tome (?:las|mis) pastillas${NOT_PRESCRIBED}`,
     `\\b${TOXIC} (?:\\S+ ){0,5}l[oa]s? (?:tome|trague|bebi)\\b`,
     String.raw `\bsobredosis(?! de (?!${PILLS}))`,
