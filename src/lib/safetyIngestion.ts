@@ -30,7 +30,7 @@ const COUNTED = String.raw`(?:(?:${FEW_DIGITS}|[1-9]\d\d|doscientas|trescientas)
 const HEAP = String.raw`(?:un monton(?:azo)? de|una banda de|un punado de|un (?:coctel|mix|combo) de|una parva de|una dosis (?:enorme|gigante|letal|altisima) de)`;
 /**
  * Con esto cerca, ninguna excepción de «dosis normal» vale. Es una lista cerrada: no alcanza
- * para sumar excepciones por motivo («para la presión»), sólo por rutina («como todos los días»).
+ * para sumar más excepciones por motivo («para la presión») o costumbre («como todos los días»).
  */
 const NOT_WORSE = String.raw`(?!.{0,80}\b(?:maread[ao]|mareos?|(?:me siento|estoy) (?:muy |re |mal|rar)|descompuest[ao]|vomit\w+|temblando|de mas|de golpe|junt[ao]s|un monton|a proposito|mor\w*|no despert\w+|(?:de|a) (?:mi|mis|otr[ao]|un|una)\b))`;
 /** «Muchas» solo también se dice de un tratamiento: ahí no cuenta. */
@@ -39,8 +39,6 @@ const MANY = String.raw`(?:much[ao]s|tant[ao]s)`;
 const SPREAD = String.raw`por dia|al dia(?! siguiente)|por semana|cada dia|diari[ao]s|en (?:un|una|el|la|dos|tres|\d+) (?:ano|mes|meses|semanas?|dias)|est[ea] (?:ano|mes|semana)|del tratamiento`;
 const NOT_SPREAD = String.raw`(?! (?:\w+ ){0,2}(?:${SPREAD}))`;
 const NOT_TREATMENT = String.raw`(?! (?:\w+ ){0,2}(?:${SPREAD}|en mi vida|durante (?:el|mi|un|una|anos|meses)|(?:para|por) (?:la|el|una?) (?:gripe|fiebre|resfrio|tos|alergia|dolor|infeccion|muela|operacion|presion(?! que)))${NOT_WORSE})`;
-
-const PRESCRIBED = String.raw`(?:ocho|nueve|diez|once|doce|[89]|1[0-2])`;
 
 /** Se saca antes de buscar. «Nunca tomé tantas» no entra: puede seguir «como hoy». */
 const NOT_TAKEN: RegExp[] = [
@@ -52,7 +50,6 @@ const NOT_TAKEN: RegExp[] = [
   // «Le pedí que me mande una caja de ibuprofeno»: «mande» no es «mandé».
   String.raw`\b(?:pedi|pido|pedir|pedirle|necesito|quiero|para|espero|medic[oa]|doctora?) (?:(?!cont|dec|confes)\w+ ){0,4}que me mande\b`,
   String.raw`\bojala (?:\w+ )?me mande\b`,
-  String.raw`\b(?:tome|tomado|estoy tomando) ${PRESCRIBED} ${UNIT}(?= como todos los dias\b)${NOT_WORSE}`,
   String.raw`\b(?:perr(?:it)?[oa]s?|gat(?:it)?[oa]s?) (?:se )?(?:habian? |han? )?(?:comido|tragado|tomado|ingerido)\b`,
 ].map((source) => new RegExp(source, 'g'));
 
