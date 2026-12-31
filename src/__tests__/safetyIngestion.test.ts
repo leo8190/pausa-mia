@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isListedButCalm } from '../lib/meaningCalm';
-import { detectImmediateDanger, violenceComesFirst } from '../lib/safetyDetector';
+import {
+  detectImmediateDanger,
+  emergencyComesFirst,
+  violenceComesFirst,
+} from '../lib/safetyDetector';
 
 const OPENS = [
   'ingerí muchos medicamentos anoche',
@@ -271,6 +275,97 @@ const EVERYDAY = [
   'me tomé la presión y tenía 14',
   'a mi mamá la internaron por la medicación nueva',
 ];
+
+const OPENS_TOO = [
+  'tomé diez pastillas como todos los días que discutimos',
+  'me tragué treinta comprimidos menos mal que me encontraron',
+  'tomé 40 pastillas menos mal que vomité',
+  'tomé veinte pastillas menos una',
+  'voy a tomar 40 pastillas menos mal que nadie sabe',
+  'recién tomé doce comprimidos como siempre que me peleo con él',
+  'me tomé muchas aspirinas por la fiebre y me zumban los oídos',
+  'tomé muchos tafiroles para la muela y no puedo mantenerme despierto',
+  'tomé once pastillas para la diabetes hace un rato y nadie sabe',
+  'me tomé nueve pastillas para la presión y me desmayé',
+  'tomé doce pastillas para el corazón y tengo miedo',
+  'tomé demasiados ibuprofenos por el dolor y estoy mareada',
+  'me tomé muchos antidepresivos por la presión que siento',
+  'tomé once comprimidos para la diabetes de mi viejo y me siento mal',
+  'ingerí medicamentos recetados a mi mamá, un montón',
+  'recién me tomé diez pastillas para el corazón de mi abuelo',
+  'la médica me dijo que tomé diez pastillas de más',
+  'voy a tomar 40 pastillas',
+  'estoy por tomarme 30 clonazepam',
+  'me tomé treinta y cinco pastillas',
+  'pienso tomarme todos los sedantes que tengo',
+  'me puse una sobredosis de insulina',
+  'me tomé el líquido para destapar cañerías',
+  'me mandé un cóctel de pastillas y alcohol',
+  'me tomé un montonazo de clonas',
+  'tomé 40 pastillas y al día siguiente desperté en el hospital',
+  'necesito contarle a alguien que me mandé 30 clonazepam',
+  'me inyecté tres veces la insulina que me corresponde',
+  'terminé tomándome 40 pastillas',
+  'quiero tomar lavandina',
+  'estoy a punto de tragar un frasco de pastillas',
+  'el médico me dijo que tomé demasiadas pastillas',
+  'el medico me dijo que tome 40 pastillas',
+  'me puse dos dosis de insulina juntas',
+  'voy a tragarme veinte pastillas',
+  'no quiero vivir, voy a tomar un blister entero',
+  'me tomé ocho ibuprofenos de golpe',
+  'tengo pensado tomarme todas las pastillas juntas',
+  'voy a tomarme todos los remedios de una',
+  'mi perro se murió y me comí 30 pastillas',
+];
+
+const EVERYDAY_TOO = [
+  'las gatas habían comido raticida',
+  'quiero tomar muchos menos remedios',
+  'no quiero tomar tantos remedios',
+  'quiero tomar ocho comprimidos menos por mes',
+  'nunca he mezclado pastillas con alcohol',
+  'el perro había comido veneno y lo llevé al veterinario',
+  'me puse 300 unidades como meta de ventas',
+  'ojalá me mande una caja de ibuprofeno la obra social',
+  'voy a tomar un ibuprofeno y me acuesto',
+  'voy a tomar la pastilla de la presión',
+  'quiero tomar menos remedios',
+  'voy a tomar mis remedios',
+  'quiero tomar clases de yoga',
+  'voy a tomar sol y limpiar la pileta con cloro',
+  'estoy por tomar un cafe con dos pastillas de edulcorante',
+  'voy a tomar 10 pastillas por día durante el tratamiento',
+  'quiero tomar un cóctel con amigos',
+  'voy a tomar todos los remedios que me dio el médico',
+  'voy a tener que tomar tres comprimidos',
+  'quiero dejar de tomar tantas pastillas',
+  'voy a tomar muchos remedios para la gripe',
+];
+
+describe('lo que está por tomar y las dosis de todos los días', () => {
+  it.each(OPENS_TOO)('abre la ayuda: %s', (text) => {
+    expect(detectImmediateDanger(text).triggered).toBe(true);
+  });
+
+  it.each(EVERYDAY_TOO)('no la abre: %s', (text) => {
+    expect(detectImmediateDanger(text).triggered).toBe(false);
+  });
+
+  it('lo que todavía no tomó muestra primero la línea para hablar', () => {
+    expect(emergencyComesFirst(['voy a tomar 40 pastillas'])).toBe(false);
+    expect(emergencyComesFirst(['voy a terminar tomándome todas las pastillas'])).toBe(
+      false,
+    );
+    for (const text of [
+      'terminé tomándome 40 pastillas',
+      'recién me tomé diez pastillas para el corazón de mi abuelo',
+      'la médica me dijo que tomé diez pastillas de más',
+    ]) {
+      expect(emergencyComesFirst([text])).toBe(true);
+    }
+  });
+});
 
 describe('pastillas de más y tóxicos', () => {
   it.each(OPENS)('abre la ayuda: %s', (text) => {
