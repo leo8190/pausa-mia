@@ -37,7 +37,8 @@ export function CounterConsentOption({
           dentro de los 7 siguientes. Anotamos el tipo de enlace por el que llegaste.
           {includeCurrent && ' Incluye la pausa que acabás de hacer.'} No enviamos tus
           respuestas, guion ni audio. Ese servicio recibe datos técnicos de conexión,
-          como la IP. Podés desmarcarlo cuando quieras.
+          como la IP. Recordamos este permiso en tu dispositivo para tus próximas
+          visitas. Podés desmarcarlo cuando quieras.
         </span>
       </span>
     </label>

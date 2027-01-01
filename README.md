@@ -298,8 +298,8 @@ llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agre
 No depende de la API de cuentas. Para saber cuántas personas usan la app, el paso "Tu privacidad" ofrece
 una casilla opcional y **desmarcada**: "Sumar mis meditaciones al contador
 anónimo". Sólo si se marca, el sitio publicado suma 1 a totales públicos en
-Abacus (`https://abacus.jasoncameron.dev`, espacio `pausa-mia-app`), sin cookies,
-almacenamiento ni identificadores. Claves `v1-<hito>-<fuente>`:
+Abacus (`https://abacus.jasoncameron.dev`, espacio `pausa-mia-app`), sin cookies
+ni identificadores. Claves `v1-<hito>-<fuente>`:
 
 - `inicio`: la pestaña empezó el cuestionario o una pausa de un toque (una vez por
   pestaña; hasta el 26/12/2026 las de un toque no sumaban acá).
@@ -314,7 +314,8 @@ Fuente: `?pm_source=` de la lista cerrada `meta`, `facebook`, `instagram`,
 guion, audio, cuenta, URL ni referrer; Abacus sí recibe datos técnicos de
 conexión (IP), por eso se pide permiso, según `AGENTS.md` y la política de
 privacidad publicada (actualizada el 13/10/2026 con este contador y Abacus como
-proveedor). El permiso vive sólo en memoria: "Dejar de contar" (pie de página) o
+proveedor). El permiso se recuerda en el dispositivo (`mam-counter-consent`)
+para poder contar regresos: "Dejar de contar" (pie de página) o
 "Borrar esta sesión" lo retiran; lo ya sumado no se puede restar porque no está
 asociado a nadie. DNT/GPC y `?pm_qa=1` lo desactivan aunque esté marcado. Se
 configura sólo con `VITE_ANON_COUNTER_URL` (https) y `VITE_ANON_COUNTER_NAMESPACE`

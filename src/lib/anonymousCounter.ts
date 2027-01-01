@@ -8,7 +8,8 @@
  * nunca envía respuestas, diario, guion, audio, cuenta, URL ni referrer: la única
  * información es el nombre del total que se incrementa. Respeta DNT/GPC, excluye
  * `?pm_qa=1` y el permiso se retira en cualquier momento (deja de sumar; lo ya
- * sumado no se puede restar porque no está asociado a nadie).
+ * sumado no se puede restar porque no está asociado a nadie). El permiso se recuerda
+ * en el dispositivo hasta que se retira: sin eso, un regreso no se podría contar.
  */
 import type { FunnelEvent } from './productFunnel';
 import { noteListening, takeReturn } from './returnVisits';
@@ -47,6 +48,26 @@ const COUNTER_SOURCES = new Set([
   'alternativeto',
   'shipitsoon',
 ]);
+
+/** Sólo existe mientras el permiso está dado; no guarda fecha ni código. */
+export const COUNTER_CONSENT_KEY = 'mam-counter-consent';
+
+function readSavedConsent(): boolean {
+  try {
+    return localStorage.getItem(COUNTER_CONSENT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveConsent(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(COUNTER_CONSENT_KEY, '1');
+    else localStorage.removeItem(COUNTER_CONSENT_KEY);
+  } catch {
+    // Almacenamiento bloqueado: el permiso vale sólo para esta visita.
+  }
+}
 
 const NAMESPACE_PATTERN = /^[A-Za-z0-9_.-]{3,64}$/;
 
@@ -98,7 +119,8 @@ export function createAnonymousCounter({
     env.VITE_DISABLE_ANALYTICS !== 'true' &&
     (env.PROD === true || env.VITE_ANON_COUNTER_IN_DEV === 'true');
 
-  let consented = false;
+  // Con DNT/GPC no se retoma: tampoco correspondería avisar que se está sumando.
+  let consented = configured && !excluded() && readSavedConsent();
   let started = false;
   // Hitos de la meditación actual: los alcanzados y los ya sumados.
   let reached = new Set<CounterMilestone>();
@@ -171,6 +193,8 @@ export function createAnonymousCounter({
   /** `includeCurrent` suma también la meditación recién hecha, si se pidió al final. */
   function setConsent(value: boolean, { includeCurrent = false } = {}) {
     const next = configured && value;
+    // En una visita de prueba o con DNT/GPC no se guarda; retirarlo siempre lo borra.
+    if (!next || isAllowed()) saveConsent(next);
     if (consented === next) return;
     consented = next;
     if (consented && includeCurrent) {
@@ -180,6 +204,14 @@ export function createAnonymousCounter({
     }
     revision += 1;
     listeners.forEach((listener) => listener());
+  }
+
+  // Retirarlo en una pestaña lo retira en las otras que estén abiertas.
+  if (configured && typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+      const cleared = event.key === null || event.key === COUNTER_CONSENT_KEY;
+      if (cleared && !readSavedConsent()) setConsent(false);
+    });
   }
 
   return {

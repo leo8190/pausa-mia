@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  COUNTER_CONSENT_KEY,
   buildCounterKey,
   createAnonymousCounter,
   getCounterSource,
@@ -23,6 +24,8 @@ function setup(
     search?: string;
     excluded?: boolean;
     consent?: boolean;
+    /** Visita siguiente: nadie toca la casilla, vale lo guardado. */
+    remembered?: boolean;
   } = {},
 ) {
   const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
@@ -32,12 +35,61 @@ function setup(
     search: () => options.search ?? '',
     excluded: () => options.excluded ?? false,
   });
-  if (options.consent !== false) counter.setConsent(true);
+  if (options.consent !== false && !options.remembered) counter.setConsent(true);
   const urls = () => fetchImpl.mock.calls.map((call) => String(call[0]));
   return { counter, fetchImpl, urls };
 }
 
+describe('permiso recordado entre visitas', () => {
+  beforeEach(() => localStorage.clear());
+  const saved = () => localStorage.getItem(COUNTER_CONSENT_KEY);
+
+  it('en la visita siguiente sigue contando sin volver a marcar, y avisa', () => {
+    setup();
+    const next = setup({ remembered: true });
+    render(<AnonymousCounterNotice counter={next.counter} />);
+    expect(screen.getByRole('button', { name: 'Dejar de contar' })).toBeInTheDocument();
+    next.counter.count('script_generated');
+    expect(next.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+  it('retirarlo lo olvida, también en otra pestaña abierta', () => {
+    const one = setup();
+    const other = setup({ remembered: true });
+    one.counter.setConsent(false);
+    expect(saved()).toBeNull();
+    window.dispatchEvent(new StorageEvent('storage', { key: COUNTER_CONSENT_KEY }));
+    other.counter.count('script_generated');
+    expect(other.fetchImpl).not.toHaveBeenCalled();
+    expect(setup({ remembered: true }).counter.isConsented()).toBe(false);
+  });
+  it('una visita de prueba no lo guarda y DNT/GPC no lo retoma', () => {
+    setup({ search: '?pm_qa=1' });
+    setup({ excluded: true });
+    expect(saved()).toBeNull();
+    setup();
+    const dnt = setup({ excluded: true, remembered: true });
+    expect(dnt.counter.isConsented()).toBe(false);
+    dnt.counter.setConsent(false);
+    expect(saved()).toBeNull();
+  });
+  it('sin almacenamiento vale para esta visita y nada se rompe', () => {
+    const blocked = () => {
+      throw new Error('bloqueado');
+    };
+    const spies = (['getItem', 'setItem', 'removeItem'] as const).map((name) =>
+      vi.spyOn(Storage.prototype, name).mockImplementation(blocked),
+    );
+    const { counter } = setup();
+    expect(counter.isConsented()).toBe(true);
+    counter.setConsent(false);
+    expect(counter.isConsented()).toBe(false);
+    spies.forEach((spy) => spy.mockRestore());
+  });
+});
+
 describe('anonymous total counter', () => {
+  beforeEach(() => localStorage.clear());
+
   it('counts each milestone once per created meditation, by closed source', () => {
     const { counter, urls } = setup({ search: '?pm_source=meta' });
     counter.count('questionnaire_started');
