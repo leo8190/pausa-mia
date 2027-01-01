@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useAddToHome } from '../hooks/useAddToHome';
 import { isReminderLink } from '../lib/reminder';
@@ -12,6 +12,7 @@ import {
   type CollectionCheckInFields,
 } from '../lib/collections';
 import { giftFromSearch, giftMinutes, isPersonalGift } from '../lib/giftPause';
+import { wakeLeonardoVoice } from '../lib/leonardoVoice';
 import { isCheckInComplete } from '../lib/session';
 import { loadGuestProgress } from '../lib/guestProgressStorage';
 import { AccountPanel } from './AccountPanel';
@@ -59,6 +60,9 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
       : 'Empezar ahora';
   const [fromReminderLink] = useState(() => isReminderLink(window.location.search));
   const usesLeonardo = checkIn.voiceVariant === 'leonardo';
+  useEffect(() => {
+    if (usesLeonardo) wakeLeonardoVoice();
+  }, [usesLeonardo]);
 
   const startPause = (fields: CollectionCheckInFields) => {
     sessionApi.startQuick(collectionCheckInFields(fields));

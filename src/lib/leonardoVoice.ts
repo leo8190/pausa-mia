@@ -52,6 +52,26 @@ function checkedEndpoint(): string {
   }
   return raw;
 }
+/**
+ * El servidor de voz se apaga cuando nadie lo usa y tarda en volver. Se lo despierta
+ * al abrir la portada, mientras la persona lee, con un pedido sin datos, cuenta ni
+ * guion: no genera audio, no gasta y, si falla, no se nota.
+ */
+export function wakeLeonardoVoice(): void {
+  let endpoint: string;
+  try {
+    endpoint = checkedEndpoint();
+  } catch {
+    return;
+  }
+  void Promise.resolve(
+    fetch(`${endpoint}/health`, {
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    }),
+  ).catch(() => {});
+}
 function checkAbort(signal: AbortSignal) {
   if (signal.aborted)
     throw new LeonardoVoiceError('aborted', 'Preparación de voz cancelada.');
