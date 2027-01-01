@@ -137,6 +137,53 @@ describe('oferta en la portada para quien vuelve', () => {
       await screen.findByRole('button', { name: 'Comprar por $4.900' }),
     ).toBeInTheDocument();
   });
+  it('un regalo que tarda no saca a nadie de la pausa que empezó', async () => {
+    returning();
+    let answer!: (value: Response) => void;
+    routes.trial = () => new Promise((resolve) => (answer = resolve));
+    render(<App />);
+    fireEvent.click(free()!);
+    fireEvent.click(screen.getByRole('button', { name: /^Empezar ahora/ }));
+    await act(async () => answer(await reply({ code: CODE }, 201)));
+    await waitFor(() => expect(getPackCode()).toBe(CODE));
+    await act(async () => {});
+    expect(screen.queryByText('Tu privacidad')).not.toBeInTheDocument();
+  });
+  it.each(['return', 'closing'] as const)(
+    'con la ayuda o su pregunta abierta, un pedido que tarda no mueve nada (%s)',
+    async (place) => {
+      for (const help of [{ safetySeen: true }, { hasSafetyQuestion: true }]) {
+        removePackCode();
+        let answer!: (value: Response) => void;
+        routes.trial = () => new Promise((resolve) => (answer = resolve));
+        const session = api();
+        const view = render(<PackCard sessionApi={session} place={place} />);
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'Probar una gratis' }),
+        );
+        view.rerender(<PackCard sessionApi={{ ...session, ...help }} place={place} />);
+        await act(async () => answer(await reply({ code: CODE }, 201)));
+        await waitFor(() => expect(getPackCode()).toBe(CODE));
+        await act(async () => {});
+        expect(session.setStep).not.toHaveBeenCalled();
+        expect(session.setUseAiEngine).not.toHaveBeenCalled();
+        view.unmount();
+      }
+    },
+  );
+  it('si al tocar Comprar el pago ya estaba hecho, muestra sus pausas', async () => {
+    returning();
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 0);
+    routes.checkout = () => reply({ code: CODE, checkoutUrl: null });
+    const { container } = render(<App />);
+    const buy = await screen.findByRole('button', { name: /comprar/i });
+    routes.status = packStatus('paid', 5, 5);
+    fireEvent.click(buy);
+    expect(await screen.findByText(/te quedan 5 pausas/i)).toBeInTheDocument();
+    expect(screen.getByText('Tu código')).toBeInTheDocument();
+    expect(container.querySelectorAll('.pack-card')).toHaveLength(1);
+  });
   it('a quien compró le muestra una sola tarjeta, la de sus pausas', async () => {
     returning();
     savePackCode(CODE);

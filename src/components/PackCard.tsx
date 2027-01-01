@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import {
   PackRequestError,
@@ -52,11 +52,32 @@ const createPackPause = (sessionApi: SessionApi) => {
   sessionApi.setStep(sessionApi.isConsentValid ? 'checkin' : 'consent');
 };
 
+/**
+ * El servidor puede tardar: si la persona ya se fue de la tarjeta, o se abrió la ayuda o su
+ * pregunta, la respuesta no la mueve de donde está. El código guardado queda para después.
+ */
+function useStillHere(sessionApi: SessionApi): () => boolean {
+  const mounted = useRef(false);
+  const latest = useRef(sessionApi);
+  useEffect(() => {
+    latest.current = sessionApi;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return () =>
+    mounted.current && !latest.current.safetySeen && !latest.current.hasSafetyQuestion;
+}
+
 const errorMessage = (error: unknown) =>
   (error instanceof PackRequestError && ERROR_MESSAGES[error.code]) || CONNECTION_ERROR;
 
 /** No consulta al servidor hasta el toque: la cantidad de pausas no sale del dispositivo. */
 function ReturnTrial({ sessionApi }: PackCardProps) {
+  const isStillHere = useStillHere(sessionApi);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -65,9 +86,10 @@ function ReturnTrial({ sessionApi }: PackCardProps) {
     setMessage('');
     try {
       await startPackTrial();
-      createPackPause(sessionApi);
+      if (isStillHere()) createPackPause(sessionApi);
     } catch (error) {
       setMessage(errorMessage(error));
+    } finally {
       setBusy(false);
     }
   };
@@ -95,6 +117,8 @@ function ReturnTrial({ sessionApi }: PackCardProps) {
 }
 
 function PackCardContent({ sessionApi, place }: PackCardProps) {
+  const isStillHere = useStillHere(sessionApi);
+  const [paidOnArrival, setPaidOnArrival] = useState(false);
   const [offer, setOffer] = useState<PackOffer | null>(null);
   const [status, setStatus] = useState<PackStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -127,6 +151,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         if (!active) return;
         setOffer(nextOffer);
         setStatus(nextStatus);
+        setPaidOnArrival(nextStatus?.kind === 'paid');
       })
       .catch(() => {
         // Quien pagó tiene que saber que sus pausas siguen ahí.
@@ -167,12 +192,13 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   const tryFree = () =>
     run(async () => {
       await startPackTrial();
-      createPause();
+      if (isStillHere()) createPause();
     });
 
   const buy = () =>
     run(async () => {
       const url = await startPackCheckout();
+      if (!isStillHere()) return;
       if (url) window.location.assign(url);
       else {
         const { nextStatus } = await load();
@@ -203,9 +229,11 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   const isPaidPack = status?.kind === 'paid';
   if (!loaded || (!offer && !message)) return null;
   if (place === 'home' && !isPaidPack && !message) return null;
-  // De lo comprado y de los errores se ocupa la tarjeta de arriba (home).
+  // De lo que ya estaba comprado y de los errores se ocupa la tarjeta de arriba (home).
   const isReturn = place === 'return';
-  if (isReturn && (!offer?.sales || status?.kind !== 'trial')) return null;
+  const boughtHere = isReturn && isPaidPack && !paidOnArrival;
+  if (isReturn && !boughtHere && (!offer?.sales || status?.kind !== 'trial'))
+    return null;
   const mainButton = `btn ${isReturn ? 'btn-secondary' : 'btn-primary'}`;
 
   const pending = isPaidPack && !status.paid;
@@ -320,7 +348,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         </button>
       )}
 
-      {code && status && !isReturn && (
+      {code && status && (!isReturn || boughtHere) && (
         <details className="collapsible-details">
           <summary>Tu código</summary>
           <p>
