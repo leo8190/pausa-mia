@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import {
   PackRequestError,
@@ -29,17 +29,96 @@ interface PackCardProps {
   /**
    * closing: cualquiera, al terminar una pausa. home: quien compró o está pagando.
    * form: quien tiene pausas, de regalo o compradas, y no eligió usarlas.
+   * return: en la portada, quien ya escuchó alguna pausa y todavía no compró.
    */
-  place: 'closing' | 'home' | 'form';
+  place: 'closing' | 'home' | 'form' | 'return';
 }
 
 export function PackCard(props: PackCardProps) {
   if (!packsEnabled() || props.sessionApi.safetySeen) return null;
+  if (props.place === 'return') return <ReturnCard {...props} />;
   if (props.place !== 'closing' && !getPackCode()) return null;
   return <PackCardContent {...props} />;
 }
 
+function ReturnCard(props: PackCardProps) {
+  // Fijo mientras dure la portada: pedir el regalo guarda un código antes de salir de acá.
+  const [hasCode] = useState(() => getPackCode() !== null);
+  return hasCode ? <PackCardContent {...props} /> : <ReturnTrial {...props} />;
+}
+
+const createPackPause = (sessionApi: SessionApi) => {
+  sessionApi.setUseAiEngine(true);
+  sessionApi.setStep(sessionApi.isConsentValid ? 'checkin' : 'consent');
+};
+
+/**
+ * El servidor puede tardar: si la persona ya se fue de la tarjeta, o se abrió la ayuda o su
+ * pregunta, la respuesta no la mueve de donde está. El código guardado queda para después.
+ */
+function useStillHere(sessionApi: SessionApi): () => boolean {
+  const mounted = useRef(false);
+  const latest = useRef(sessionApi);
+  useEffect(() => {
+    latest.current = sessionApi;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  return () =>
+    mounted.current && !latest.current.safetySeen && !latest.current.hasSafetyQuestion;
+}
+
+const errorMessage = (error: unknown) =>
+  (error instanceof PackRequestError && ERROR_MESSAGES[error.code]) || CONNECTION_ERROR;
+
+/** No consulta al servidor hasta el toque: la cantidad de pausas no sale del dispositivo. */
+function ReturnTrial({ sessionApi }: PackCardProps) {
+  const isStillHere = useStillHere(sessionApi);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const tryFree = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      await startPackTrial();
+      if (isStillHere()) createPackPause(sessionApi);
+    } catch (error) {
+      setMessage(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="pack-card" aria-labelledby="pack-return-title">
+      <h3 id="pack-return-title">¿Hoy probás una escrita de cero para vos?</h3>
+      <p>
+        La escribe una inteligencia artificial en el momento, con lo que elijas contar.
+        La primera es gratis.
+      </p>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={busy}
+        onClick={() => void tryFree()}
+      >
+        Probar una gratis
+      </button>
+      <p role="status" className="pack-message">
+        {message}
+      </p>
+    </section>
+  );
+}
+
 function PackCardContent({ sessionApi, place }: PackCardProps) {
+  const isStillHere = useStillHere(sessionApi);
+  const [paidOnArrival, setPaidOnArrival] = useState(false);
   const [offer, setOffer] = useState<PackOffer | null>(null);
   const [status, setStatus] = useState<PackStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -72,6 +151,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         if (!active) return;
         setOffer(nextOffer);
         setStatus(nextStatus);
+        setPaidOnArrival(nextStatus?.kind === 'paid');
       })
       .catch(() => {
         // Quien pagó tiene que saber que sus pausas siguen ahí.
@@ -92,8 +172,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
     try {
       await action();
     } catch (error) {
-      const reason = error instanceof PackRequestError ? error.code : '';
-      setMessage(ERROR_MESSAGES[reason] ?? CONNECTION_ERROR);
+      setMessage(errorMessage(error));
     } finally {
       setBusy(false);
     }
@@ -108,20 +187,18 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         setMessage('Todavía no vemos el pago. Puede tardar unos minutos.');
     });
 
-  const createPause = () => {
-    sessionApi.setUseAiEngine(true);
-    sessionApi.setStep(sessionApi.isConsentValid ? 'checkin' : 'consent');
-  };
+  const createPause = () => createPackPause(sessionApi);
 
   const tryFree = () =>
     run(async () => {
       await startPackTrial();
-      createPause();
+      if (isStillHere()) createPause();
     });
 
   const buy = () =>
     run(async () => {
       const url = await startPackCheckout();
+      if (!isStillHere()) return;
       if (url) window.location.assign(url);
       else {
         const { nextStatus } = await load();
@@ -152,6 +229,12 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   const isPaidPack = status?.kind === 'paid';
   if (!loaded || (!offer && !message)) return null;
   if (place === 'home' && !isPaidPack && !message) return null;
+  // De lo que ya estaba comprado y de los errores se ocupa la tarjeta de arriba (home).
+  const isReturn = place === 'return';
+  const boughtHere = isReturn && isPaidPack && !paidOnArrival;
+  if (isReturn && !boughtHere && (!offer?.sales || status?.kind !== 'trial'))
+    return null;
+  const mainButton = `btn ${isReturn ? 'btn-secondary' : 'btn-primary'}`;
 
   const pending = isPaidPack && !status.paid;
   const unheard = (status?.credits ?? 0) > 0 && hasUnheardPackPause();
@@ -161,7 +244,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
     <>
       <button
         type="button"
-        className={`btn ${pending ? 'btn-secondary' : 'btn-primary'}`}
+        className={pending ? 'btn btn-secondary' : mainButton}
         disabled={busy}
         onClick={buy}
       >
@@ -210,7 +293,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
                   : `Te quedan ${status?.remaining} pausas escritas para vos`}
           </h3>
           {unheard && <p>Podés volver a crearla sin gastar otra.</p>}
-          <button type="button" className="btn btn-primary" onClick={createPause}>
+          <button type="button" className={mainButton} onClick={createPause}>
             {unheard ? 'Volver a crearla' : 'Crear una pausa nueva'}
           </button>
         </>
@@ -265,7 +348,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         </button>
       )}
 
-      {code && status && (
+      {code && status && (!isReturn || boughtHere) && (
         <details className="collapsible-details">
           <summary>Tu código</summary>
           <p>
@@ -287,7 +370,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
           </button>
         </details>
       )}
-      {offer && !isPaidPack && (
+      {offer && !isPaidPack && !isReturn && (
         <details className="collapsible-details">
           <summary>Ya tengo un código</summary>
           <form

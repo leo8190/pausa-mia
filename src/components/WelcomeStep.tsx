@@ -3,6 +3,7 @@ import type { SessionApi } from '../hooks/useSession';
 import { useAddToHome } from '../hooks/useAddToHome';
 import { isReminderLink } from '../lib/reminder';
 import { packsEnabled } from '../lib/pack';
+import { PackCard } from './PackCard';
 import { ReminderCard } from './ReminderCard';
 import {
   COLLECTIONS,
@@ -153,7 +154,7 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
               </p>
               <p className="welcome-plans-support">
                 {packsEnabled()
-                  ? 'Las pausas de esta página son gratis y van a seguir así.'
+                  ? 'Las pausas de siempre son gratis y van a seguir así.'
                   : 'Más adelante, un apoyo opcional para quien quiera sostener el proyecto. Por ahora no hay planes de pago ni precios: el foco es el espacio libre.'}
               </p>
             </div>
@@ -167,6 +168,9 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
     >
       <LanguageInvite />
       {fromReminderLink && <ReminderCard sessionApi={sessionApi} arriving />}
+      {guestCount > 0 && !gift && !sessionApi.hasSafetyQuestion && (
+        <PackCard sessionApi={sessionApi} place="return" />
+      )}
 
       <section className="welcome-packs" aria-labelledby="welcome-packs-title">
         <h3 id="welcome-packs-title" className="welcome-packs-title">
