@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  RETURN_VISITS_KEY,
-  clearReturnVisits,
-  noteListening,
-  takeReturn,
-} from '../lib/returnVisits';
+import { RETURN_VISITS_KEY, noteListening, takeReturn } from '../lib/returnVisits';
 import { createAnonymousCounter } from '../lib/anonymousCounter';
 
 const day = (n: number, hour = 12) => new Date(2026, 11, n, hour);
 
 describe('regreso en la semana, calculado en el dispositivo', () => {
-  beforeEach(() => clearReturnVisits());
+  beforeEach(() => localStorage.clear());
 
   it('la primera pausa y repetir el mismo día no son un regreso', () => {
     noteListening(day(1, 8));
@@ -61,7 +56,7 @@ describe('regreso en la semana, calculado en el dispositivo', () => {
 });
 
 describe('el contador suma regresos sólo con permiso', () => {
-  beforeEach(() => clearReturnVisits());
+  beforeEach(() => localStorage.clear());
 
   function setup(excluded = false) {
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
@@ -117,6 +112,15 @@ describe('el contador suma regresos sólo con permiso', () => {
       'v1-escuchada-directo',
       'v1-volvio-directo',
     ]);
+  });
+
+  it('quien dio permiso ayer cuenta como regreso hoy sin volver a marcarlo', () => {
+    setup().counter.setConsent(true);
+    listenedYesterday();
+    const { counter, keys } = setup();
+    counter.count('script_generated');
+    counter.count('audio_started');
+    expect(keys()).toContain('v1-volvio-directo');
   });
 
   it('con DNT/GPC no guarda fechas ni envía', () => {
