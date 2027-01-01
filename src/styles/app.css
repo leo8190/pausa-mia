@@ -1913,6 +1913,10 @@ fieldset.field {
   background: var(--color-surface-raised);
 }
 
+.step-card--welcome .pack-card {
+  margin-top: var(--space-md);
+}
+
 .pack-card h3 {
   margin: 0 0 var(--space-2xs);
 }

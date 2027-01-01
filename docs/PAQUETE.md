@@ -10,6 +10,11 @@ Cinco pausas con texto escrito por IA en el momento (motor de `docs/GUION_CON_IA
 La primera es gratis. Todo lo que hoy es gratis sigue igual, y la ayuda en crisis nunca se
 cobra: después de verla, no se ofrece nada en toda la visita.
 
+Se ofrece en dos lugares: al terminar una pausa y, en la portada, sólo a quien ya escuchó
+alguna en ese dispositivo. Quien llega por primera vez o por un regalo no ve ninguna oferta.
+En la portada no se consulta al servidor hasta que la persona toca el botón, salvo que ya
+tenga un código.
+
 ```mermaid
 flowchart LR
   A[Pausa gratis] --> B[Una de regalo, escrita para vos]

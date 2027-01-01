@@ -67,6 +67,87 @@ afterEach(() => {
 const packStatus = (kind: string, credits: number, remaining: number) => () =>
   reply({ kind, paid: kind === 'trial' || credits > 0, credits, remaining });
 
+describe('oferta en la portada para quien vuelve', () => {
+  const returning = (meditationCount = 2) =>
+    saveGuestProgress({
+      duration: 3,
+      voiceVariant: 'leonardo',
+      intention: '',
+      style: '',
+      moment: '',
+      experience: '',
+      step: 'welcome',
+      meditationCompleted: true,
+      meditationCount,
+    });
+  const askedPack = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/api/pack/'));
+  const free = () => screen.queryByRole('button', { name: 'Probar una gratis' });
+
+  it('no aparece la primera vez, ni con un regalo, ni después de la ayuda', () => {
+    const first = render(<App />);
+    expect(free()).not.toBeInTheDocument();
+    first.unmount();
+
+    returning();
+    window.history.replaceState(null, '', '/?pausa=dormir');
+    const gift = render(<App />);
+    expect(free()).not.toBeInTheDocument();
+    gift.unmount();
+    window.history.replaceState(null, '', '/');
+
+    sessionStorage.setItem('mam-no-offers', '1');
+    render(<App />);
+    expect(screen.getByText('Qué bueno que volviste')).toBeInTheDocument();
+    expect(free()).not.toBeInTheDocument();
+  });
+  it('ofrece una gratis sin precio, sin consultar al servidor hasta el toque', async () => {
+    returning();
+    const { container } = render(<App />);
+    expect(container.querySelectorAll('.pack-card')).toHaveLength(1);
+    expect(screen.queryByText(/\$/)).not.toBeInTheDocument();
+    expect(askedPack()).toHaveLength(0);
+    fireEvent.click(free()!);
+    await waitFor(() => expect(getPackCode()).toBe(CODE));
+    expect(askedPack()).toHaveLength(1);
+    await waitFor(() =>
+      expect(screen.queryByText('Qué bueno que volviste')).not.toBeInTheDocument(),
+    );
+  });
+  it('si no quedan regalos lo dice y deja reintentar', async () => {
+    returning();
+    routes.trial = () => reply({ error: 'TRIALS_EXHAUSTED' }, 429);
+    render(<App />);
+    fireEvent.click(free()!);
+    expect(await screen.findByText(/mañana hay más/i)).toBeInTheDocument();
+    expect(free()).toBeEnabled();
+  });
+  it('recuerda el regalo sin usar y, ya usado, deja comprar', async () => {
+    returning();
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 1);
+    const unused = render(<App />);
+    expect(await screen.findByText(/de regalo/)).toBeInTheDocument();
+    expect(screen.queryByText(/4\.900/)).not.toBeInTheDocument();
+    unused.unmount();
+
+    routes.status = packStatus('trial', 1, 0);
+    render(<App />);
+    expect(
+      await screen.findByRole('button', { name: 'Comprar por $4.900' }),
+    ).toBeInTheDocument();
+  });
+  it('a quien compró le muestra una sola tarjeta, la de sus pausas', async () => {
+    returning();
+    savePackCode(CODE);
+    routes.status = packStatus('paid', 5, 3);
+    const { container } = render(<App />);
+    expect(await screen.findByText(/te quedan 3 pausas/i)).toBeInTheDocument();
+    await act(async () => {});
+    expect(container.querySelectorAll('.pack-card')).toHaveLength(1);
+  });
+});
+
 describe('PackCard', () => {
   it('apagado no muestra nada ni consulta al servidor', () => {
     vi.stubEnv('VITE_PACKS_ENABLED', '');
