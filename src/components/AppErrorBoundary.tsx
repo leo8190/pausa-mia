@@ -1,6 +1,8 @@
 import { Component, type ReactNode } from 'react';
+import { anonymousCounter } from '../lib/anonymousCounter';
 import { clearGuestProgress } from '../lib/guestProgressStorage';
 import { clearPreferences } from '../lib/preferencesStorage';
+import { clearReturnVisits } from '../lib/returnVisits';
 
 type State = { failed: boolean };
 
@@ -33,6 +35,8 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
             onClick={() => {
               clearGuestProgress();
               clearPreferences();
+              clearReturnVisits();
+              anonymousCounter.setConsent(false);
               window.location.reload();
             }}
           >

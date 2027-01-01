@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AppErrorBoundary } from '../components/AppErrorBoundary';
+import { COUNTER_CONSENT_KEY } from '../lib/anonymousCounter';
+import { RETURN_VISITS_KEY } from '../lib/returnVisits';
 import { ContextStep } from '../components/ContextStep';
 import type { SessionApi } from '../hooks/useSession';
 import { MAX_IMPORT_FILE_BYTES, parseImportedContent } from '../lib/contextSources';
@@ -147,5 +149,12 @@ describe('AppErrorBoundary', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/algo falló/i);
     expect(screen.getByRole('button', { name: /volver a abrir/i })).toBeEnabled();
     expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+
+    // Empezar de cero también retira el permiso del contador.
+    localStorage.setItem(COUNTER_CONSENT_KEY, '1');
+    localStorage.setItem(RETURN_VISITS_KEY, '{}');
+    fireEvent.click(screen.getByRole('button', { name: /borrar lo guardado/i }));
+    expect(localStorage.getItem(COUNTER_CONSENT_KEY)).toBeNull();
+    expect(localStorage.getItem(RETURN_VISITS_KEY)).toBeNull();
   });
 });
