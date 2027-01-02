@@ -30,13 +30,15 @@ interface PackCardProps {
    * closing: cualquiera, al terminar una pausa. home: quien compró o está pagando.
    * form: quien tiene pausas, de regalo o compradas, y no eligió usarlas.
    * return: en la portada, quien ya escuchó alguna pausa y todavía no compró.
+   * phrase: cualquiera, después de contar su momento en una frase.
    */
-  place: 'closing' | 'home' | 'form' | 'return';
+  place: 'closing' | 'home' | 'form' | 'return' | 'phrase';
 }
 
 export function PackCard(props: PackCardProps) {
   if (!packsEnabled() || props.sessionApi.safetySeen) return null;
-  if (props.place === 'return') return <ReturnCard {...props} />;
+  if (props.place === 'return' || props.place === 'phrase')
+    return <ReturnCard {...props} />;
   if (props.place !== 'closing' && !getPackCode()) return null;
   return <PackCardContent {...props} />;
 }
@@ -47,9 +49,11 @@ function ReturnCard(props: PackCardProps) {
   return hasCode ? <PackCardContent {...props} /> : <ReturnTrial {...props} />;
 }
 
-const createPackPause = (sessionApi: SessionApi) => {
+const createPackPause = (sessionApi: SessionApi, place: PackCardProps['place']) => {
   sessionApi.setUseAiEngine(true);
-  sessionApi.setStep(sessionApi.isConsentValid ? 'checkin' : 'consent');
+  // Con la frase ya está todo contado: falta ver qué se envía y autorizarlo.
+  if (place === 'phrase') sessionApi.setStep('ai-consent');
+  else sessionApi.setStep(sessionApi.isConsentValid ? 'checkin' : 'consent');
 };
 
 /**
@@ -76,7 +80,7 @@ const errorMessage = (error: unknown) =>
   (error instanceof PackRequestError && ERROR_MESSAGES[error.code]) || CONNECTION_ERROR;
 
 /** No consulta al servidor hasta el toque: la cantidad de pausas no sale del dispositivo. */
-function ReturnTrial({ sessionApi }: PackCardProps) {
+function ReturnTrial({ sessionApi, place }: PackCardProps) {
   const isStillHere = useStillHere(sessionApi);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -86,7 +90,7 @@ function ReturnTrial({ sessionApi }: PackCardProps) {
     setMessage('');
     try {
       await startPackTrial();
-      if (isStillHere()) createPackPause(sessionApi);
+      if (isStillHere()) createPackPause(sessionApi, place);
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {
@@ -96,10 +100,15 @@ function ReturnTrial({ sessionApi }: PackCardProps) {
 
   return (
     <section className="pack-card" aria-labelledby="pack-return-title">
-      <h3 id="pack-return-title">¿Hoy probás una escrita de cero para vos?</h3>
+      <h3 id="pack-return-title">
+        {place === 'phrase'
+          ? '¿La querés escrita de cero con lo que contaste?'
+          : '¿Hoy probás una escrita de cero para vos?'}
+      </h3>
       <p>
-        La escribe una inteligencia artificial en el momento, con lo que elijas contar.
-        La primera es gratis.
+        {place === 'phrase'
+          ? 'La escribe una inteligencia artificial por internet. Antes te mostramos qué se envía y te pedimos permiso. La primera es gratis.'
+          : 'La escribe una inteligencia artificial en el momento, con lo que elijas contar. La primera es gratis.'}
       </p>
       <button
         type="button"
@@ -187,7 +196,7 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
         setMessage('Todavía no vemos el pago. Puede tardar unos minutos.');
     });
 
-  const createPause = () => createPackPause(sessionApi);
+  const createPause = () => createPackPause(sessionApi, place);
 
   const tryFree = () =>
     run(async () => {
@@ -230,15 +239,21 @@ function PackCardContent({ sessionApi, place }: PackCardProps) {
   if (!loaded || (!offer && !message)) return null;
   if (place === 'home' && !isPaidPack && !message) return null;
   // De lo que ya estaba comprado y de los errores se ocupa la tarjeta de arriba (home).
-  const isReturn = place === 'return';
+  const isReturn = place === 'return' || place === 'phrase';
   const boughtHere = isReturn && isPaidPack && !paidOnArrival;
-  if (isReturn && !boughtHere && (!offer?.sales || status?.kind !== 'trial'))
+  const unheard = (status?.credits ?? 0) > 0 && hasUnheardPackPause();
+  const canCreate = unheard || (status?.remaining ?? 0) > 0;
+  const usableHere = place === 'phrase' && canCreate;
+  if (
+    isReturn &&
+    !boughtHere &&
+    !usableHere &&
+    (!offer?.sales || status?.kind !== 'trial')
+  )
     return null;
   const mainButton = `btn ${isReturn ? 'btn-secondary' : 'btn-primary'}`;
 
   const pending = isPaidPack && !status.paid;
-  const unheard = (status?.credits ?? 0) > 0 && hasUnheardPackPause();
-  const canCreate = unheard || (status?.remaining ?? 0) > 0;
   if (place === 'form' && !canCreate) return null;
   const buyButton = offer?.sales && (
     <>

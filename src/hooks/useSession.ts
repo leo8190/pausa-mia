@@ -16,6 +16,7 @@ import {
   isConsentValid,
   isSessionEmpty,
 } from '../lib/session';
+import { checkInFromPhrase } from '../lib/momentPhrase';
 import type { CollectionCheckInFields } from '../lib/collections';
 import { createManualDiarySources } from '../lib/contextSources';
 import { clearReturnVisits } from '../lib/returnVisits';
@@ -89,8 +90,14 @@ const STEPS_ASKING = new Set<AppStep>(
 const MEANING_WAIT_MS = 15_000;
 
 /** Pantallas donde se escribe. Lo que reconoce la lista se revisa al dejar de escribir. */
-const STEPS_WRITING = new Set<AppStep>(['checkin', 'context']);
+const STEPS_WRITING = new Set<AppStep>(['welcome', 'checkin', 'context']);
 const STOPPED_WRITING_MS = 500;
+
+/**
+ * Cuánto se espera al modelo antes de mostrar qué se entendió de la frase. La primera vez se
+ * está descargando: si no llega, se sigue, y la ayuda se abre apenas conteste.
+ */
+const PHRASE_WAIT_MS = 5_000;
 
 const PERSONAL_FIELDS = [
   'recentSituation',
@@ -128,19 +135,50 @@ function persistGuestProgressFromSession(
     meditationCompleted = true;
     meditationCount += 1;
   }
+  const started = session.step === 'playback' || session.step === 'feedback';
+  // Lo que se entendió de una frase no se guarda hasta que la persona empieza esa pausa.
+  const phraseBefore = started ? null : session.phraseBefore;
+  const checkIn = phraseBefore?.checkIn ?? session.checkIn;
   saveGuestProgress({
-    duration: session.checkIn.duration,
+    duration: checkIn.duration,
     voiceVariant: session.checkIn.voiceVariant,
-    intention: session.checkIn.intention,
-    style: session.checkIn.style,
-    moment: session.checkIn.moment,
-    experience: session.checkIn.experience,
+    intention: checkIn.intention,
+    style: checkIn.style,
+    moment: checkIn.moment,
+    experience: checkIn.experience,
     // Si se cierra una pausa de un toque, se vuelve a la portada para repetirla, no a un
     // formulario que la persona nunca vio.
-    step: session.quickStart && session.step === 'playback' ? 'welcome' : session.step,
+    step:
+      phraseBefore || (session.quickStart && session.step === 'playback')
+        ? 'welcome'
+        : session.step,
     meditationCompleted,
     meditationCount,
   });
+}
+
+/** Al volver a la portada queda sólo la frase; al editar, las opciones ya son de la persona. */
+function leavePhrase(session: SessionState, step: AppStep): SessionState {
+  const { phraseBefore } = session;
+  if (!phraseBefore) return session;
+  if (step === 'checkin' || step === 'context')
+    return { ...session, phraseBefore: null };
+  if (step !== 'welcome') return session;
+  return {
+    ...session,
+    phraseBefore: null,
+    summaryExcluded: new Set(),
+    useAiEngine: false,
+    consent: {
+      ...session.consent,
+      sessionProcessing: phraseBefore.sessionProcessing,
+    },
+    checkIn: {
+      ...phraseBefore.checkIn,
+      recentSituation: session.checkIn.recentSituation,
+      voiceVariant: session.checkIn.voiceVariant,
+    },
+  };
 }
 
 /** Cambia el guion de una pausa a la siguiente. No se guarda ningún dato nuevo. */
@@ -155,6 +193,8 @@ export function useSession() {
   const [freshVisit] = useState(() => !continuesEarlierVisit());
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
+  const [isReadingPhrase, setIsReadingPhrase] = useState(false);
+  const phraseReadingRef = useRef(0);
   const generationRef = useRef<AbortController | null>(null);
   const meaningReviewRef = useRef(0);
   const lateDangerRef = useRef<{ review: number; text: string } | null>(null);
@@ -363,7 +403,11 @@ export function useSession() {
               safetyText: danger,
               step: 'safety',
             }
-          : { ...prev, step, quickStart: prev.quickStart && step === 'playback' };
+          : {
+              ...leavePhrase(prev, step),
+              step,
+              quickStart: prev.quickStart && step === 'playback',
+            };
         sessionRef.current = next;
         persistGuestProgressFromSession(next);
         return next;
@@ -739,6 +783,7 @@ export function useSession() {
         },
         contextSources: createManualDiarySources(),
         summaryExcluded: new Set(),
+        phraseBefore: null,
       };
       setSession(sessionRef.current);
       const started = startNow(true);
@@ -750,6 +795,79 @@ export function useSession() {
   );
   const startQuickRef = useRef(startQuick);
   startQuickRef.current = startQuick;
+
+  /**
+   * Contar el momento en una frase: primero se revisa si es una crisis y recién después se
+   * eligen las opciones, que la persona confirma en el resumen. La frase no sale de acá.
+   */
+  const readPhrase = useCallback(async () => {
+    const written = sessionRef.current.checkIn.recentSituation;
+    if (sessionRef.current.step !== 'welcome' || !written.trim()) return;
+    const reading = ++phraseReadingRef.current;
+    const isCurrent = () =>
+      phraseReadingRef.current === reading &&
+      sessionRef.current.step === 'welcome' &&
+      sessionRef.current.checkIn.recentSituation === written;
+    const propose = () => {
+      const prev = sessionRef.current;
+      if (prev.step !== 'welcome') return;
+      const next: SessionState = {
+        ...prev,
+        phraseBefore: {
+          checkIn: { ...prev.checkIn, recentSituation: '' },
+          sessionProcessing: prev.consent.sessionProcessing,
+        },
+        // El botón dice para qué se usa la frase: ese toque es el permiso.
+        consent: { ...prev.consent, sessionProcessing: true },
+        summaryExcluded: new Set(),
+        useAiEngine: false,
+        checkIn: checkInFromPhrase(prev.checkIn, finishedPauses() > 0),
+      };
+      sessionRef.current = next;
+      setSession(next);
+      setStepRef.current('summary');
+    };
+
+    const { open, ask } = checkWritten(sessionRef.current);
+    if (open !== undefined) {
+      openSafety(open);
+      return;
+    }
+    if (ask.length > 0) {
+      askBefore(ask, propose);
+      return;
+    }
+    if (isMeaningModelEnabled()) {
+      setIsReadingPhrase(true);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const answer = await Promise.race([
+        findDangerByMeaning(personalTexts(sessionRef.current)),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(resolve, PHRASE_WAIT_MS, null);
+        }),
+      ]);
+      clearTimeout(timer);
+      if (phraseReadingRef.current === reading) setIsReadingPhrase(false);
+      // Aunque se haya ido a otra pantalla: lo que escribió sigue siendo un pedido de ayuda.
+      if (
+        answer !== null &&
+        answer.danger !== null &&
+        sessionRef.current.checkIn.recentSituation === written
+      ) {
+        openSafety(answer.danger);
+        return;
+      }
+      if (!isCurrent()) return;
+      const unanswered = (answer?.doubtful ?? []).filter(
+        (text) => !answeredNoRef.current.has(text),
+      );
+      if (unanswered.length > 0) {
+        askBefore(unanswered, propose);
+        return;
+      }
+    }
+    propose();
+  }, [askBefore, checkWritten, openSafety]);
 
   const clearAutoStartPlayback = useCallback(() => {
     setSession((prev) => {
@@ -820,7 +938,9 @@ export function useSession() {
   }, []);
 
   /** La pregunta frenó un paso: se ve aunque sea una pantalla donde se escribe. */
-  const isQuestionBlocking = doubtfulTexts.some((text) => calmRef.current.has(text));
+  const isQuestionBlocking =
+    blockedActionRef.current !== null ||
+    doubtfulTexts.some((text) => calmRef.current.has(text));
 
   return {
     session,
@@ -852,6 +972,8 @@ export function useSession() {
     tryGenerate,
     startNow,
     startQuick,
+    readPhrase,
+    isReadingPhrase,
     clearAutoStartPlayback,
     confirmAiGenerate,
     setUseAiEngine,

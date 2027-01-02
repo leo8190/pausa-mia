@@ -30,7 +30,7 @@ const RESUMABLE_STEPS = new Set<AppStep>(['checkin', 'context']);
 
 function App() {
   const sessionApi = useSession();
-  const { step, quickStart } = sessionApi.session;
+  const { step, quickStart, phraseBefore } = sessionApi.session;
   const { hasSafetyQuestion } = sessionApi;
   useDocumentTitle(step);
   useBackNavigation(step, sessionApi.setStep, {
@@ -74,8 +74,8 @@ function App() {
             <p className="brand-subtitle">Meditación a Medida</p>
           </div>
         </div>
-        {/* En un toque no hubo pasos: «paso 7 de 8» confundiría. */}
-        {!quickStart && <StepProgress step={step} />}
+        {/* En un toque o con una frase no hubo pasos: «paso 7 de 8» confundiría. */}
+        {!quickStart && !phraseBefore && <StepProgress step={step} />}
       </header>
       {hasSafetyQuestion && <SafetyQuestion sessionApi={sessionApi} />}
       <main className="app-main" id="main-content">

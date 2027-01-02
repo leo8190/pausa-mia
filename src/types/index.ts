@@ -93,6 +93,11 @@ export interface SessionState {
    * quién; no lleva texto personal, así que no hace falta otro permiso para la voz.
    */
   quickStart: boolean;
+  /**
+   * Cómo estaba todo antes de contar el momento en una frase. Mientras no sea null, las
+   * opciones salieron de la frase; al volver a la portada se restaura.
+   */
+  phraseBefore: { checkIn: CheckInData; sessionProcessing: boolean } | null;
   useAiEngine: boolean;
   aiAvailable: boolean;
   safetyTriggered: boolean;

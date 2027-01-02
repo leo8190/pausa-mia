@@ -19,6 +19,7 @@ import { AccountPanel } from './AccountPanel';
 import { BetaComments } from './BetaComments';
 import { LanguageInvite, OtherLanguages } from './OtherLanguages';
 import { WhoMakesThis } from './WhoMakesThis';
+import { MomentPhrase } from './MomentPhrase';
 import { DeleteSessionButton, StepLayout } from './StepLayout';
 
 /** Primera pausa de quien llega sin haber elegido nada: corta y para principiantes. */
@@ -97,18 +98,21 @@ export function WelcomeStep({ sessionApi }: { sessionApi: SessionApi }) {
           >
             {mainLabel} · {formatMinutes(mainPause.duration)}
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => sessionApi.setStep('consent')}
-          >
-            Armarla a mi medida
-          </button>
+          {gift && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => sessionApi.setStep('consent')}
+            >
+              Armarla a mi medida
+            </button>
+          )}
           <p id="quick-start-hint" className="field-hint">
             {usesLeonardo
               ? 'Al tocar ese botón o una pausa de abajo, pedimos ese audio a nuestro servicio de voz, que usa HeyGen. No se envía nada escrito por vos.'
               : 'El audio se prepara en tu dispositivo. La primera vez descarga la voz y puede consumir datos.'}
           </p>
+          {!gift && <MomentPhrase sessionApi={sessionApi} />}
           <p className="field-hint">
             Para mayores de 18 años. Es una práctica de bienestar; no reemplaza terapia
             ni atención médica.

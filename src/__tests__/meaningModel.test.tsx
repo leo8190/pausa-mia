@@ -136,6 +136,68 @@ describe('en la app', () => {
     vi.unstubAllGlobals();
   });
 
+  function writePhrase(text: string) {
+    const { result } = renderHook(() => useSession());
+    act(() => result.current.updateCheckIn({ recentSituation: text }));
+    return result;
+  }
+
+  it('frase de la portada: la crisis abre la ayuda sin mostrar antes una pausa', async () => {
+    FakeWorker.autoReply = false;
+    const result = writePhrase('no pertenezco a nada');
+    act(() => void result.current.readPhrase());
+    expect(result.current.isReadingPhrase).toBe(true);
+    expect(result.current.session.step).toBe('welcome');
+    await finishDownload();
+    expect(result.current.session.step).toBe('safety');
+    expect(result.current.session.phraseBefore).toBeNull();
+  });
+
+  it('frase de la portada: si se va a otra pantalla, la ayuda se abre igual', async () => {
+    FakeWorker.autoReply = false;
+    const result = writePhrase('no pertenezco a nada');
+    act(() => void result.current.readPhrase());
+    act(() => result.current.setStep('consent'));
+    await finishDownload();
+    expect(result.current.session.step).toBe('safety');
+  });
+
+  it('frase de la portada: si el modelo no llega, sigue y abre la ayuda después', async () => {
+    vi.useFakeTimers();
+    FakeWorker.autoReply = false;
+    const result = writePhrase('no pertenezco a nada');
+    act(() => void result.current.readPhrase());
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    vi.useRealTimers();
+    expect(result.current.session.step).toBe('summary');
+    act(() => void result.current.startNow(true));
+    expect(result.current.session.step).toBe('playback');
+    await finishDownload();
+    expect(result.current.session.step).toBe('safety');
+  });
+
+  it('frase de la portada: si duda pregunta, y «No» sigue sola', async () => {
+    const result = writePhrase(DOUBTFUL);
+    await act(() => result.current.readPhrase());
+    expect(result.current.session.step).toBe('welcome');
+    expect(result.current.hasSafetyQuestion).toBe(true);
+    expect(result.current.isQuestionBlocking).toBe(true);
+    act(() => result.current.answerSafetyQuestion('no'));
+    await tick();
+    expect(result.current.session.step).toBe('summary');
+    expect(result.current.hasSafetyQuestion).toBe(false);
+  });
+
+  it('frase de la portada: cambiarla mientras se lee no muestra la pausa vieja', async () => {
+    FakeWorker.autoReply = false;
+    const result = writePhrase('estoy a mil');
+    act(() => void result.current.readPhrase());
+    act(() => result.current.updateCheckIn({ recentSituation: 'estoy triste' }));
+    await finishDownload();
+    expect(result.current.session.step).toBe('welcome');
+    expect(result.current.isReadingPhrase).toBe(false);
+  });
+
   function write(text: string) {
     const { result } = renderHook(() => useSession());
     act(() => {
