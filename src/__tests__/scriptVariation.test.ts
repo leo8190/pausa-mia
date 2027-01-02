@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLLECTIONS, RAPIDA_1_MIN, collectionCheckInFields } from '../lib/collections';
+import { getPracticeConflicts } from '../lib/practiceCoherence';
 import { charsToGenerate } from '../lib/recordedPhrases';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { createBlankCheckIn } from '../lib/session';
@@ -146,6 +147,77 @@ describe('una pausa distinta cada vez', () => {
             ).toEqual([]);
         }
   }, 60_000);
+
+  it('con un tema a evitar saca frases enteras: ni restos sueltos ni voz sin grabar', () => {
+    // La única que puede faltar grabar es la corta que recuerda que se puede parar.
+    const canStop = [
+      'Si algo no te resulta cómodo, podés detenerte cuando quieras.',
+      'Detenerte siempre es una opción.',
+    ];
+    const avoid = [
+      ...['respiración', 'cuerpo', 'espalda', 'pecho', 'pensamientos', 'mente'],
+      ...['sonidos', 'ojos', 'atención', 'ritmo', 'piernas, manos', 'descanso'],
+    ];
+    for (const avoidTopics of avoid)
+      for (const style of STYLES)
+        for (const duration of DURATIONS)
+          for (const moment of ['ahora', 'antes-de-dormir'] as const) {
+            const checkIn = answers({
+              style,
+              duration,
+              moment,
+              avoidTopics,
+              intention: 'calmar-ritmo',
+              experience: 'basica',
+            });
+            if (getPracticeConflicts(checkIn).length > 0) continue;
+            for (let turn = 0; turn < CYCLE; turn += 5) {
+              const result = script(checkIn, turn);
+              const said = result.segments.map((segment) => segment.text);
+              expect(validateScriptQuality(result, { checkIn }).issues).toEqual([]);
+              expect(
+                said.filter(
+                  (text) => charsToGenerate([text]) > 0 && !canStop.includes(text),
+                ),
+              ).toEqual([]);
+            }
+          }
+  }, 60_000);
+
+  it('si sacar frases enteras la deja corta o sin cierre, conserva oraciones', () => {
+    const long = answers({
+      voiceVariant: 'es-neutro',
+      style: 'recorrido-corporal',
+      intention: 'calmar-ritmo',
+      moment: 'ahora',
+      experience: 'primera-vez',
+      duration: 10,
+    });
+    const excluded = new Set(['intention']);
+    for (const avoidTopics of [
+      'piernas, manos, mandíbula, hombros',
+      'peso, columna, silla, cama',
+      'escucha',
+      'nada',
+      'falta',
+      'vez',
+    ])
+      for (const variation of [0, 1, 7]) {
+        const checkIn = { ...long, avoidTopics };
+        const result = generateScript(checkIn, excluded, {
+          sessionProcessing: true,
+          variation,
+        });
+        expect(validateScriptQuality(result, { checkIn, excluded }).issues).toEqual([]);
+      }
+
+    const night = answers({
+      ...collectionCheckInFields(COLLECTIONS[1]),
+      avoidTopics: 'gracias, práctica, nada, moverse, sueño',
+    });
+    expect(night.moment).toBe('antes-de-dormir');
+    expect(texts(night, 0).at(-1)).toBe('De acá en adelante, solamente descanso.');
+  });
 
   it('con respuestas quitadas del resumen nunca falla donde la primera pausa andaba', () => {
     const fields = ['moment', 'intention', 'experience', 'style'];
