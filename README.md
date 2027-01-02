@@ -15,6 +15,9 @@ Guías con la práctica escrita:
 - [Una pausa en el trabajo](https://leo8190.github.io/pausa-mia/meditacion-en-el-trabajo/)
 - [Escaneo corporal de 5 minutos](https://leo8190.github.io/pausa-mia/meditacion-escaneo-corporal/)
 - [Meditación con la respiración](https://leo8190.github.io/pausa-mia/meditacion-con-la-respiracion/)
+- [Meditación guiada para empezar el día](https://leo8190.github.io/pausa-mia/meditacion-para-empezar-el-dia/)
+- [Meditación guiada para antes de estudiar](https://leo8190.github.io/pausa-mia/meditacion-para-estudiar/)
+- [¿Se puede meditar acostado?](https://leo8190.github.io/pausa-mia/meditacion-acostado/)
 
 ## El código
 
@@ -286,8 +289,8 @@ sólo se copia, porque salir de la app no es confiable.
 
 ### Guías escritas para buscadores (25/12/2026)
 
-`public/meditacion-*/` son seis páginas estáticas, una por búsqueda (dormir, un minuto,
-principiantes, trabajo, escaneo corporal, respiración). Traen la práctica escrita y un botón que abre esa pausa ya elegida
+`public/meditacion-*/` son nueve páginas estáticas, una por búsqueda (dormir, un minuto,
+principiantes, trabajo, escaneo corporal, respiración, mañana, estudiar, acostado). Traen la práctica escrita y un botón que abre esa pausa ya elegida
 (`?pausa=dormir&pm_source=buscador`). No tienen código ni pedidos externos. Quien da
 permiso al contador suma en los totales `buscador`. Ese total incluye a quien
 llegó a la guía desde la portada: no equivale a llegadas desde Google. Al agregar una, sumarla a

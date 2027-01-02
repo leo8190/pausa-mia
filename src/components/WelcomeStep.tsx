@@ -32,6 +32,9 @@ const GUIDES = [
   ['meditacion-en-el-trabajo', 'en el trabajo'],
   ['meditacion-con-la-respiracion', 'la respiración'],
   ['meditacion-escaneo-corporal', 'el cuerpo'],
+  ['meditacion-para-empezar-el-dia', 'a la mañana'],
+  ['meditacion-para-estudiar', 'antes de estudiar'],
+  ['meditacion-acostado', 'acostado'],
 ] as const;
 
 const formatMinutes = (minutes: number) => `${minutes} min`;

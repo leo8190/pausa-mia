@@ -28,8 +28,8 @@ afterEach(() => {
 });
 
 describe('guías escritas', () => {
-  it('hay seis, y la portada enlaza a todas', () => {
-    expect(guides).toHaveLength(6);
+  it('hay nueve, y la portada enlaza a todas', () => {
+    expect(guides).toHaveLength(9);
     render(<App />);
     const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     for (const name of guides)

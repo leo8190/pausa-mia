@@ -1,4 +1,5 @@
 import {
+  ANTES_DE_ESTUDIAR,
   COLLECTIONS,
   RAPIDA_1_MIN,
   collectionCheckInFields,
@@ -15,7 +16,7 @@ import {
 const SITE_URL = 'https://leo8190.github.io/pausa-mia/';
 const GIFT_PARAM = 'pausa';
 
-const PRESETS = [RAPIDA_1_MIN, ...COLLECTIONS];
+const PRESETS = [RAPIDA_1_MIN, ...COLLECTIONS, ANTES_DE_ESTUDIAR];
 
 /** Nombres neutros: el enlace se lee en un chat y no debería opinar sobre nadie. */
 const GIFT_NAMES: Record<string, string> = {
@@ -26,6 +27,8 @@ const GIFT_NAMES: Record<string, string> = {
   principiantes: 'primera',
   futuro: 'futuro',
   cuerpo: 'cuerpo',
+  manana: 'empezar-el-dia',
+  estudio: 'estudiar',
 };
 
 const DEFAULT_GIFT = COLLECTIONS.find((preset) => preset.id === 'principiantes')!;

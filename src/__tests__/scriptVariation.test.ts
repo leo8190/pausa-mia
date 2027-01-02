@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { COLLECTIONS, RAPIDA_1_MIN, collectionCheckInFields } from '../lib/collections';
+import {
+  ANTES_DE_ESTUDIAR,
+  COLLECTIONS,
+  RAPIDA_1_MIN,
+  collectionCheckInFields,
+} from '../lib/collections';
 import { getPracticeConflicts } from '../lib/practiceCoherence';
 import { charsToGenerate } from '../lib/recordedPhrases';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
@@ -44,7 +49,7 @@ const LEAST_FRESH: Record<Duration, number> = { 1: 0.25, 3: 0.5, 5: 0.35, 10: 0.
 const DURATIONS: Duration[] = [1, 3, 5, 10];
 
 describe('una pausa distinta cada vez', () => {
-  it.each([RAPIDA_1_MIN, ...COLLECTIONS])(
+  it.each([RAPIDA_1_MIN, ...COLLECTIONS, ANTES_DE_ESTUDIAR])(
     '$title: la siguiente trae frases que la anterior no tenía',
     (preset) => {
       const checkIn = answers(collectionCheckInFields(preset));
