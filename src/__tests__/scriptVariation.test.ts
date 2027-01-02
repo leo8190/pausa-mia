@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COLLECTIONS, RAPIDA_1_MIN, collectionCheckInFields } from '../lib/collections';
+import { getPracticeConflicts } from '../lib/practiceCoherence';
 import { charsToGenerate } from '../lib/recordedPhrases';
 import { generateScript, validateScriptQuality } from '../lib/scriptEngine';
 import { createBlankCheckIn } from '../lib/session';
@@ -145,6 +146,42 @@ describe('una pausa distinta cada vez', () => {
               validateScriptQuality(script(checkIn, turn), { checkIn }).issues,
             ).toEqual([]);
         }
+  }, 60_000);
+
+  it('con un tema a evitar saca frases enteras: ni restos sueltos ni voz sin grabar', () => {
+    // La única que puede faltar grabar es la corta que recuerda que se puede parar.
+    const canStop = [
+      'Si algo no te resulta cómodo, podés detenerte cuando quieras.',
+      'Detenerte siempre es una opción.',
+    ];
+    const avoid = [
+      ...['respiración', 'cuerpo', 'espalda', 'pecho', 'pensamientos', 'mente'],
+      ...['sonidos', 'ojos', 'atención', 'ritmo', 'piernas, manos', 'descanso'],
+    ];
+    for (const avoidTopics of avoid)
+      for (const style of STYLES)
+        for (const duration of DURATIONS)
+          for (const moment of ['ahora', 'antes-de-dormir'] as const) {
+            const checkIn = answers({
+              style,
+              duration,
+              moment,
+              avoidTopics,
+              intention: 'calmar-ritmo',
+              experience: 'basica',
+            });
+            if (getPracticeConflicts(checkIn).length > 0) continue;
+            for (let turn = 0; turn < CYCLE; turn += 5) {
+              const result = script(checkIn, turn);
+              const said = result.segments.map((segment) => segment.text);
+              expect(validateScriptQuality(result, { checkIn }).issues).toEqual([]);
+              expect(
+                said.filter(
+                  (text) => charsToGenerate([text]) > 0 && !canStop.includes(text),
+                ),
+              ).toEqual([]);
+            }
+          }
   }, 60_000);
 
   it('con respuestas quitadas del resumen nunca falla donde la primera pausa andaba', () => {

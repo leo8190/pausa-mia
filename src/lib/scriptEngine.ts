@@ -1992,14 +1992,13 @@ function weaveExpansion(
   return [...woven, ...common.slice(commonIndex)];
 }
 
+/**
+ * Una frase que nombra lo que la persona pidió evitar se va entera. Sacarle sólo la
+ * oración dejaba restos sin sentido («No hace falta seguirlos.») que además no están
+ * grabados con la voz de Leonardo.
+ */
 function filterAvoidedTopics(text: string, avoidTopics: string): string {
-  if (!avoidTopics.trim()) return text;
-  const sentences = text.match(/[^.!?…]+[.!?…]*/g) ?? [text];
-  return sentences
-    .filter((sentence) => !mentionsAvoidedTopic(sentence, avoidTopics))
-    .join(' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+  return mentionsAvoidedTopic(text, avoidTopics) ? '' : text;
 }
 
 /**
@@ -2015,9 +2014,13 @@ export function getFocusPhraseTexts(
     checkIn.voiceVariant === 'leonardo' ? 'es-AR' : checkIn.voiceVariant;
   const { opening, phrases } = buildFocusComposition(checkIn, excluded, variant);
   const applyFilter = !excluded.has('avoidTopics') && checkIn.avoidTopics.trim();
-  return [...opening, ...phrases].map((segment) =>
-    applyFilter ? filterAvoidedTopics(segment.text, checkIn.avoidTopics) : segment.text,
-  );
+  return [...opening, ...phrases]
+    .map((segment) =>
+      applyFilter
+        ? filterAvoidedTopics(segment.text, checkIn.avoidTopics)
+        : segment.text,
+    )
+    .filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
