@@ -184,6 +184,41 @@ describe('una pausa distinta cada vez', () => {
           }
   }, 60_000);
 
+  it('si sacar frases enteras la deja corta o sin cierre, conserva oraciones', () => {
+    const long = answers({
+      voiceVariant: 'es-neutro',
+      style: 'recorrido-corporal',
+      intention: 'calmar-ritmo',
+      moment: 'ahora',
+      experience: 'primera-vez',
+      duration: 10,
+    });
+    const excluded = new Set(['intention']);
+    for (const avoidTopics of [
+      'piernas, manos, mandíbula, hombros',
+      'peso, columna, silla, cama',
+      'escucha',
+      'nada',
+      'falta',
+      'vez',
+    ])
+      for (const variation of [0, 1, 7]) {
+        const checkIn = { ...long, avoidTopics };
+        const result = generateScript(checkIn, excluded, {
+          sessionProcessing: true,
+          variation,
+        });
+        expect(validateScriptQuality(result, { checkIn, excluded }).issues).toEqual([]);
+      }
+
+    const night = answers({
+      ...collectionCheckInFields(COLLECTIONS[1]),
+      avoidTopics: 'gracias, práctica, nada, moverse, sueño',
+    });
+    expect(night.moment).toBe('antes-de-dormir');
+    expect(texts(night, 0).at(-1)).toBe('De acá en adelante, solamente descanso.');
+  });
+
   it('con respuestas quitadas del resumen nunca falla donde la primera pausa andaba', () => {
     const fields = ['moment', 'intention', 'experience', 'style'];
     for (let mask = 1; mask < 2 ** fields.length; mask++) {

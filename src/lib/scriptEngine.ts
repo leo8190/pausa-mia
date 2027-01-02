@@ -2001,6 +2001,16 @@ function filterAvoidedTopics(text: string, avoidTopics: string): string {
   return mentionsAvoidedTopic(text, avoidTopics) ? '' : text;
 }
 
+/** Sólo para cuando sacar frases enteras deja la pausa corta o sin cierre. */
+function filterAvoidedSentences(text: string, avoidTopics: string): string {
+  const sentences = text.match(/[^.!?…]+[.!?…]*/g) ?? [text];
+  return sentences
+    .filter((sentence) => !mentionsAvoidedTopic(sentence, avoidTopics))
+    .join(' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /**
  * Textos que cuentan como práctica central específica del estilo o la intención
  * elegidos. Se expone para que las pruebas puedan verificar que la meditación
@@ -2175,6 +2185,7 @@ export function generateScript(
   checkIn: CheckInData,
   excluded: Set<string>,
   options: GenerateScriptOptions,
+  keepSentences = false,
 ): GeneratedScript {
   if (!options.sessionProcessing) {
     throw new ConsentRequiredError();
@@ -2202,15 +2213,28 @@ export function generateScript(
   );
 
   const applyAvoidTopics = !excluded.has('avoidTopics') && checkIn.avoidTopics.trim();
-  const filterBlock = (segments: ScriptSegment[]): ScriptSegment[] =>
+  const filterBlock = (
+    segments: ScriptSegment[],
+    filter = keepSentences ? filterAvoidedSentences : filterAvoidedTopics,
+  ): ScriptSegment[] =>
     applyAvoidTopics
       ? segments
-          .map((seg) => ({
-            ...seg,
-            text: filterAvoidedTopics(seg.text, checkIn.avoidTopics),
-          }))
-          .filter((seg) => seg.text.trim())
+          .map((seg) => ({ ...seg, text: filter(seg.text, checkIn.avoidTopics) }))
+          .filter((seg) => seg.text)
       : segments;
+  const fullClosing = buildClosingBlock(checkIn, variant, excluded);
+  const wholeClosing = filterBlock(fullClosing);
+  const closing = wholeClosing.length
+    ? wholeClosing
+    : filterBlock(fullClosing, filterAvoidedSentences);
+  /** Otro intento si la pausa quedó corta: conservar oraciones y, si no, la primera. */
+  const retry = (): GeneratedScript | null => {
+    if (applyAvoidTopics && !keepSentences)
+      return generateScript(checkIn, excluded, options, true);
+    if (variation > 0)
+      return generateScript(checkIn, excluded, { ...options, variation: 0 });
+    return null;
+  };
 
   // Pausa de 1 minuto: núcleo mínimo (apertura + autonomía + foco + cierre).
   // Evita reconocimiento/distracción/expansión para calibrar ~60 s.
@@ -2260,11 +2284,10 @@ export function generateScript(
     }
 
     const quickCore = filterBlock(quickCoreSegs.filter(Boolean) as ScriptSegment[]);
-    const quickClosing = filterBlock(buildClosingBlock(checkIn, variant, excluded));
     const uniqueQuickCore = dropDuplicateSegments(quickCore);
     const uniqueQuickClosing = dropDuplicateSegments([
       ...uniqueQuickCore,
-      ...quickClosing,
+      ...closing,
     ]).slice(uniqueQuickCore.length);
     const allSegments = composeToTarget(
       uniqueQuickCore,
@@ -2283,11 +2306,9 @@ export function generateScript(
     const titleQuick = `Pausa de 1 minuto — ${intentionLabelQuick}`;
     const fullTextQuick = allSegments.map((s) => s.text).join('\n\n');
     const estimatedMinutesQuick = estimateMinutesFromSegments(allSegments);
-    if (
-      variation > 0 &&
-      estimatedMinutesQuick < duration - DURATION_TOLERANCE_MINUTES
-    ) {
-      return generateScript(checkIn, excluded, { ...options, variation: 0 });
+    if (estimatedMinutesQuick < duration - DURATION_TOLERANCE_MINUTES) {
+      const other = retry();
+      if (other) return other;
     }
     const forbiddenFreeTextQuick = collectLocalForbiddenFreeTextSources(
       checkIn,
@@ -2332,7 +2353,6 @@ export function generateScript(
     ...distraction,
     ...centralPhrases.slice(reminderAt),
   ]);
-  const closing = filterBlock(buildClosingBlock(checkIn, variant, excluded));
   const expansion = filterBlock(weaveExpansion(focus.phrases.slice(minFocus), common));
 
   const uniqueCore = dropDuplicateSegments(core);
@@ -2373,11 +2393,11 @@ export function generateScript(
   // Con muchos temas a evitar, un recorrido más corto puede no llenar el tiempo pedido.
   // Con respuestas quitadas del resumen, puede faltar uno de los dos detalles exigidos.
   if (
-    variation > 0 &&
-    (estimatedMinutes < duration - DURATION_TOLERANCE_MINUTES ||
-      uniqueDetails.length < 2)
+    estimatedMinutes < duration - DURATION_TOLERANCE_MINUTES ||
+    uniqueDetails.length < 2
   ) {
-    return generateScript(checkIn, excluded, { ...options, variation: 0 });
+    const other = retry();
+    if (other) return other;
   }
 
   const forbiddenFreeText = collectLocalForbiddenFreeTextSources(
