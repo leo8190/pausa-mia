@@ -2,6 +2,7 @@ import { HelpLine } from './HelpLine';
 import { LeonardoPlayback } from './LeonardoPlayback';
 import { useEffect, useRef, useState } from 'react';
 import { useCloseWhenEnded } from '../hooks/useCloseWhenEnded';
+import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
 import { useSpeechPlayer } from '../hooks/useSpeechPlayer';
 import { useArgentineVoicePlayer } from '../hooks/useArgentineVoicePlayer';
 import type { SessionApi } from '../hooks/useSession';
@@ -70,6 +71,7 @@ export function PlaybackStep({ sessionApi }: { sessionApi: SessionApi }) {
     script,
     sessionApi.setStep,
   );
+  useKeepScreenOn(['preparing', 'playing'].includes(activePlayer.status));
 
   useEffect(() => {
     // Al cambiar de guion o de variante, se descarta cualquier confirmación
