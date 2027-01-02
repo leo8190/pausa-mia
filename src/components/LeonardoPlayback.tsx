@@ -85,8 +85,9 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
     >
       {alreadyAllowed ? (
         <p className="field-hint">
-          Esta pausa no lleva nada escrito por vos. Para que se note tu momento, tocá
-          «Editar mi pausa».
+          {sessionApi.session.phraseBefore
+            ? 'Elegimos esta pausa con tu frase. Lo que escuchás son frases de la app, sin nada escrito por vos.'
+            : 'Esta pausa no lleva nada escrito por vos. Para que se note tu momento, tocá «Editar mi pausa».'}
         </p>
       ) : (
         <>

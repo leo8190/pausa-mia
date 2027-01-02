@@ -67,6 +67,42 @@ afterEach(() => {
 const packStatus = (kind: string, credits: number, remaining: number) => () =>
   reply({ kind, paid: kind === 'trial' || credits > 0, credits, remaining });
 
+describe('después de contar el momento en una frase', () => {
+  const card = (sessionApi: SessionApi) =>
+    render(<PackCard sessionApi={sessionApi} place="phrase" />);
+
+  it('el regalo lleva a ver qué se envía, sin pasar por el formulario', async () => {
+    const sessionApi = api();
+    card(sessionApi);
+    fireEvent.click(screen.getByRole('button', { name: 'Probar una gratis' }));
+    await waitFor(() => expect(sessionApi.setStep).toHaveBeenCalledWith('ai-consent'));
+    expect(sessionApi.setUseAiEngine).toHaveBeenCalledWith(true);
+  });
+
+  it('quien compró usa la suya', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('paid', 5, 4);
+    const sessionApi = api();
+    card(sessionApi);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Crear una pausa nueva' }),
+    );
+    expect(sessionApi.setStep).toHaveBeenCalledWith('ai-consent');
+  });
+
+  it('con el regalo ya usado ofrece el paquete, y después de la ayuda nada', async () => {
+    savePackCode(CODE);
+    routes.status = packStatus('trial', 1, 0);
+    const view = card(api());
+    expect(
+      await screen.findByRole('button', { name: 'Comprar por $4.900' }),
+    ).toBeInTheDocument();
+    view.unmount();
+    card({ ...api(), safetySeen: true });
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
 describe('oferta en la portada para quien vuelve', () => {
   const returning = (meditationCount = 2) =>
     saveGuestProgress({
