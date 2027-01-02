@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SessionApi } from '../hooks/useSession';
 import { useCloseWhenEnded } from '../hooks/useCloseWhenEnded';
+import { useKeepScreenOn } from '../hooks/useKeepScreenOn';
 import { useLeonardoVoicePlayer } from '../hooks/useLeonardoVoicePlayer';
 import { packVoiceActive } from '../lib/pack';
 import { charsToGenerate } from '../lib/recordedPhrases';
@@ -18,6 +19,8 @@ export function LeonardoPlayback({ sessionApi }: { sessionApi: SessionApi }) {
     script,
     sessionApi.setStep,
   );
+  // La app de Android reproduce en un servicio propio, también con la pantalla apagada.
+  useKeepScreenOn(!native && ['preparing', 'ready', 'playing'].includes(state.status));
   const { autoStartPlayback, quickStart } = sessionApi.session;
   const clearAutoStartPlayback = sessionApi.clearAutoStartPlayback;
   const pendingChars = script
