@@ -116,4 +116,26 @@ export const COLLECTIONS: CollectionPreset[] = [
     intention: 'volver-al-cuerpo',
     moment: 'ahora',
   },
+  {
+    id: 'manana',
+    title: 'Para empezar el día',
+    hint: 'Unos minutos antes de la primera tarea.',
+    duration: 5,
+    style: 'respiracion-natural',
+    experience: 'primera-vez',
+    intention: 'calmar-ritmo',
+    moment: 'al-despertar',
+  },
 ];
+
+/** Sólo se abre desde su guía escrita: la portada ya tiene bastantes opciones. */
+export const ANTES_DE_ESTUDIAR: CollectionPreset = {
+  id: 'estudio',
+  title: 'Antes de estudiar',
+  hint: 'Un corte corto, con la respiración.',
+  duration: 5,
+  style: 'respiracion-natural',
+  experience: 'primera-vez',
+  intention: 'concentrarse',
+  moment: 'ahora',
+};

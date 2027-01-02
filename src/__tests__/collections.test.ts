@@ -31,7 +31,7 @@ function assertValidPreset(preset: CollectionPreset) {
 describe('Colecciones', () => {
   it('expone 5 o 6 presets con ids únicos y forma válida', () => {
     expect(COLLECTIONS.length).toBeGreaterThanOrEqual(5);
-    expect(COLLECTIONS.length).toBeLessThanOrEqual(6);
+    expect(COLLECTIONS.length).toBeLessThanOrEqual(7);
     const ids = COLLECTIONS.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const preset of COLLECTIONS) {

@@ -221,10 +221,10 @@ describe('JSON-LD WebApplication and discovery files', () => {
     expect(robots).toContain(`Sitemap: ${SITE_URL}sitemap.xml`);
   });
 
-  it('ships sitemap.xml for the homepage with lastmod 2026-12-27', () => {
+  it('ships sitemap.xml for the homepage with lastmod 2027-01-02', () => {
     const sitemap = readFileSync(resolve(process.cwd(), 'public/sitemap.xml'), 'utf8');
     expect(sitemap).toContain('http://www.sitemaps.org/schemas/sitemap/0.9');
     expect(sitemap).toContain(`<loc>${SITE_URL}</loc>`);
-    expect(sitemap).toContain('<lastmod>2026-12-27</lastmod>');
+    expect(sitemap).toContain('<lastmod>2027-01-02</lastmod>');
   });
 });
